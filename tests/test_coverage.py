@@ -1,0 +1,81 @@
+"""Coverage classification tests, design doc 12.2 and Phase 7 Step 3.
+
+Coverage is what the API reports and what the log records, so a wrong label sends
+someone debugging the wrong thing: an answer marked "full" that actually says it
+found nothing looks like a retrieval success.
+
+The strings below are real model output where noted. Guessing at phrasings is how
+the original marker list missed the most common one.
+"""
+
+from __future__ import annotations
+
+import pytest
+
+from src.generate.answer import detect_coverage
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        # Real output from gemma3, asked a question its permitted records could not
+        # answer. The original marker list scored this "full".
+        "The records do not provide a direct answer to this question. The information "
+        "provided focuses on the contract review process and the client's request for a "
+        "revised timeline. There is no mention of any delays or reasons for the delay.",
+        "There is no direct answer in the records, but related information exists.",
+        "The records do not provide a direct response to this.",
+        "لا يوجد جواب مباشر في السجلات، بس فيه معلومات ذات صله.",
+    ],
+)
+def test_an_answer_with_no_direct_answer_is_related_only(answer):
+    assert detect_coverage(answer) == "related_only"
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        "The records do not contain this information.",
+        "The provided records does not contain an answer to this question.",
+        "There is no information about this in the records.",
+        "I could not find any records you have access to that relate to this question.",
+        "لا توجد معلومات عن الموضوع ده في السجلات.",
+    ],
+)
+def test_an_answer_stating_nothing_is_there_is_none(answer):
+    assert detect_coverage(answer) == "none"
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        "We agreed on 25 March. [task_db:T-1001] The records do not say who approved it.",
+        "The migration window was the weekend of the 20th, but the new date is not specified.",
+        "اتفقنا على 25 مارس. مين وافق مش مذكور في السجلات.",
+    ],
+)
+def test_an_answer_that_names_its_gap_is_partial(answer):
+    assert detect_coverage(answer) == "partial"
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        "We agreed with the client on 25 March as the final delivery date. [task_db:T-1001]",
+        "The delay was three weeks, caused entirely by the third party API change. "
+        "[task_db:T-2001]",
+        "اتفقنا مع العميل على 25 مارس كتاريخ تسليم نهائي. [task_db:T-1001]",
+    ],
+)
+def test_a_complete_answer_is_full(answer):
+    assert detect_coverage(answer) == "full"
+
+
+def test_the_no_content_message_is_classified_as_none():
+    """The message the system produces itself when nothing was retrieved must
+    classify consistently with what it says."""
+    from src.generate.answer import generate_answer
+
+    generated = generate_answer("anything", [])
+    assert generated.coverage == "none"
+    assert detect_coverage(generated.answer) == "none"

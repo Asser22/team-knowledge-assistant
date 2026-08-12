@@ -15,7 +15,7 @@ The whole pipeline is written and runs end to end against synthetic fixtures.
 | Privacy | Filter defined in one place, required argument on every search, applied to every SQL query, tested |
 | Counting | SQL generation, seven safety controls, permission scoping, execution, criteria reported with the number |
 | Answering | Citations, four coverage cases, groundedness verification pass |
-| API | `/ask`, `/health`, `/admin/ingest`, identity from session only |
+| API | `/ask`, `/health`, `/admin/ingest`, identity from session only. Booted with uvicorn and exercised over real HTTP, not only through the test client |
 | Evaluation | Metrics, local judge, run recorder, run comparison, test set validator, judge agreement check |
 | Tooling | Setup gate check, model downloader, Phase 0 explorer, test set skeleton builder, demonstration script |
 | Tests | 175 passing without services, 27 more against real Qdrant and the real models |

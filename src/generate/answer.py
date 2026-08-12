@@ -140,14 +140,21 @@ def detect_coverage(answer: str) -> Coverage:
         "no information",
         "nothing relevant",
         "cannot answer",
+        "could not find",
         "لا توجد معلومات",
         "مفيش معلومات",
         "مش موجود",
     ]
+    # "not provide a direct answer" is the phrasing models actually produce for
+    # this case, which the shorter "no direct answer" alone does not catch. It was
+    # found by reading a real answer, not by guessing.
     related_markers = [
         "no direct answer",
+        "not provide a direct answer",
+        "not provide a direct response",
         "related information",
         "لا يوجد جواب مباشر",
+        "لا يوجد رد مباشر",
         "معلومات ذات صله",
     ]
     partial_markers = [
@@ -155,6 +162,7 @@ def detect_coverage(answer: str) -> Coverage:
         "do not say",
         "is not stated",
         "not specified",
+        "no mention of",
         "missing",
         "part of",
         "however, the records",
