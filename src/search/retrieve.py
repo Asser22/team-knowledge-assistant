@@ -189,9 +189,15 @@ def _prefer_recent(
 
     Off by default. Phase 9 Step 3 suggests it as a remedy if metrics drop once the
     full seven years are loaded, where older content can win over the recent content
-    the question was actually about. It is a tie breaker, not a filter: a weight of
-    0.1 shifts the order only where relevance scores are close, so genuinely relevant
-    old content still surfaces.
+    the question was actually about.
+
+    It is a tie breaker, not a filter. Relevance is normalised across the candidates
+    first, so the weight means "how much of the relevance spread recency may move
+    something by", and 0.1 shifts the order only where relevance is close. Without
+    that normalisation the weight would be meaningless: RRF fusion scores and
+    cross-encoder scores live on completely different scales, and the re-ranker
+    returns values around 0.08, so a raw weight of 0.1 would swamp relevance
+    entirely rather than nudging it.
 
     Whether it helps must be measured like any other change. A question about what
     was agreed two years ago is made worse by this, so read the per category results
@@ -202,17 +208,30 @@ def _prefer_recent(
 
     reference = datetime.combine(today or date.today(), datetime.min.time())
 
+    def relevance_of(piece: RetrievedPiece) -> float:
+        return piece.rerank_score if piece.rerank_score is not None else piece.score
+
+    scores = [relevance_of(p) for p in pieces]
+    lowest, highest = min(scores), max(scores)
+    spread = highest - lowest
+
+    def normalised(piece: RetrievedPiece) -> float:
+        # Every candidate scored the same, so relevance cannot separate them and
+        # recency decides outright. That is the intended behaviour for a tie breaker.
+        if spread <= 0:
+            return 1.0
+        return (relevance_of(piece) - lowest) / spread
+
     def combined(piece: RetrievedPiece) -> float:
-        relevance = piece.rerank_score if piece.rerank_score is not None else piece.score
         if piece.timestamp is None:
-            return relevance
+            return normalised(piece)
 
         timestamp = piece.timestamp.replace(tzinfo=None)
         age_days = max(0.0, (reference - timestamp).days)
         # Halves every half_life_days, so recency decays smoothly rather than
         # cutting off at an arbitrary date.
         recency = 0.5 ** (age_days / half_life_days)
-        return relevance + weight * recency
+        return normalised(piece) + weight * recency
 
     return sorted(pieces, key=combined, reverse=True)
 

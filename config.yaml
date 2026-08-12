@@ -29,9 +29,12 @@ retrieval:
   use_parent_expansion: true
   use_date_filter: true
   # Off by default. Phase 9 Step 3 suggests preferring more recent content if metrics
-  # drop once the full seven years are loaded and older content starts winning. Try
-  # 0.05 to 0.15, and judge it on the per category results: it helps questions about
-  # current work and hurts questions about what was agreed years ago.
+  # drop once the full seven years are loaded and older content starts winning.
+  # Expressed as a fraction of the relevance spread across the candidates, so it does
+  # not need retuning when the scoring scale changes: 0.1 lets recency reorder pieces
+  # whose relevance is within 10 percent of each other. Try 0.05 to 0.15, and judge it
+  # on the per category results, since it helps questions about current work and hurts
+  # questions about what was agreed years ago.
   recency_weight: 0.0
 
 generation:
