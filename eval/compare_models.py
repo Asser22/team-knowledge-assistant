@@ -85,6 +85,7 @@ def run_for_model(model: str, args) -> dict:
             run_id=f"{model.replace(':', '-')}",
             change_description=f"Phase 8 model comparison: {model}",
             config=run_eval.current_run_config(),
+            config_snapshot=config.load_config(),
             overall=run_eval.aggregate(scored),
             by_category={k: run_eval.aggregate(v) for k, v in by_category.items()},
             per_question=per_question,

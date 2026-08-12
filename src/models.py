@@ -130,6 +130,7 @@ class RunConfig(BaseModel):
     chunk_overlap_pct: int = 10
     verification_pass: bool = True
     seed: int = 42
+    recency_weight: float = 0.0
 
 
 class MetricSet(BaseModel):
@@ -148,6 +149,12 @@ class EvaluationResult(BaseModel):
     timestamp: datetime = Field(default_factory=utc_now)
     change_description: str
     config: RunConfig
+    # The whole of config.yaml as it was for this run. Appendix D requires every
+    # tunable value to appear in the result record so any run can be reproduced, and
+    # the named fields above are only the subset A.5 lists. Recording the snapshot
+    # means a value added to config.yaml later is captured without anyone having to
+    # remember to add it here too.
+    config_snapshot: dict = Field(default_factory=dict)
     overall: MetricSet
     by_category: dict[str, MetricSet] = Field(default_factory=dict)
     per_question: list[PerQuestionResult] = Field(default_factory=list)

@@ -61,6 +61,7 @@ def current_run_config() -> RunConfig:
         chunk_overlap_pct=config.get("chunking", "chat_overlap_pct", default=10),
         verification_pass=config.get("generation", "verification_pass", default=True),
         seed=config.get("generation", "seed", default=42),
+        recency_weight=config.get("retrieval", "recency_weight", default=0.0),
     )
 
 
@@ -207,6 +208,7 @@ def main() -> int:
         run_id=str(uuid.uuid4())[:8],
         change_description=args.label,
         config=current_run_config(),
+        config_snapshot=config.load_config(),
         overall=aggregate(scored),
         by_category={key: aggregate(items) for key, items in by_category.items()},
         per_question=per_question,
