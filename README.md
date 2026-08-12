@@ -107,6 +107,17 @@ make serve             # run the API on 8000
 make lint
 ```
 
+## Documentation
+
+| File | What it is for |
+| --- | --- |
+| [docs/status.md](docs/status.md) | What is proven, what is assumed, and the first steps when the data arrives. **Read this first.** |
+| [docs/setup.md](docs/setup.md) | Full environment setup, including when Docker Desktop is missing |
+| [docs/commands.md](docs/commands.md) | Every command, by phase |
+| [docs/troubleshooting.md](docs/troubleshooting.md) | When a number is wrong or a service will not start, mapped to the file or switch that applies |
+| [docs/results-log.md](docs/results-log.md) | Every measurement, from baseline onwards, and what surprised us |
+| [docs/phase-checklist.md](docs/phase-checklist.md) | Every phase gate and its state |
+
 ## Handling data
 
 Sample data is provided under a signed non disclosure agreement. Keep it inside

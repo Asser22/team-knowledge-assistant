@@ -146,4 +146,6 @@ In order. Do not skip ahead; several of these exist to catch problems early.
 ## Where things live
 
 `docs/phase-checklist.md` tracks every phase gate. `docs/results-log.md` is the
-record required by ground rule 3. `docs/commands.md` lists every command.
+record required by ground rule 3. `docs/commands.md` lists every command, and
+`docs/troubleshooting.md` maps each symptom in section 18 of the plan to the file or
+switch that applies here.
