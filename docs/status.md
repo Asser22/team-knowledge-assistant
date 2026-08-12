@@ -117,11 +117,31 @@ In order. Do not skip ahead; several of these exist to catch problems early.
 6. `python -m scripts.build_testset_skeleton --tasks data/... --chat data/...`
    then fill in every TODO with real questions and verified answers.
 7. `python eval/validate_testset.py` until it passes.
-8. `python -m src.ingest.run --tasks-file data/... --chat-file data/... --limit 300`
+8. `python -m src.ingest.run --tasks-file data/... --chat-file data/... --limit 300 --full-rebuild`
+
+   **Use `--full-rebuild` on the first real ingestion.** Without it, anything already
+   in the collection stays there. The Qdrant collections were left empty on handover
+   for exactly this reason, but `make demo` and the integration tests both write
+   synthetic fixtures into Qdrant, and synthetic content sitting in the same index as
+   real content would be retrieved and cited as though it were real. The demo and the
+   tests use their own collection names, so the risk is only in re-using
+   `taskedin_content` after loading fixtures into it.
 9. `pytest -q` — the privacy tests must pass on real data before anything else.
 10. `python eval/run_eval.py --label "baseline"` and record it in
     `docs/results-log.md`. Expect context recall around 0.5 to 0.65 and correctness
     around 0.5 at this point; Phase 5 is where those improve.
+
+## State the project was left in
+
+- Working tree clean, four commits, nothing tracked under `data/` except the
+  placeholder that keeps the folder present after a clone.
+- Qdrant is running but holds **no collections**. They were deleted deliberately so
+  no synthetic fixture content can be mistaken for, or mixed with, real data. Run
+  `make ingest-fixtures` or `make demo` to recreate them for a demonstration.
+- `data/` holds only `.gitkeep`. The request logs and the ingestion state file from
+  local testing were removed, so the first real log line is the first real request.
+- Models present locally: `gemma3:12b` (the real choice), `gemma3:1b` (used only for
+  fast HTTP smoke tests), BGE-M3 and BGE-reranker-v2-m3.
 
 ## Where things live
 
