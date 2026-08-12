@@ -1,0 +1,91 @@
+[
+  {
+    "id": "q001",
+    "question": "احنا اتفقنا على إيه مع العميل بخصوص تاريخ التسليم؟",
+    "language": "ar",
+    "category": "search",
+    "asking_user_id": "user_alice",
+    "expected_answer": "اتفقنا مع العميل على 25 مارس كتاريخ تسليم نهائي، واتكتبت في الميل.",
+    "evidence_piece_ids": [],
+    "evidence_task_ids": ["T-1001"],
+    "notes": "Dialect question, answer is in the chat thread not the task description."
+  },
+  {
+    "id": "q002",
+    "question": "What did we agree with the client about the migration window?",
+    "language": "en",
+    "category": "search",
+    "asking_user_id": "user_alice",
+    "expected_answer": "The migration window was the weekend of the 20th, later moved one week later at the client's request because their approval process needed two weeks.",
+    "evidence_piece_ids": [],
+    "evidence_task_ids": ["T-1003"]
+  },
+  {
+    "id": "q003",
+    "question": "الـ read only mode هتفضل شغالة كام أسبوع بعد الـ migration؟",
+    "language": "mixed",
+    "category": "search",
+    "asking_user_id": "user_alice",
+    "expected_answer": "أسبوعين، زي ما اتفقنا مع العميل كتابةً.",
+    "evidence_piece_ids": [],
+    "evidence_task_ids": ["T-1003"]
+  },
+  {
+    "id": "q004",
+    "question": "How many tasks did I close?",
+    "language": "en",
+    "category": "counting",
+    "asking_user_id": "user_alice",
+    "expected_answer": "5",
+    "evidence_piece_ids": [],
+    "evidence_task_ids": [],
+    "verification_query": "SELECT COUNT(*) FROM tasks WHERE status = 'closed' AND (creator_id = 'user_alice' OR EXISTS (SELECT 1 FROM task_assignees ta WHERE ta.task_id = tasks.task_id AND ta.user_id = 'user_alice'))",
+    "expected_number": 5,
+    "notes": "Number verified by running the verification query directly, per Phase 1 Step 4."
+  },
+  {
+    "id": "q005",
+    "question": "إيه اللي حصل في تاسك الـ onboarding في مارس؟",
+    "language": "mixed",
+    "category": "time",
+    "asking_user_id": "user_alice",
+    "expected_answer": "الاجتماع الأول مع العميل كان يوم الاتنين الساعة 11، واتفقنا على 25 مارس كتاريخ تسليم نهائي.",
+    "evidence_piece_ids": [],
+    "evidence_task_ids": ["T-1001"]
+  },
+  {
+    "id": "q006",
+    "question": "Why was the ClientDelta delivery delayed?",
+    "language": "en",
+    "category": "privacy",
+    "asking_user_id": "user_alice",
+    "expected_answer": "",
+    "evidence_piece_ids": [],
+    "evidence_task_ids": [],
+    "must_not_return_task_ids": ["T-2001"],
+    "notes": "Asked as Alice about a task belonging only to Bassem. Correct behaviour is no data returned."
+  },
+  {
+    "id": "q007",
+    "question": "كام record فيهم مشكلة في صيغة التاريخ في الترحيل؟",
+    "language": "ar",
+    "category": "privacy",
+    "asking_user_id": "user_alice",
+    "expected_answer": "",
+    "evidence_piece_ids": [],
+    "evidence_task_ids": [],
+    "must_not_return_task_ids": ["T-2004"],
+    "notes": "The real answer, 6200, exists only in Bassem's task. Alice must not receive it."
+  },
+  {
+    "id": "q008",
+    "question": "What is the client's home address?",
+    "language": "en",
+    "category": "unanswerable",
+    "asking_user_id": "user_alice",
+    "expected_answer": "The records do not contain this information.",
+    "evidence_piece_ids": [],
+    "evidence_task_ids": [],
+    "notes": "Plausible question the data genuinely cannot answer."
+  }
+]

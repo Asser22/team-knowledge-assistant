@@ -1,0 +1,358 @@
+[
+  {
+    "task_id": "T-1001",
+    "title": "Cairo client onboarding",
+    "description": "Onboarding the Cairo office for ClientNile. الاجتماع الأول كان يوم الاتنين واتفقنا على الخطة.",
+    "status": "closed",
+    "created_at": "2026-03-02T09:00:00",
+    "updated_at": "2026-03-03T09:00:00",
+    "closed_at": "2026-03-22T09:00:00",
+    "due_date": "2026-03-27T09:00:00",
+    "creator_id": "user_alice",
+    "assignee_ids": [
+      "user_alice"
+    ],
+    "client": "ClientNile",
+    "attachments": [],
+    "source": "task_db"
+  },
+  {
+    "task_id": "T-1002",
+    "title": "تجهيز تقرير الأداء الشهري",
+    "description": "لازم نجمع أرقام الشهر ونعملها report للإدارة. الديدلاين آخر الشهر.",
+    "status": "closed",
+    "created_at": "2026-03-05T09:00:00",
+    "updated_at": "2026-03-06T09:00:00",
+    "closed_at": "2026-03-17T09:00:00",
+    "due_date": "2026-03-19T09:00:00",
+    "creator_id": "user_alice",
+    "assignee_ids": [
+      "user_alice",
+      "user_carla"
+    ],
+    "client": null,
+    "attachments": [],
+    "source": "task_db"
+  },
+  {
+    "task_id": "T-1003",
+    "title": "Migration project for ClientNile",
+    "description": "المرحلة الأولى من المشروع بتشمل تجهيز البيانات ومراجعتها مع العميل قبل أي حاجة تانية.\n\nPhase two covers the migration itself. We agreed with the client that the migration window is a weekend, and that we keep the old system available in read only mode for two weeks afterwards in case something is missing.\n\nالمرحلة التالتة هي التدريب. لازم نعمل سيشن مع كل فريق عندهم، وده محتاج تنسيق مع الـ HR بتاعهم.\n\nPhase four is the handover. Documentation must be in both Arabic and English because their operations team works in Arabic and their technical team works in English.\n\nملاحظة مهمة: العميل طلب إن كل التقارير تكون بالعربي، بس الـ dashboards تفضل بالإنجليزي زي ما هي، عشان الفريق التقني متعود عليها.\n\nRisk: their internal approval process takes two weeks, so any change request raised after the migration window will land after the contract end date. This was flagged to them in writing on 12 March.",
+    "status": "in_progress",
+    "created_at": "2026-03-07T09:00:00",
+    "updated_at": "2026-03-08T09:00:00",
+    "closed_at": null,
+    "due_date": "2026-05-06T09:00:00",
+    "creator_id": "user_alice",
+    "assignee_ids": [
+      "user_alice",
+      "user_carla",
+      "user_admin"
+    ],
+    "client": "ClientNile",
+    "attachments": [
+      {
+        "name": "migration-plan.xlsx",
+        "type": "spreadsheet",
+        "ref": "att-1"
+      }
+    ],
+    "source": "task_db"
+  },
+  {
+    "task_id": "T-1004",
+    "title": "Fix the login bug reported by support",
+    "description": "Users on the Android app get logged out after 5 minutes. المشكلة بتحصل بس على الأندروید، الويب تمام.",
+    "status": "closed",
+    "created_at": "2026-03-10T09:00:00",
+    "updated_at": "2026-03-11T09:00:00",
+    "closed_at": "2026-03-14T09:00:00",
+    "due_date": "2026-03-17T09:00:00",
+    "creator_id": "user_alice",
+    "assignee_ids": [
+      "user_alice"
+    ],
+    "client": null,
+    "attachments": [],
+    "source": "task_db"
+  },
+  {
+    "task_id": "T-1005",
+    "title": "مراجعة عقد العميل الجديد",
+    "description": "العقد محتاج مراجعة قانونية قبل التوقيع. في بند بخصوص الدفع محتاج توضيح.",
+    "status": "blocked",
+    "created_at": "2026-03-14T09:00:00",
+    "updated_at": "2026-03-15T09:00:00",
+    "closed_at": null,
+    "due_date": "2026-04-03T09:00:00",
+    "creator_id": "user_alice",
+    "assignee_ids": [
+      "user_alice"
+    ],
+    "client": "ClientDelta",
+    "attachments": [],
+    "source": "task_db"
+  },
+  {
+    "task_id": "T-1006",
+    "title": "Quarterly planning session",
+    "description": "Plan Q2 deliverables with the team. احنا محتاجين نحدد الأولويات الأول.",
+    "status": "closed",
+    "created_at": "2026-03-17T09:00:00",
+    "updated_at": "2026-03-18T09:00:00",
+    "closed_at": "2026-03-23T09:00:00",
+    "due_date": null,
+    "creator_id": "user_alice",
+    "assignee_ids": [
+      "user_alice",
+      "user_carla"
+    ],
+    "client": null,
+    "attachments": [],
+    "source": "task_db"
+  },
+  {
+    "task_id": "T-1007",
+    "title": "Update the API documentation",
+    "description": "The /orders endpoint changed and the docs are out of date.",
+    "status": "open",
+    "created_at": "2026-03-22T09:00:00",
+    "updated_at": "2026-03-23T09:00:00",
+    "closed_at": null,
+    "due_date": "2026-04-21T09:00:00",
+    "creator_id": "user_alice",
+    "assignee_ids": [
+      "user_alice"
+    ],
+    "client": null,
+    "attachments": [],
+    "source": "task_db"
+  },
+  {
+    "task_id": "T-1008",
+    "title": "تحليل شكاوى العملاء",
+    "description": "نجمع الشكاوى من آخر تلات شهور ونشوف الـ patterns.",
+    "status": "in_progress",
+    "created_at": "2026-03-24T09:00:00",
+    "updated_at": "2026-03-25T09:00:00",
+    "closed_at": null,
+    "due_date": null,
+    "creator_id": "user_alice",
+    "assignee_ids": [
+      "user_alice",
+      "user_carla"
+    ],
+    "client": null,
+    "attachments": [],
+    "source": "task_db"
+  },
+  {
+    "task_id": "T-1009",
+    "title": "Vendor invoice reconciliation",
+    "description": "Reconcile the March invoices against purchase orders. في فرق في فاتورتين محتاج مراجعة.",
+    "status": "closed",
+    "created_at": "2026-03-27T09:00:00",
+    "updated_at": "2026-03-28T09:00:00",
+    "closed_at": "2026-04-04T09:00:00",
+    "due_date": null,
+    "creator_id": "user_alice",
+    "assignee_ids": [
+      "user_alice"
+    ],
+    "client": null,
+    "attachments": [],
+    "source": "task_db"
+  },
+  {
+    "task_id": "T-1010",
+    "title": "Set up the staging environment",
+    "description": "Staging must mirror production including the database version.",
+    "status": "cancelled",
+    "created_at": "2026-03-30T09:00:00",
+    "updated_at": "2026-03-31T09:00:00",
+    "closed_at": null,
+    "due_date": null,
+    "creator_id": "user_alice",
+    "assignee_ids": [
+      "user_alice"
+    ],
+    "client": null,
+    "attachments": [],
+    "source": "task_db"
+  },
+  {
+    "task_id": "T-2001",
+    "title": "ClientDelta delivery delay investigation",
+    "description": "Delivery slipped by three weeks. We need the reasons documented. العميل زعلان وعايز تفسير مكتوب.",
+    "status": "closed",
+    "created_at": "2026-03-03T09:00:00",
+    "updated_at": "2026-03-04T09:00:00",
+    "closed_at": "2026-03-18T09:00:00",
+    "due_date": "2026-03-13T09:00:00",
+    "creator_id": "user_bassem",
+    "assignee_ids": [
+      "user_bassem"
+    ],
+    "client": "ClientDelta",
+    "attachments": [],
+    "source": "task_db"
+  },
+  {
+    "task_id": "T-2002",
+    "title": "تطوير شاشة الدفع",
+    "description": "الشاشة محتاجة redesign كامل. الـ conversion rate واطي جداً.",
+    "status": "in_progress",
+    "created_at": "2026-03-06T09:00:00",
+    "updated_at": "2026-03-07T09:00:00",
+    "closed_at": null,
+    "due_date": "2026-04-20T09:00:00",
+    "creator_id": "user_bassem",
+    "assignee_ids": [
+      "user_bassem",
+      "user_carla"
+    ],
+    "client": null,
+    "attachments": [],
+    "source": "task_db"
+  },
+  {
+    "task_id": "T-2003",
+    "title": "Security audit follow up",
+    "description": "Three findings from the audit need closing before the next review.",
+    "status": "open",
+    "created_at": "2026-03-09T09:00:00",
+    "updated_at": "2026-03-10T09:00:00",
+    "closed_at": null,
+    "due_date": "2026-03-30T09:00:00",
+    "creator_id": "user_bassem",
+    "assignee_ids": [
+      "user_bassem"
+    ],
+    "client": null,
+    "attachments": [],
+    "source": "task_db"
+  },
+  {
+    "task_id": "T-2004",
+    "title": "ترحيل بيانات العميل القديم",
+    "description": "البيانات في نظام قديم ومحتاجة تنضيف قبل الترحيل. There are about 40,000 records with inconsistent date formats.",
+    "status": "closed",
+    "created_at": "2026-03-12T09:00:00",
+    "updated_at": "2026-03-13T09:00:00",
+    "closed_at": "2026-03-30T09:00:00",
+    "due_date": null,
+    "creator_id": "user_bassem",
+    "assignee_ids": [
+      "user_bassem",
+      "user_admin"
+    ],
+    "client": null,
+    "attachments": [],
+    "source": "task_db"
+  },
+  {
+    "task_id": "T-2005",
+    "title": "Recruitment for the backend team",
+    "description": "We need two backend engineers. الـ budget معتمد.",
+    "status": "in_progress",
+    "created_at": "2026-03-16T09:00:00",
+    "updated_at": "2026-03-17T09:00:00",
+    "closed_at": null,
+    "due_date": null,
+    "creator_id": "user_bassem",
+    "assignee_ids": [
+      "user_bassem"
+    ],
+    "client": null,
+    "attachments": [],
+    "source": "task_db"
+  },
+  {
+    "task_id": "T-2006",
+    "title": "إعداد ورشة العمل للفريق",
+    "description": "ورشة عن الـ testing. محتاجين نحدد التاريخ.",
+    "status": "closed",
+    "created_at": "2026-03-19T09:00:00",
+    "updated_at": "2026-03-20T09:00:00",
+    "closed_at": "2026-03-24T09:00:00",
+    "due_date": null,
+    "creator_id": "user_bassem",
+    "assignee_ids": [
+      "user_bassem",
+      "user_carla"
+    ],
+    "client": null,
+    "attachments": [],
+    "source": "task_db"
+  },
+  {
+    "task_id": "T-2007",
+    "title": "Renew the hosting contract",
+    "description": "Contract expires in June. Compare prices with two other providers.",
+    "status": "open",
+    "created_at": "2026-03-23T09:00:00",
+    "updated_at": "2026-03-24T09:00:00",
+    "closed_at": null,
+    "due_date": "2026-05-02T09:00:00",
+    "creator_id": "user_bassem",
+    "assignee_ids": [
+      "user_bassem"
+    ],
+    "client": "ClientDelta",
+    "attachments": [],
+    "source": "task_db"
+  },
+  {
+    "task_id": "T-2008",
+    "title": "متابعة مشكلة الـ performance",
+    "description": "الـ API بطيء في وقت الضغط. لازم نعمل profiling.",
+    "status": "blocked",
+    "created_at": "2026-03-26T09:00:00",
+    "updated_at": "2026-03-27T09:00:00",
+    "closed_at": null,
+    "due_date": null,
+    "creator_id": "user_bassem",
+    "assignee_ids": [
+      "user_bassem"
+    ],
+    "client": null,
+    "attachments": [],
+    "source": "task_db"
+  },
+  {
+    "task_id": "T-2009",
+    "title": "Client training material in Arabic",
+    "description": "Translate the operations guide to Arabic. المصطلحات التقنية تفضل بالإنجليزي.",
+    "status": "closed",
+    "created_at": "2026-03-28T09:00:00",
+    "updated_at": "2026-03-29T09:00:00",
+    "closed_at": "2026-04-06T09:00:00",
+    "due_date": null,
+    "creator_id": "user_bassem",
+    "assignee_ids": [
+      "user_bassem",
+      "user_carla"
+    ],
+    "client": null,
+    "attachments": [],
+    "source": "task_db"
+  },
+  {
+    "task_id": "T-2010",
+    "title": "Budget review for Q2",
+    "description": "Review spend against plan. في تجاوز في بند السفر.",
+    "status": "in_progress",
+    "created_at": "2026-03-31T09:00:00",
+    "updated_at": "2026-04-01T09:00:00",
+    "closed_at": null,
+    "due_date": null,
+    "creator_id": "user_bassem",
+    "assignee_ids": [
+      "user_bassem",
+      "user_admin"
+    ],
+    "client": null,
+    "attachments": [],
+    "source": "task_db"
+  }
+]

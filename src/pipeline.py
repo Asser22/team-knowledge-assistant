@@ -1,0 +1,191 @@
+"""End to end question answering: route, retrieve or count, generate, log.
+
+This is the single path every question takes, used by both the API and the
+evaluation harness so that what is measured is what runs in production.
+"""
+
+from __future__ import annotations
+
+import time
+import uuid
+from dataclasses import dataclass, field
+from datetime import date
+
+from qdrant_client import QdrantClient
+from sqlalchemy.engine import Engine
+
+from src.generate import answer as answer_module
+from src.logging.audit import RequestLog, detect_language
+from src.models import Citation
+from src.router import router
+from src.search import retrieve
+
+
+@dataclass
+class Answer:
+    answer: str
+    citations: list[Citation] = field(default_factory=list)
+    route: str = "search"
+    sql_used: str | None = None
+    sql_criteria: str | None = None
+    coverage: str = "none"
+    conversation_id: str = ""
+    retrieved_piece_ids: list[str] = field(default_factory=list)
+    log: RequestLog | None = None
+
+
+def ask(
+    question: str,
+    user_id: str,
+    *,
+    qdrant: QdrantClient | None = None,
+    engine: Engine | None = None,
+    history: str = "",
+    conversation_id: str | None = None,
+    use_model_router: bool = True,
+    today: date | None = None,
+    collection_name: str | None = None,
+    write_log: bool = True,
+) -> Answer:
+    """Answer one question as user_id.
+
+    user_id is required and comes from the authenticated session. The privacy
+    filter is applied on this call regardless of what was retrieved for earlier
+    questions in the same conversation (Phase 4 Step 4).
+    """
+    started = time.monotonic()
+    conversation_id = conversation_id or str(uuid.uuid4())
+
+    log = RequestLog(
+        user_id=user_id,
+        question=question,
+        detected_language=detect_language(question),
+    )
+
+    chosen_route = router.route(question, use_model=use_model_router)
+    log.route = chosen_route
+
+    result = Answer(
+        answer="",
+        route=chosen_route,
+        conversation_id=conversation_id,
+        log=log,
+    )
+
+    try:
+        counting_output = None
+        if chosen_route in ("counting", "both"):
+            counting_output = _run_counting(engine, question, user_id, log)
+
+        search_output = None
+        if chosen_route in ("search", "both") or counting_output is None:
+            search_output = _run_search(
+                qdrant, question, user_id, history, today, collection_name, log
+            )
+
+        # A counting question falls back to search when no database is configured.
+        # The log records what actually ran, not what the router asked for,
+        # otherwise a wrong answer is debugged against the wrong path.
+        if chosen_route == "counting" and counting_output is None and search_output is not None:
+            log.route = "search"
+            result.route = "search"
+
+        result.answer, result.citations, result.coverage = _combine(
+            question, counting_output, search_output, result
+        )
+
+        if counting_output is not None:
+            result.sql_used = counting_output.sql_executed
+            result.sql_criteria = counting_output.criteria
+
+        log.coverage = result.coverage
+    except Exception as exc:
+        log.error = f"{type(exc).__name__}: {exc}"
+        raise
+    finally:
+        log.duration_ms = int((time.monotonic() - started) * 1000)
+        if write_log:
+            log.write()
+
+    return result
+
+
+def _run_counting(engine, question: str, user_id: str, log: RequestLog):
+    if engine is None:
+        return None
+
+    from src.sql import counting
+
+    output = counting.answer_counting_question(engine, question, user_id)
+    log.sql_generated = output.sql_generated
+    log.sql_executed = output.sql_executed
+    log.sql_rejected_reason = output.rejected_reason
+    return output
+
+
+def _run_search(
+    qdrant,
+    question: str,
+    user_id: str,
+    history: str,
+    today: date | None,
+    collection_name: str | None,
+    log: RequestLog,
+):
+    if qdrant is None:
+        return None
+
+    outcome = retrieve.search(
+        qdrant,
+        question,
+        user_id,
+        history=history,
+        today=today,
+        collection_name=collection_name,
+    )
+    log.rewritten_queries = outcome.queries_used
+    log.retrieved_piece_ids = outcome.candidate_piece_ids
+    log.reranked_piece_ids = [p.piece_id for p in outcome.pieces]
+    if outcome.date_range:
+        log.date_filter = {
+            "from": outcome.date_range.start.isoformat(),
+            "to": outcome.date_range.end.isoformat(),
+        }
+    return outcome
+
+
+def _combine(question, counting_output, search_output, result: Answer):
+    """Merge the two paths' results into one answer."""
+    search_pieces = search_output.pieces if search_output else []
+    result.retrieved_piece_ids = [p.piece_id for p in search_pieces]
+
+    counting_text = None
+    if counting_output is not None and counting_output.succeeded:
+        counting_text = answer_module.format_counting_answer(
+            question,
+            counting_output.rows,
+            counting_output.criteria,
+            counting_output.single_number,
+        )
+
+    if counting_output is not None and not counting_output.succeeded and not search_pieces:
+        # The query was rejected by a safety check and there is nothing to fall back on.
+        # Saying so is correct; producing a number that looks precise would not be.
+        return (
+            "I could not produce a reliable count for this question. "
+            f"Reason: {counting_output.rejected_reason}",
+            [],
+            "none",
+        )
+
+    if counting_text and not search_pieces:
+        return counting_text, [], "full"
+
+    generated = answer_module.generate_answer(question, search_pieces)
+    result.log.verification_passed = generated.verification_passed if result.log else True
+
+    if counting_text:
+        combined = f"{counting_text}\n\n{generated.answer}"
+        return combined, generated.citations, generated.coverage
+
+    return generated.answer, generated.citations, generated.coverage

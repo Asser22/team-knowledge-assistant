@@ -1,0 +1,46 @@
+models:
+  embedding: BAAI/bge-m3
+  reranker: BAAI/bge-reranker-v2-m3
+  generation: gemma3:12b
+  sql_generation: gemma3:12b
+  judge: gemma3:12b
+
+chunking:
+  chat_messages_per_piece: 8
+  chat_max_tokens: 400
+  chat_overlap_pct: 10
+  chat_time_gap_break_hours: 6
+  task_max_tokens: 600
+  transcript_seconds_per_piece: 45
+
+retrieval:
+  dense_limit: 40
+  sparse_limit: 40
+  fusion: rrf
+  candidates_for_rerank: 20
+  final_pieces: 5
+  parent_pieces_each_side: 1
+  # One switch per Phase 5 technique. Turn exactly one off at a time to measure
+  # what it contributes, then put it back. Every value here is recorded in the
+  # evaluation result, so any run can be reproduced.
+  use_hybrid: true
+  use_reranking: true
+  use_query_rewriting: true
+  use_parent_expansion: true
+  use_date_filter: true
+
+generation:
+  temperature: 0.1
+  max_tokens: 800
+  require_citations: true
+  verification_pass: true
+
+sql:
+  read_only_user: chatbot_ro
+  allowed_tables: [tasks, task_assignees]
+  row_limit: 1000
+  timeout_seconds: 10
+
+qdrant:
+  url: http://localhost:6333
+  collection: taskedin_content

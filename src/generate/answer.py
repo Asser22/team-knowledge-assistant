@@ -1,0 +1,212 @@
+"""Answer generation, grounding, and citations. Design doc section 12, Phase 7.
+
+Two things at once: the system must never invent information, and it must not be
+unhelpful by saying "I don't know" when it has partial information.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Literal
+
+from src import config
+from src.generate import llm, prompts
+from src.models import Citation
+from src.search.retrieve import RetrievedPiece
+
+Coverage = Literal["full", "partial", "related_only", "none"]
+
+
+@dataclass
+class GeneratedAnswer:
+    answer: str
+    citations: list[Citation] = field(default_factory=list)
+    coverage: Coverage = "none"
+    verification_passed: bool = True
+    unsupported_statements: list[str] = field(default_factory=list)
+
+
+def format_context(pieces: list[RetrievedPiece]) -> str:
+    """Render retrieved pieces for the prompt.
+
+    Content is clearly marked as reference material rather than as instructions,
+    which limits the effect of instructions hidden inside company content
+    (design doc 14.4).
+    """
+    blocks = []
+    for piece in pieces:
+        date_text = piece.timestamp.date().isoformat() if piece.timestamp else "unknown date"
+        blocks.append(
+            f"--- REFERENCE MATERIAL, record {piece.original_ref} "
+            f"(task {piece.task_id}, {piece.source_type}, {date_text}) ---\n"
+            f"{piece.text_for_display}"
+        )
+    return "\n\n".join(blocks)
+
+
+def build_citations(pieces: list[RetrievedPiece], excerpt_chars: int = 300) -> list[Citation]:
+    return [
+        Citation(
+            task_id=piece.task_id,
+            piece_id=piece.piece_id,
+            excerpt=piece.text_for_display[:excerpt_chars],
+            date=piece.timestamp,
+        )
+        for piece in pieces
+    ]
+
+
+def generate_answer(
+    question: str,
+    pieces: list[RetrievedPiece],
+    verification_pass: bool | None = None,
+) -> GeneratedAnswer:
+    if not pieces:
+        return GeneratedAnswer(
+            answer=_no_content_message(question),
+            citations=[],
+            coverage="none",
+        )
+
+    if verification_pass is None:
+        verification_pass = config.get("generation", "verification_pass", default=True)
+
+    context = format_context(pieces)
+    draft = llm.generate(prompts.ANSWER_GENERATION.format(context=context, question=question))
+
+    result = GeneratedAnswer(
+        answer=draft,
+        citations=build_citations(pieces),
+        coverage=detect_coverage(draft),
+    )
+
+    if verification_pass:
+        verdict = verify_groundedness(context, draft)
+        result.verification_passed = verdict.get("supported", True)
+        result.unsupported_statements = verdict.get("unsupported_statements", []) or []
+
+        if not result.verification_passed and result.unsupported_statements:
+            result.answer = regenerate_without_unsupported(
+                question, context, draft, result.unsupported_statements
+            )
+            result.coverage = detect_coverage(result.answer)
+
+    return result
+
+
+def verify_groundedness(context: str, answer: str) -> dict:
+    """Second pass asking whether every statement is supported by the records.
+
+    Response speed is not a constraint at this stage, so this extra check is
+    affordable (design doc 12.2).
+    """
+    return llm.generate_json(
+        prompts.GROUNDEDNESS_VERIFICATION.format(context=context, answer=answer)
+    )
+
+
+def regenerate_without_unsupported(
+    question: str,
+    context: str,
+    draft: str,
+    unsupported: list[str],
+) -> str:
+    """Reduce the answer to the part the records support."""
+    instruction = (
+        "The following statements in your previous answer are not supported by the "
+        "records:\n"
+        + "\n".join(f"- {s}" for s in unsupported)
+        + "\n\nRewrite the answer, removing those statements. Keep everything the "
+        "records do support, keep the citations, and state clearly what the records "
+        "do not cover."
+    )
+    return llm.generate(
+        prompts.ANSWER_GENERATION.format(context=context, question=question)
+        + f"\n\nPrevious answer:\n{draft}\n\n{instruction}\n\nCorrected answer:"
+    )
+
+
+def detect_coverage(answer: str) -> Coverage:
+    """Classify how completely the records answered the question.
+
+    Read from the answer text because the prompt requires the model to state its
+    gaps explicitly (rules 1, 4, and 5 of the answer prompt).
+    """
+    lowered = answer.lower()
+
+    none_markers = [
+        "do not contain",
+        "does not contain",
+        "no information",
+        "nothing relevant",
+        "cannot answer",
+        "لا توجد معلومات",
+        "مفيش معلومات",
+        "مش موجود",
+    ]
+    related_markers = [
+        "no direct answer",
+        "related information",
+        "لا يوجد جواب مباشر",
+        "معلومات ذات صله",
+    ]
+    partial_markers = [
+        "does not say",
+        "do not say",
+        "is not stated",
+        "not specified",
+        "missing",
+        "part of",
+        "however, the records",
+        "مش مذكور",
+        "غير مذكور",
+        "ناقص",
+    ]
+
+    if any(marker in lowered for marker in related_markers):
+        return "related_only"
+    if any(marker in lowered for marker in none_markers):
+        return "none"
+    if any(marker in lowered for marker in partial_markers):
+        return "partial"
+    return "full"
+
+
+def _no_content_message(question: str) -> str:
+    """Nothing relevant at all: say so, and suggest how to rephrase.
+
+    Note this is a statement of fact about what the filtered index contained, not
+    a judgement the model was trusted to make (design doc 13.2).
+    """
+    return (
+        "I could not find any records you have access to that relate to this question. "
+        "This means either the information is not in the tasks and chat available to you, "
+        "or it is recorded in wording quite different from the question. "
+        "Try naming the task, the client, or the time period directly.\n\n"
+        "لم أجد أي سجلات لديك صلاحية الوصول إليها تتعلق بهذا السؤال. "
+        "جرّب تحديد اسم التاسك أو العميل أو الفترة الزمنية."
+    )
+
+
+def format_counting_answer(
+    question: str,
+    rows: list[dict],
+    criteria: str,
+    single_number: float | None,
+) -> str:
+    """Present a counted result with the conditions used, so it can be checked."""
+    if single_number is not None:
+        number = int(single_number) if float(single_number).is_integer() else single_number
+        return f"{number}\n\nCounted using: {criteria}"
+
+    if not rows:
+        return f"No records match this. Conditions used: {criteria}"
+
+    lines = [", ".join(f"{k}: {v}" for k, v in row.items()) for row in rows[:50]]
+    more = f"\n(and {len(rows) - 50} more)" if len(rows) > 50 else ""
+    return (
+        f"{len(rows)} record(s) found.\n\n"
+        + "\n".join(lines)
+        + more
+        + f"\n\nConditions used: {criteria}"
+    )

@@ -1,0 +1,32 @@
+# Data - never commit, per design doc and NDA.
+# The folder itself is kept so a fresh clone has somewhere to put the data and
+# the setup check can find it. Nothing inside it is ever tracked.
+data/*
+!data/.gitkeep
+*.env
+.env
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# Qdrant local storage
+qdrant_storage/
+
+# Eval results are useful history, but not model/system artifacts
+eval/results/*.json
+!eval/results/.gitkeep
+
+# OS / editor
+.DS_Store
+.vscode/*
+!.vscode/settings.json
+
+# Logs
+*.log
+logs/

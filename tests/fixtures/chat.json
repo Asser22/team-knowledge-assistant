@@ -1,0 +1,394 @@
+[
+  {
+    "message_id": "T-1001-m1",
+    "task_id": "T-1001",
+    "author_id": "user_alice",
+    "text": "صباح الخير، الاجتماع مع العميل اتحدد يوم الاتنين الساعة 11.",
+    "sent_at": "2026-03-02T11:00:00",
+    "source": "firebase_chat"
+  },
+  {
+    "message_id": "T-1001-m2",
+    "task_id": "T-1001",
+    "author_id": "user_carla",
+    "text": "تمام، هي الأجندة جاهزة؟",
+    "sent_at": "2026-03-02T11:30:00",
+    "source": "firebase_chat"
+  },
+  {
+    "message_id": "T-1001-m3",
+    "task_id": "T-1001",
+    "author_id": "user_alice",
+    "text": "أيوه جاهزة. الحاجة المهمة إننا نتفق على تاريخ التسليم النهائي.",
+    "sent_at": "2026-03-02T12:00:00",
+    "source": "firebase_chat"
+  },
+  {
+    "message_id": "T-1001-m4",
+    "task_id": "T-1001",
+    "author_id": "user_carla",
+    "text": "العميل قال إنه محتاج التسليم قبل آخر الشهر.",
+    "sent_at": "2026-03-02T12:30:00",
+    "source": "firebase_chat"
+  },
+  {
+    "message_id": "T-1001-m5",
+    "task_id": "T-1001",
+    "author_id": "user_alice",
+    "text": "اتفقنا معاه على 25 مارس كتاريخ تسليم نهائي، وكتبناها في الميل.",
+    "sent_at": "2026-03-02T13:00:00",
+    "source": "firebase_chat"
+  },
+  {
+    "message_id": "T-1001-m6",
+    "task_id": "T-1001",
+    "author_id": "user_carla",
+    "text": "طيب، أنا هبعت الـ minutes للكل.",
+    "sent_at": "2026-03-02T13:30:00",
+    "source": "firebase_chat"
+  },
+  {
+    "message_id": "T-1001-m7",
+    "task_id": "T-1001",
+    "author_id": "user_alice",
+    "text": "شكراً. وكمان لازم نبلغ فريق الـ delivery بالتاريخ ده.",
+    "sent_at": "2026-03-02T14:00:00",
+    "source": "firebase_chat"
+  },
+  {
+    "message_id": "T-1001-m8",
+    "task_id": "T-1001",
+    "author_id": "user_carla",
+    "text": "عملت كده خلاص.",
+    "sent_at": "2026-03-02T14:30:00",
+    "source": "firebase_chat"
+  },
+  {
+    "message_id": "T-1003-m1",
+    "task_id": "T-1003",
+    "author_id": "user_alice",
+    "text": "The migration window is confirmed for the weekend of the 20th.",
+    "sent_at": "2026-03-07T09:00:00",
+    "source": "firebase_chat"
+  },
+  {
+    "message_id": "T-1003-m2",
+    "task_id": "T-1003",
+    "author_id": "user_admin",
+    "text": "تمام. إحنا محتاجين backup كامل قبلها بيوم.",
+    "sent_at": "2026-03-07T09:30:00",
+    "source": "firebase_chat"
+  },
+  {
+    "message_id": "T-1003-m3",
+    "task_id": "T-1003",
+    "author_id": "user_carla",
+    "text": "Agreed. I will schedule the backup job for Friday evening.",
+    "sent_at": "2026-03-07T10:00:00",
+    "source": "firebase_chat"
+  },
+  {
+    "message_id": "T-1003-m4",
+    "task_id": "T-1003",
+    "author_id": "user_alice",
+    "text": "وبالنسبة للـ read only mode، هي هتفضل شغالة كام أسبوع؟",
+    "sent_at": "2026-03-07T10:30:00",
+    "source": "firebase_chat"
+  },
+  {
+    "message_id": "T-1003-m5",
+    "task_id": "T-1003",
+    "author_id": "user_admin",
+    "text": "Two weeks, as agreed with the client in writing.",
+    "sent_at": "2026-03-07T11:00:00",
+    "source": "firebase_chat"
+  },
+  {
+    "message_id": "T-1003-m6",
+    "task_id": "T-1003",
+    "author_id": "user_carla",
+    "text": "Update: the client asked to move the window one week later.",
+    "sent_at": "2026-03-11T11:30:00",
+    "source": "firebase_chat"
+  },
+  {
+    "message_id": "T-1003-m7",
+    "task_id": "T-1003",
+    "author_id": "user_alice",
+    "text": "ليه؟ في مشكلة عندهم؟",
+    "sent_at": "2026-03-11T12:00:00",
+    "source": "firebase_chat"
+  },
+  {
+    "message_id": "T-1003-m8",
+    "task_id": "T-1003",
+    "author_id": "user_admin",
+    "text": "Their approval process is slower than expected. Two weeks minimum.",
+    "sent_at": "2026-03-11T12:30:00",
+    "source": "firebase_chat"
+  },
+  {
+    "message_id": "T-1003-m9",
+    "task_id": "T-1003",
+    "author_id": "user_carla",
+    "text": "طيب ده معناه إن أي change request بعد كده هيخرج بره التاريخ بتاع العقد.",
+    "sent_at": "2026-03-11T13:00:00",
+    "source": "firebase_chat"
+  },
+  {
+    "message_id": "T-1003-m10",
+    "task_id": "T-1003",
+    "author_id": "user_alice",
+    "text": "Correct, and that risk was flagged to them in writing on 12 March.",
+    "sent_at": "2026-03-11T13:30:00",
+    "source": "firebase_chat"
+  },
+  {
+    "message_id": "T-1004-m1",
+    "task_id": "T-1004",
+    "author_id": "user_alice",
+    "text": "Reproduced the logout issue on Android 13.",
+    "sent_at": "2026-03-10T17:00:00",
+    "source": "firebase_chat"
+  },
+  {
+    "message_id": "T-1004-m2",
+    "task_id": "T-1004",
+    "author_id": "user_alice",
+    "text": "task updated",
+    "sent_at": "2026-03-10T17:30:00",
+    "source": "firebase_chat"
+  },
+  {
+    "message_id": "T-1004-m3",
+    "task_id": "T-1004",
+    "author_id": "user_alice",
+    "text": "Root cause: the refresh token is not being persisted after app backgrounding.",
+    "sent_at": "2026-03-10T18:00:00",
+    "source": "firebase_chat"
+  },
+  {
+    "message_id": "T-1004-m4",
+    "task_id": "T-1004",
+    "author_id": "user_alice",
+    "text": "",
+    "sent_at": "2026-03-10T18:30:00",
+    "source": "firebase_chat"
+  },
+  {
+    "message_id": "T-1004-m5",
+    "task_id": "T-1004",
+    "author_id": "user_alice",
+    "text": "Fix deployed to staging, testing now.",
+    "sent_at": "2026-03-10T19:00:00",
+    "source": "firebase_chat"
+  },
+  {
+    "message_id": "T-1004-m6",
+    "task_id": "T-1004",
+    "author_id": "user_alice",
+    "text": "status changed to closed",
+    "sent_at": "2026-03-10T19:30:00",
+    "source": "firebase_chat"
+  },
+  {
+    "message_id": "T-1004-m7",
+    "task_id": "T-1004",
+    "author_id": "user_alice",
+    "text": "Confirmed fixed on both Android 13 and 14.",
+    "sent_at": "2026-03-10T20:00:00",
+    "source": "firebase_chat"
+  },
+  {
+    "message_id": "T-2001-m1",
+    "task_id": "T-2001",
+    "author_id": "user_bassem",
+    "text": "العميل بيسأل عن سبب التأخير في التسليم.",
+    "sent_at": "2026-03-03T15:00:00",
+    "source": "firebase_chat"
+  },
+  {
+    "message_id": "T-2001-m2",
+    "task_id": "T-2001",
+    "author_id": "user_carla",
+    "text": "التأخير سببه إن الـ third party API غير الـ contract بتاعه من غير ما يبلغنا.",
+    "sent_at": "2026-03-03T15:30:00",
+    "source": "firebase_chat"
+  },
+  {
+    "message_id": "T-2001-m3",
+    "task_id": "T-2001",
+    "author_id": "user_bassem",
+    "text": "ده اتحصل امتى بالظبط؟",
+    "sent_at": "2026-03-03T16:00:00",
+    "source": "firebase_chat"
+  },
+  {
+    "message_id": "T-2001-m4",
+    "task_id": "T-2001",
+    "author_id": "user_carla",
+    "text": "في أول مارس. اكتشفناها بعد أسبوع لما الـ integration tests فشلت.",
+    "sent_at": "2026-03-03T16:30:00",
+    "source": "firebase_chat"
+  },
+  {
+    "message_id": "T-2001-m5",
+    "task_id": "T-2001",
+    "author_id": "user_bassem",
+    "text": "طيب واحنا عملنا إيه؟",
+    "sent_at": "2026-03-03T17:00:00",
+    "source": "firebase_chat"
+  },
+  {
+    "message_id": "T-2001-m6",
+    "task_id": "T-2001",
+    "author_id": "user_carla",
+    "text": "اضطرينا نعيد كتابة الـ integration layer، وده خد تلات أسابيع.",
+    "sent_at": "2026-03-03T17:30:00",
+    "source": "firebase_chat"
+  },
+  {
+    "message_id": "T-2001-m7",
+    "task_id": "T-2001",
+    "author_id": "user_bassem",
+    "text": "The delay was three weeks in total, entirely caused by the API change.",
+    "sent_at": "2026-03-03T18:00:00",
+    "source": "firebase_chat"
+  },
+  {
+    "message_id": "T-2001-m8",
+    "task_id": "T-2001",
+    "author_id": "user_carla",
+    "text": "هكتب ده في التقرير للعميل.",
+    "sent_at": "2026-03-03T18:30:00",
+    "source": "firebase_chat"
+  },
+  {
+    "message_id": "T-2004-m1",
+    "task_id": "T-2004",
+    "author_id": "user_bassem",
+    "text": "البيانات القديمة فيها 40,000 record تقريباً.",
+    "sent_at": "2026-03-12T19:00:00",
+    "source": "firebase_chat"
+  },
+  {
+    "message_id": "T-2004-m2",
+    "task_id": "T-2004",
+    "author_id": "user_admin",
+    "text": "How many have broken date formats?",
+    "sent_at": "2026-03-12T19:30:00",
+    "source": "firebase_chat"
+  },
+  {
+    "message_id": "T-2004-m3",
+    "task_id": "T-2004",
+    "author_id": "user_bassem",
+    "text": "حوالي 6,200 record. معظمها بصيغة DD/MM/YYYY والباقي MM/DD/YYYY.",
+    "sent_at": "2026-03-12T20:00:00",
+    "source": "firebase_chat"
+  },
+  {
+    "message_id": "T-2004-m4",
+    "task_id": "T-2004",
+    "author_id": "user_admin",
+    "text": "We need a deterministic rule, not a guess. What does the source system use?",
+    "sent_at": "2026-03-12T20:30:00",
+    "source": "firebase_chat"
+  },
+  {
+    "message_id": "T-2004-m5",
+    "task_id": "T-2004",
+    "author_id": "user_bassem",
+    "text": "النظام القديم بيستخدم DD/MM/YYYY، فأي حاجة تانية دي data entry error.",
+    "sent_at": "2026-03-12T21:00:00",
+    "source": "firebase_chat"
+  },
+  {
+    "message_id": "T-2004-m6",
+    "task_id": "T-2004",
+    "author_id": "user_admin",
+    "text": "Then we normalise everything to ISO 8601 and log the exceptions.",
+    "sent_at": "2026-03-12T21:30:00",
+    "source": "firebase_chat"
+  },
+  {
+    "message_id": "T-1002-m1",
+    "task_id": "T-1002",
+    "author_id": "user_alice",
+    "text": "الأرقام جاهزة؟",
+    "sent_at": "2026-03-05T17:00:00",
+    "source": "firebase_chat"
+  },
+  {
+    "message_id": "T-1002-m2",
+    "task_id": "T-1002",
+    "author_id": "user_carla",
+    "text": "أيوه، بس ناقص رقم المبيعات.",
+    "sent_at": "2026-03-05T17:30:00",
+    "source": "firebase_chat"
+  },
+  {
+    "message_id": "T-1002-m3",
+    "task_id": "T-1002",
+    "author_id": "user_alice",
+    "text": "هجيبه النهاردة.",
+    "sent_at": "2026-03-05T18:00:00",
+    "source": "firebase_chat"
+  },
+  {
+    "message_id": "T-1005-m1",
+    "task_id": "T-1005",
+    "author_id": "user_alice",
+    "text": "القانوني قال إن بند الدفع محتاج تعديل.",
+    "sent_at": "2026-03-14T21:00:00",
+    "source": "firebase_chat"
+  },
+  {
+    "message_id": "T-1005-m2",
+    "task_id": "T-1005",
+    "author_id": "user_alice",
+    "text": "مستني ردهم.",
+    "sent_at": "2026-03-14T21:30:00",
+    "source": "firebase_chat"
+  },
+  {
+    "message_id": "T-2002-m1",
+    "task_id": "T-2002",
+    "author_id": "user_bassem",
+    "text": "الـ mockups جاهزة للمراجعة.",
+    "sent_at": "2026-03-06T23:00:00",
+    "source": "firebase_chat"
+  },
+  {
+    "message_id": "T-2002-m2",
+    "task_id": "T-2002",
+    "author_id": "user_carla",
+    "text": "شفتها، حلوة. بس الزرار محتاج يكون أوضح.",
+    "sent_at": "2026-03-06T23:30:00",
+    "source": "firebase_chat"
+  },
+  {
+    "message_id": "T-2002-m3",
+    "task_id": "T-2002",
+    "author_id": "user_bassem",
+    "text": "Agreed, I will make the primary action more prominent.",
+    "sent_at": "2026-03-07T00:00:00",
+    "source": "firebase_chat"
+  },
+  {
+    "message_id": "T-2005-m1",
+    "task_id": "T-2005",
+    "author_id": "user_bassem",
+    "text": "وصلنا 12 CV لحد الآن.",
+    "sent_at": "2026-03-16T23:00:00",
+    "source": "firebase_chat"
+  },
+  {
+    "message_id": "T-2005-m2",
+    "task_id": "T-2005",
+    "author_id": "user_bassem",
+    "text": "اتنين منهم promising.",
+    "sent_at": "2026-03-16T23:30:00",
+    "source": "firebase_chat"
+  }
+]

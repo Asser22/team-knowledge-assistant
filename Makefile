@@ -1,0 +1,83 @@
+.PHONY: help setup check test test-all test-privacy test-safety lint format \
+        services services-stop ingest-fixtures serve demo eval validate-testset clean
+
+PYTHON := .venv/bin/python
+PYTEST := .venv/bin/pytest
+
+help:
+	@echo "setup            create the virtual environment and install packages"
+	@echo "services         start Qdrant (and the Docker runtime if needed)"
+	@echo "services-stop    stop Qdrant"
+	@echo "check            verify the environment gate from section 4.4"
+	@echo "test             unit, privacy, and safety tests, no models needed"
+	@echo "test-all         everything, including integration tests"
+	@echo "test-privacy     privacy tests only, blocking"
+	@echo "test-safety      counting path safety tests only, blocking"
+	@echo "lint             ruff check"
+	@echo "format           ruff format"
+	@echo "ingest-fixtures  load the synthetic fixtures into Qdrant"
+	@echo "serve            run the API on port 8000"
+	@echo "demo             end to end demonstration against the fixtures"
+	@echo "eval             run the evaluation, needs LABEL=\"what changed\""
+	@echo "validate-testset check the test set against the Phase 1 criteria"
+
+setup:
+	python3 -m venv .venv
+	$(PYTHON) -m pip install --upgrade pip
+	$(PYTHON) -m pip install -r requirements.txt
+
+services:
+	@docker info >/dev/null 2>&1 || colima start
+	docker compose up -d
+	@echo "waiting for Qdrant"
+	@for i in $$(seq 1 30); do \
+		curl -sf http://localhost:6333/ >/dev/null && echo "Qdrant is up" && exit 0; \
+		sleep 1; \
+	done; echo "Qdrant did not come up" && exit 1
+
+services-stop:
+	docker compose down
+
+check:
+	$(PYTHON) -m scripts.check_setup
+
+test:
+	$(PYTEST) -q -m "not integration"
+
+test-all:
+	$(PYTEST) -q
+
+test-privacy:
+	$(PYTEST) tests/test_privacy.py -v
+
+test-safety:
+	$(PYTEST) tests/test_sql_safety.py tests/test_counting.py -v
+
+lint:
+	$(PYTHON) -m ruff check src tests eval scripts
+
+format:
+	$(PYTHON) -m ruff format src tests eval scripts
+
+ingest-fixtures:
+	$(PYTHON) -m src.ingest.run \
+		--tasks-file tests/fixtures/tasks.json \
+		--chat-file tests/fixtures/chat.json \
+		--full-rebuild
+
+serve:
+	.venv/bin/uvicorn src.api.main:app --reload --port 8000
+
+demo:
+	$(PYTHON) -m scripts.demo
+
+eval:
+	@test -n "$(LABEL)" || (echo "usage: make eval LABEL=\"what changed\"" && exit 1)
+	$(PYTHON) eval/run_eval.py --label "$(LABEL)"
+
+validate-testset:
+	$(PYTHON) eval/validate_testset.py
+
+clean:
+	find . -type d -name __pycache__ -prune -exec rm -rf {} +
+	rm -rf .pytest_cache .ruff_cache

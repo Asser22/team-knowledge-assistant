@@ -1,0 +1,28 @@
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = [
+    "E",    # pycodestyle errors
+    "F",    # pyflakes
+    "I",    # import sorting
+    "UP",   # pyupgrade
+    "B",    # bugbear
+    "SIM",  # simplify
+    "RUF",  # ruff-specific
+]
+ignore = [
+    "E501",    # line length is handled by the formatter
+    "B008",    # FastAPI's Depends() in defaults is the documented pattern
+    "RUF001",  # Arabic punctuation is deliberate, not a confusable typo
+    "RUF002",
+    "RUF003",
+]
+
+[tool.ruff.lint.per-file-ignores]
+# Scripts and eval entry points adjust sys.path before importing project modules.
+"eval/*.py" = ["E402"]
+"scripts/*.py" = ["E402"]
+# Tests reach into internals deliberately to assert on structure.
+"tests/*.py" = ["SLF001"]

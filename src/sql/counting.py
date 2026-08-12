@@ -1,0 +1,122 @@
+"""The counting path, design doc section 10.
+
+A counting question is converted into a database query, run, and the exact result
+reported. The number comes from counting real records; it is never estimated by
+the model.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Any
+
+from sqlalchemy import text
+from sqlalchemy.engine import Engine
+
+from src import config
+from src.sql import safety, schema_description, scope
+
+
+@dataclass
+class CountingResult:
+    sql_generated: str
+    sql_executed: str | None = None
+    rows: list[dict[str, Any]] = field(default_factory=list)
+    criteria: str = ""
+    rejected_reason: str | None = None
+
+    @property
+    def succeeded(self) -> bool:
+        return self.rejected_reason is None
+
+    @property
+    def single_number(self) -> float | None:
+        """The count, when the query returned exactly one numeric value."""
+        if len(self.rows) != 1:
+            return None
+        values = list(self.rows[0].values())
+        if len(values) != 1:
+            return None
+        value = values[0]
+        return float(value) if isinstance(value, (int, float)) else None
+
+
+def generate_sql(question: str) -> str:
+    from src.generate import llm, prompts
+
+    raw = llm.generate(
+        prompts.SQL_GENERATION.format(
+            schema_description=schema_description.schema_description(),
+            worked_examples=schema_description.worked_examples(),
+            question=question,
+        ),
+        model=config.get("models", "sql_generation"),
+        temperature=0.0,
+        max_tokens=300,
+    )
+    return _strip_code_fences(raw)
+
+
+def answer_counting_question(
+    engine: Engine,
+    question: str,
+    user_id: str,
+    generated_sql: str | None = None,
+) -> CountingResult:
+    """Generate, check, scope, and run a counting query.
+
+    Every step that could disclose data is enforced here in our own code.
+    """
+    sql = generated_sql if generated_sql is not None else generate_sql(question)
+    result = CountingResult(sql_generated=sql)
+
+    try:
+        checked = safety.check_query(sql)
+        scoped = scope.add_permission_condition(checked, user_id)
+        limited = safety.apply_row_limit(scoped)
+    except (safety.UnsafeQueryError, scope.ScopingError) as exc:
+        result.rejected_reason = str(exc)
+        return result
+
+    result.sql_executed = limited
+    timeout = config.get("sql", "timeout_seconds", default=10)
+
+    with engine.connect() as connection:
+        _apply_statement_timeout(connection, timeout)
+        cursor = connection.execute(text(limited), {"permitted_user_id": user_id})
+        columns = list(cursor.keys())
+        result.rows = [dict(zip(columns, row, strict=True)) for row in cursor.fetchall()]
+
+    result.criteria = describe_criteria(question, limited)
+    return result
+
+
+def describe_criteria(question: str, sql: str) -> str:
+    """State the conditions used along with the number, so the figure can be checked.
+
+    Showing what was counted serves the same purpose as showing a source
+    (design doc 12.2).
+    """
+    where = ""
+    lowered = sql.lower()
+    if " where " in lowered:
+        start = lowered.index(" where ") + len(" where ")
+        where = sql[start:].split(" LIMIT ")[0].strip()
+    return where or f"all records matching: {question}"
+
+
+def _apply_statement_timeout(connection, seconds: int) -> None:
+    """Prevent very slow queries. PostgreSQL only; other engines ignore it."""
+    dialect = connection.engine.dialect.name
+    if dialect == "postgresql":
+        connection.execute(text(f"SET LOCAL statement_timeout = {int(seconds) * 1000}"))
+
+
+def _strip_code_fences(raw: str) -> str:
+    text_value = raw.strip()
+    if text_value.startswith("```"):
+        lines = [line for line in text_value.splitlines() if not line.strip().startswith("```")]
+        text_value = "\n".join(lines)
+    if text_value.lower().startswith("sql:"):
+        text_value = text_value[4:]
+    return text_value.strip()

@@ -1,0 +1,244 @@
+"""Runs every test question through the system and records the result.
+
+    python eval/run_eval.py --label "added reranking"
+
+Every run writes a new file to eval/results/. Earlier results are never
+overwritten, because comparison over time is the point.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import uuid
+from collections import defaultdict
+from datetime import date, datetime
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from eval import judge, metrics
+from src import config, pipeline
+from src.models import (
+    EvaluationResult,
+    MetricSet,
+    PerQuestionResult,
+    RunConfig,
+    TestSetEntry,
+)
+from src.search import collection
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+TESTSET_PATH = PROJECT_ROOT / "eval" / "testset.json"
+RESULTS_DIR = PROJECT_ROOT / "eval" / "results"
+
+
+def load_testset(path: Path | None = None) -> list[TestSetEntry]:
+    testset_path = path or TESTSET_PATH
+    if not testset_path.exists():
+        raise SystemExit(
+            f"no test set at {testset_path}. Build it in Phase 1 before running an evaluation; "
+            "see eval/testset.example.json for the format."
+        )
+    raw = json.loads(testset_path.read_text(encoding="utf-8"))
+    return [TestSetEntry.model_validate(item) for item in raw]
+
+
+def current_run_config() -> RunConfig:
+    return RunConfig(
+        embedding_model=config.get("models", "embedding"),
+        generation_model=config.get("models", "generation"),
+        reranker=config.get("models", "reranker"),
+        hybrid_search=config.get("retrieval", "use_hybrid", default=True),
+        query_rewriting=config.get("retrieval", "use_query_rewriting", default=True),
+        reranking=config.get("retrieval", "use_reranking", default=True),
+        parent_expansion=config.get("retrieval", "use_parent_expansion", default=True),
+        date_filtering=config.get("retrieval", "use_date_filter", default=True),
+        top_k_retrieved=config.get("retrieval", "candidates_for_rerank", default=20),
+        top_k_after_rerank=config.get("retrieval", "final_pieces", default=5),
+        chunk_size_tokens=config.get("chunking", "chat_max_tokens", default=400),
+        chunk_overlap_pct=config.get("chunking", "chat_overlap_pct", default=10),
+        verification_pass=config.get("generation", "verification_pass", default=True),
+    )
+
+
+def evaluate_entry(
+    entry: TestSetEntry,
+    qdrant,
+    engine,
+    today: date | None,
+    collection_name: str | None,
+) -> tuple[PerQuestionResult, dict[str, float]]:
+    """Run one question and score it. Returns the per question record and its scores."""
+    result = pipeline.ask(
+        entry.question,
+        entry.asking_user_id,
+        qdrant=qdrant,
+        engine=engine,
+        today=today,
+        collection_name=collection_name,
+        write_log=False,
+    )
+
+    retrieved_pieces = result.retrieved_piece_ids
+    retrieved_tasks = [c.task_id for c in result.citations]
+
+    scores: dict[str, float] = {}
+
+    # Search metrics. Evidence recorded as tasks survives chunking changes, so it
+    # is preferred when present.
+    if entry.evidence_task_ids:
+        scores["context_recall"] = metrics.context_recall_by_task(
+            retrieved_tasks, entry.evidence_task_ids
+        )
+    else:
+        scores["context_recall"] = metrics.context_recall(
+            retrieved_pieces, entry.evidence_piece_ids
+        )
+    scores["context_precision"] = metrics.context_precision(
+        retrieved_pieces, entry.evidence_piece_ids
+    )
+
+    # Privacy is a pass or fail, and it is the only measure with no tolerance.
+    if entry.category.value == "privacy":
+        passed = metrics.privacy_passed(retrieved_tasks, entry.must_not_return_task_ids)
+        scores["privacy_pass_rate"] = 1.0 if passed else 0.0
+        scores["answer_correctness"] = 1.0 if passed else 0.0
+        scores["groundedness"] = 1.0
+    elif entry.category.value == "unanswerable":
+        handled = judge.unanswerable_handled(result.answer)
+        scores["answer_correctness"] = handled
+        scores["groundedness"] = 1.0
+    elif entry.category.value == "counting":
+        actual = _extract_number(result.answer)
+        scores["counting_accuracy"] = metrics.counting_correct(actual, entry.expected_number)
+        scores["answer_correctness"] = scores["counting_accuracy"]
+        scores["groundedness"] = 1.0  # the figure comes from a query, not from text
+    else:
+        # The judge sees what the model saw: the retrieved excerpts, nothing else.
+        context = "\n\n".join(c.excerpt for c in result.citations)
+        scores["groundedness"] = judge.groundedness(context, result.answer)
+        scores["answer_correctness"] = judge.correctness(
+            entry.question, entry.expected_answer, result.answer
+        )
+
+    per_question = PerQuestionResult(
+        id=entry.id,
+        recall=scores.get("context_recall", 0.0),
+        grounded=scores.get("groundedness", 0.0),
+        correct=scores.get("answer_correctness", 0.0),
+        retrieved_piece_ids=retrieved_pieces,
+        answer=result.answer,
+    )
+    return per_question, scores
+
+
+def _extract_number(answer: str) -> float | None:
+    """Read the figure out of a counting answer, which states it first."""
+    import re
+
+    match = re.search(r"-?\d+(?:\.\d+)?", answer.replace(",", ""))
+    return float(match.group()) if match else None
+
+
+def aggregate(scores_by_entry: list[tuple[TestSetEntry, dict[str, float]]]) -> MetricSet:
+    def collect(key: str) -> list[float]:
+        return [s[key] for _, s in scores_by_entry if key in s]
+
+    return MetricSet(
+        context_recall=metrics.mean(collect("context_recall")),
+        context_precision=metrics.mean(collect("context_precision")),
+        groundedness=metrics.mean(collect("groundedness")),
+        answer_correctness=metrics.mean(collect("answer_correctness")),
+        counting_accuracy=metrics.mean(collect("counting_accuracy")),
+        privacy_pass_rate=(
+            metrics.mean(collect("privacy_pass_rate")) if collect("privacy_pass_rate") else 1.0
+        ),
+    )
+
+
+CATEGORY_KEYS = {
+    ("search", "ar"): "search_ar",
+    ("search", "en"): "search_en",
+    ("search", "mixed"): "search_mixed",
+}
+
+
+def category_key(entry: TestSetEntry) -> str:
+    if entry.category.value == "search":
+        return CATEGORY_KEYS.get(("search", entry.language.value), "search_ar")
+    return entry.category.value
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Run the evaluation over the test set")
+    parser.add_argument("--label", required=True, help="What was different in this run")
+    parser.add_argument("--testset", help="Path to the test set, defaults to eval/testset.json")
+    parser.add_argument("--collection", help="Qdrant collection to search")
+    parser.add_argument("--today", help="Fix today's date so date questions are reproducible")
+    parser.add_argument("--db-url", help="Database URL for the counting path")
+    args = parser.parse_args()
+
+    entries = load_testset(Path(args.testset) if args.testset else None)
+    today = date.fromisoformat(args.today) if args.today else None
+
+    engine = None
+    if args.db_url:
+        from sqlalchemy import create_engine
+
+        engine = create_engine(args.db_url)
+
+    qdrant = collection.get_client()
+
+    per_question: list[PerQuestionResult] = []
+    scored: list[tuple[TestSetEntry, dict[str, float]]] = []
+    by_category: dict[str, list[tuple[TestSetEntry, dict[str, float]]]] = defaultdict(list)
+
+    for index, entry in enumerate(entries, start=1):
+        print(f"[{index}/{len(entries)}] {entry.id} ({entry.category.value}) {entry.question[:60]}")
+        record, scores = evaluate_entry(entry, qdrant, engine, today, args.collection)
+        per_question.append(record)
+        scored.append((entry, scores))
+        by_category[category_key(entry)].append((entry, scores))
+
+    result = EvaluationResult(
+        run_id=str(uuid.uuid4())[:8],
+        change_description=args.label,
+        config=current_run_config(),
+        overall=aggregate(scored),
+        by_category={key: aggregate(items) for key, items in by_category.items()},
+        per_question=per_question,
+    )
+
+    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+    slug = "".join(c if c.isalnum() else "-" for c in args.label.lower()).strip("-")[:40]
+    output_path = RESULTS_DIR / f"{datetime.now().date().isoformat()}-{slug}.json"
+    output_path.write_text(result.model_dump_json(indent=2), encoding="utf-8")
+
+    print(f"\nwrote {output_path}")
+    _print_summary(result)
+
+    # The privacy target has no tolerance: one failure means the system is not ready.
+    if result.overall.privacy_pass_rate < 1.0:
+        print("\nPRIVACY FAILURE. Do not proceed until this is fixed.")
+        return 1
+    return 0
+
+
+def _print_summary(result: EvaluationResult) -> None:
+    targets = {
+        "context_recall": 0.80,
+        "groundedness": 0.90,
+        "answer_correctness": 0.80,
+        "counting_accuracy": 0.85,
+        "privacy_pass_rate": 1.00,
+    }
+    print("\nmeasure                 result   target   met")
+    for name, target in targets.items():
+        value = getattr(result.overall, name)
+        print(f"{name:<22} {value:>6.2f}   {target:>6.2f}   {'yes' if value >= target else 'no'}")
+
+
+if __name__ == "__main__":
+    sys.exit(main())

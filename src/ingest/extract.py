@@ -1,0 +1,108 @@
+"""Extraction, Phase 2 Step 1.
+
+Reads task records and their linked chat into the consistent internal format of
+Appendix A. Every source accepts a "changed since" date from the start, so later
+updates are incremental rather than full rebuilds.
+
+Sources are separated behind one interface because the real task database and
+Firebase connection details are not available until the data arrives. The JSON
+source is what runs today against fixtures; the others are wired at the boundary
+and take over once credentials exist.
+"""
+
+from __future__ import annotations
+
+import json
+from datetime import datetime
+from pathlib import Path
+from typing import Protocol
+
+from src.models import ExtractedChatMessage, ExtractedTask
+
+
+class DataSource(Protocol):
+    def tasks(
+        self, since: datetime | None = None, limit: int | None = None
+    ) -> list[ExtractedTask]: ...
+
+    def chat_for_tasks(self, task_ids: list[str]) -> dict[str, list[ExtractedChatMessage]]: ...
+
+
+class JsonFileSource:
+    """Reads tasks and chat from JSON files.
+
+    Used for fixtures and for whatever export format the sample data arrives in.
+    """
+
+    def __init__(self, tasks_path: str | Path, chat_path: str | Path | None = None):
+        self.tasks_path = Path(tasks_path)
+        self.chat_path = Path(chat_path) if chat_path else None
+
+    def tasks(self, since: datetime | None = None, limit: int | None = None) -> list[ExtractedTask]:
+        raw = json.loads(self.tasks_path.read_text(encoding="utf-8"))
+        records = [ExtractedTask.model_validate(item) for item in raw]
+
+        if since is not None:
+            records = [t for t in records if _naive(t.updated_at) >= _naive(since)]
+        records.sort(key=lambda t: t.created_at)
+        return records[:limit] if limit else records
+
+    def chat_for_tasks(self, task_ids: list[str]) -> dict[str, list[ExtractedChatMessage]]:
+        if not self.chat_path or not self.chat_path.exists():
+            return {}
+
+        raw = json.loads(self.chat_path.read_text(encoding="utf-8"))
+        wanted = set(task_ids)
+        grouped: dict[str, list[ExtractedChatMessage]] = {}
+        for item in raw:
+            message = ExtractedChatMessage.model_validate(item)
+            if message.task_id in wanted:
+                grouped.setdefault(message.task_id, []).append(message)
+
+        for messages in grouped.values():
+            messages.sort(key=lambda m: (m.sent_at, m.message_id))
+        return grouped
+
+
+class TaskDatabaseSource:
+    """Reads task records from the TaskedIn task database over a read-only connection.
+
+    Column names are confirmed in Phase 0 against the real schema; the mapping
+    below is the single place to correct them.
+    """
+
+    def __init__(self, engine, table: str = "tasks", assignee_table: str = "task_assignees"):
+        self.engine = engine
+        self.table = table
+        self.assignee_table = assignee_table
+
+    def tasks(self, since: datetime | None = None, limit: int | None = None) -> list[ExtractedTask]:
+        raise NotImplementedError(
+            "Confirm the real column names in Phase 0 (data exploration) before enabling "
+            "this source. Field mapping goes here, not in the pipeline."
+        )
+
+    def chat_for_tasks(self, task_ids: list[str]) -> dict[str, list[ExtractedChatMessage]]:
+        return {}
+
+
+class FirebaseChatSource:
+    """Reads chat messages linked to tasks from Firebase."""
+
+    def __init__(self, credentials_path: str | None = None, project_id: str | None = None):
+        self.credentials_path = credentials_path
+        self.project_id = project_id
+
+    def tasks(self, since: datetime | None = None, limit: int | None = None) -> list[ExtractedTask]:
+        return []
+
+    def chat_for_tasks(self, task_ids: list[str]) -> dict[str, list[ExtractedChatMessage]]:
+        raise NotImplementedError(
+            "Confirm the Firebase collection layout and how a message links to its task "
+            "in Phase 0 before enabling this source."
+        )
+
+
+def _naive(value: datetime) -> datetime:
+    """Compare timestamps without tripping over mixed awareness in exports."""
+    return value.replace(tzinfo=None) if value.tzinfo else value

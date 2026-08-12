@@ -1,0 +1,43 @@
+# Application framework
+llama-index
+
+# Search
+qdrant-client
+FlagEmbedding          # BGE-M3, for the dense and sparse representations together
+sentence-transformers  # the cross-encoder re-ranker
+
+# Data handling during exploration
+pandas
+
+# Application interface
+fastapi
+uvicorn[standard]
+
+# Database access for counting questions
+sqlalchemy
+psycopg2-binary
+
+# Config
+pyyaml
+pydantic
+
+# Automated tests
+pytest
+pytest-asyncio
+httpx
+
+# Ollama client
+ollama
+
+# Development
+ruff
+
+# Note on accuracy measurement. The plan lists ragas as the measurement tool.
+# It is deliberately not installed:
+#   1. ragas 0.4.3, the current release, cannot be imported alongside
+#      langchain-community 0.4.2, which removed a module ragas imports.
+#   2. ragas defaults to sending content to OpenAI for judging, which ground
+#      rule 5 forbids. Using it would mean wiring it to a local model anyway.
+# eval/metrics.py and eval/judge.py implement the metrics defined in section 17
+# against a locally running judge model, which is what Phase 3 Step 4 asks for.
+# If ragas becomes usable and is wanted, it slots in behind eval/judge.py.
