@@ -102,3 +102,47 @@ def test_piece_ids_are_stable_so_re_ingestion_updates_rather_than_duplicates():
     first = ids.piece_id("chat", "T-1", "m1", "m2")
     second = ids.piece_id("chat", "T-1", "m1", "m2")
     assert first == second
+
+
+def test_results_files_never_overwrite_an_earlier_run(tmp_path, monkeypatch):
+    """Section 5: "The eval/results folder keeps every run. Never overwrite an earlier
+    result, because comparison over time is the point." Two runs with the same label on
+    the same day previously collided and the earlier one was lost."""
+    from eval import run_eval
+
+    monkeypatch.setattr(run_eval, "RESULTS_DIR", tmp_path)
+
+    first = run_eval.results_path("added reranking")
+    first.write_text("{}", encoding="utf-8")
+
+    second = run_eval.results_path("added reranking")
+    second.write_text("{}", encoding="utf-8")
+
+    third = run_eval.results_path("added reranking")
+
+    assert first != second != third
+    assert len(list(tmp_path.glob("*.json"))) == 2, "an earlier result was overwritten"
+    assert first.exists(), "the first run's result was lost"
+
+
+def test_the_results_filename_carries_the_label_so_runs_are_identifiable(tmp_path, monkeypatch):
+    from eval import run_eval
+
+    monkeypatch.setattr(run_eval, "RESULTS_DIR", tmp_path)
+
+    path = run_eval.results_path("without reranking")
+    assert "without-reranking" in path.name
+    assert path.suffix == ".json"
+
+
+def test_model_comparison_results_are_prefixed_and_also_never_overwrite(tmp_path, monkeypatch):
+    from eval import run_eval
+
+    monkeypatch.setattr(run_eval, "RESULTS_DIR", tmp_path)
+
+    first = run_eval.results_path("gemma3:12b", prefix="model-")
+    first.write_text("{}", encoding="utf-8")
+    second = run_eval.results_path("gemma3:12b", prefix="model-")
+
+    assert "model-gemma3-12b" in first.name
+    assert first != second

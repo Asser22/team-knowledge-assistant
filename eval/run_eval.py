@@ -34,6 +34,26 @@ TESTSET_PATH = PROJECT_ROOT / "eval" / "testset.json"
 RESULTS_DIR = PROJECT_ROOT / "eval" / "results"
 
 
+def results_path(label: str, prefix: str = "") -> Path:
+    """A path in eval/results/ that does not already exist.
+
+    Section 5: "The eval/results folder keeps every run. Never overwrite an earlier
+    result, because comparison over time is the point." Two runs with the same label
+    on the same day would otherwise collide and the earlier one would be lost, which
+    is exactly the history the comparison depends on.
+    """
+    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+    slug = "".join(c if c.isalnum() else "-" for c in label.lower()).strip("-")[:40]
+    stem = f"{datetime.now().date().isoformat()}-{prefix}{slug}"
+
+    candidate = RESULTS_DIR / f"{stem}.json"
+    attempt = 2
+    while candidate.exists():
+        candidate = RESULTS_DIR / f"{stem}-{attempt}.json"
+        attempt += 1
+    return candidate
+
+
 def load_testset(path: Path | None = None) -> list[TestSetEntry]:
     testset_path = path or TESTSET_PATH
     if not testset_path.exists():
@@ -214,9 +234,7 @@ def main() -> int:
         per_question=per_question,
     )
 
-    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-    slug = "".join(c if c.isalnum() else "-" for c in args.label.lower()).strip("-")[:40]
-    output_path = RESULTS_DIR / f"{datetime.now().date().isoformat()}-{slug}.json"
+    output_path = results_path(args.label)
     output_path.write_text(result.model_dump_json(indent=2), encoding="utf-8")
 
     print(f"\nwrote {output_path}")

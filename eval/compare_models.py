@@ -21,7 +21,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from datetime import date, datetime
+from datetime import date
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -30,8 +30,6 @@ from eval import run_eval
 from src import config
 from src.generate import llm
 
-RESULTS_DIR = Path(__file__).resolve().parent / "results"
-
 # Reported per model. Phase 8 Step 3 wants overall correctness and groundedness,
 # plus correctness on Arabic and on mixed language questions specifically.
 CATEGORY_COLUMNS = [
@@ -39,6 +37,20 @@ CATEGORY_COLUMNS = [
     ("search_mixed", "mixed"),
     ("search_en", "English"),
 ]
+
+
+def _snapshot_with_swapped_models(model: str, sql_model: str | None) -> dict:
+    """The config as this run actually used it.
+
+    load_config returns the file as written, which still names the configured model.
+    Recording that would make the snapshot say a run used a model it did not, and the
+    snapshot exists so a run can be reproduced.
+    """
+    snapshot = json.loads(json.dumps(config.load_config()))  # a copy, not the cached dict
+    snapshot["models"]["generation"] = model
+    if sql_model:
+        snapshot["models"]["sql_generation"] = sql_model
+    return snapshot
 
 
 def run_for_model(model: str, args) -> dict:
@@ -82,10 +94,10 @@ def run_for_model(model: str, args) -> dict:
             by_category.setdefault(run_eval.category_key(entry), []).append((entry, scores))
 
         result = run_eval.EvaluationResult(
-            run_id=f"{model.replace(':', '-')}",
+            run_id=model.replace(":", "-"),
             change_description=f"Phase 8 model comparison: {model}",
             config=run_eval.current_run_config(),
-            config_snapshot=config.load_config(),
+            config_snapshot=_snapshot_with_swapped_models(model, args.sql_model),
             overall=run_eval.aggregate(scored),
             by_category={k: run_eval.aggregate(v) for k, v in by_category.items()},
             per_question=per_question,
@@ -93,9 +105,7 @@ def run_for_model(model: str, args) -> dict:
     finally:
         config.get = real_get  # type: ignore[assignment]
 
-    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-    slug = model.replace(":", "-").replace("/", "-")
-    path = RESULTS_DIR / f"{datetime.now().date().isoformat()}-model-{slug}.json"
+    path = run_eval.results_path(model, prefix="model-")
     path.write_text(result.model_dump_json(indent=2), encoding="utf-8")
     print(f"  wrote {path}")
 
