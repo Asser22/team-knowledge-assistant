@@ -1,5 +1,5 @@
 .PHONY: help setup hooks check test test-all test-privacy test-safety lint format \
-        services services-stop ingest-fixtures serve demo eval validate-testset clean
+        services services-stop ingest-fixtures serve demo eval compare-models summarise validate-testset clean
 
 PYTHON := .venv/bin/python
 PYTEST := .venv/bin/pytest
@@ -20,6 +20,8 @@ help:
 	@echo "serve            run the API on port 8000"
 	@echo "demo             end to end demonstration against the fixtures"
 	@echo "eval             run the evaluation, needs LABEL=\"what changed\""
+	@echo "compare-models   Phase 8: compare models, needs MODELS=\"a b\""
+	@echo "summarise        Phase 10: build the one page results summary"
 	@echo "validate-testset check the test set against the Phase 1 criteria"
 
 setup:
@@ -81,6 +83,14 @@ demo:
 eval:
 	@test -n "$(LABEL)" || (echo "usage: make eval LABEL=\"what changed\"" && exit 1)
 	$(PYTHON) eval/run_eval.py --label "$(LABEL)"
+
+compare-models:
+	@test -n "$(MODELS)" || (echo 'usage: make compare-models MODELS="gemma3:12b fanar-1-9b"' && exit 1)
+	$(PYTHON) eval/compare_models.py --models $(MODELS)
+
+summarise:
+	@test -n "$(FINAL)" || (echo 'usage: make summarise FINAL=<file.json> [BASELINE=<file.json>]' && exit 1)
+	$(PYTHON) eval/summarise.py --final "$(FINAL)" $(if $(BASELINE),--baseline "$(BASELINE)",)
 
 validate-testset:
 	$(PYTHON) eval/validate_testset.py

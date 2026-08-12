@@ -104,6 +104,7 @@ def search(
     use_reranking: bool | None = None,
     use_parent_expansion: bool | None = None,
     use_date_filter: bool | None = None,
+    recency_weight: float | None = None,
     today: date | None = None,
     collection_name: str | None = None,
 ) -> SearchOutcome:
@@ -164,6 +165,11 @@ def search(
     else:
         ranked.sort(key=lambda p: p.score, reverse=True)
 
+    if recency_weight is None:
+        recency_weight = config.get("retrieval", "recency_weight", default=0.0)
+    if recency_weight:
+        ranked = _prefer_recent(ranked, recency_weight, today=today)
+
     top = ranked[:final_count]
 
     if use_parent_expansion and top:
@@ -171,6 +177,44 @@ def search(
 
     outcome.pieces = top
     return outcome
+
+
+def _prefer_recent(
+    pieces: list[RetrievedPiece],
+    weight: float,
+    today: date | None = None,
+    half_life_days: float = 365.0,
+) -> list[RetrievedPiece]:
+    """Nudge more recent content up the ranking.
+
+    Off by default. Phase 9 Step 3 suggests it as a remedy if metrics drop once the
+    full seven years are loaded, where older content can win over the recent content
+    the question was actually about. It is a tie breaker, not a filter: a weight of
+    0.1 shifts the order only where relevance scores are close, so genuinely relevant
+    old content still surfaces.
+
+    Whether it helps must be measured like any other change. A question about what
+    was agreed two years ago is made worse by this, so read the per category results
+    rather than only the overall score.
+    """
+    if not pieces:
+        return pieces
+
+    reference = datetime.combine(today or date.today(), datetime.min.time())
+
+    def combined(piece: RetrievedPiece) -> float:
+        relevance = piece.rerank_score if piece.rerank_score is not None else piece.score
+        if piece.timestamp is None:
+            return relevance
+
+        timestamp = piece.timestamp.replace(tzinfo=None)
+        age_days = max(0.0, (reference - timestamp).days)
+        # Halves every half_life_days, so recency decays smoothly rather than
+        # cutting off at an arbitrary date.
+        recency = 0.5 ** (age_days / half_life_days)
+        return relevance + weight * recency
+
+    return sorted(pieces, key=combined, reverse=True)
 
 
 def _hybrid_search(

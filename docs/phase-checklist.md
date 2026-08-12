@@ -13,9 +13,9 @@ Appendix I of the implementation plan, with the current state of each phase.
 | 5. Search accuracy | Context recall 0.80 or above. Each technique measured separately | **All six techniques implemented, each with its own switch in `config.yaml`.** Measurement needs the test set |
 | 6. Counting | Counting accuracy 0.85 or above. All safety tests pass | **Code done, safety tests pass.** Schema description needs correcting against the real database |
 | 7. Grounding | Groundedness 0.90 or above. Citations on every answer | **Code done.** Measurement needs the test set |
-| 8. Model comparison | Two or more models compared identically. Decision recorded with numbers | **Not started.** Gemma-3-12B downloaded; Fanar-1-9B still to pull |
-| 9. Full data | All targets met on full data. Privacy re-verified | **Not started** |
-| 10. Demonstration | Demonstration prepared. Results summary written. Limits stated | **Shape built and running** via `python -m scripts.demo`, against fixtures. Needs real data and real numbers |
+| 8. Model comparison | Two or more models compared identically. Decision recorded with numbers | **Tooling ready:** `eval/compare_models.py` enforces identical conditions. Needs the test set, and Fanar-1-9B still to pull |
+| 9. Full data | All targets met on full data. Privacy re-verified | **Not started.** The Step 3 remedies are ready as config levers: more candidates before re-ranking, and `recency_weight` for preferring recent content |
+| 10. Demonstration | Demonstration prepared. Results summary written. Limits stated | **Both halves built:** `scripts/demo.py` for the working demonstration and `eval/summarise.py` for the one page summary including the limits. Needs real data and real numbers |
 
 ## Setup gate, section 4.4
 

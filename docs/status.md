@@ -17,7 +17,7 @@ The whole pipeline is written and runs end to end against synthetic fixtures.
 | Answering | Citations, four coverage cases, groundedness verification pass |
 | API | `/ask`, `/health`, `/admin/ingest`, identity from session only. Booted with uvicorn and exercised over real HTTP, not only through the test client |
 | Evaluation | Metrics, local judge, run recorder, run comparison, test set validator, judge agreement check |
-| Tooling | Setup gate check, model downloader, Phase 0 explorer, test set skeleton builder, demonstration script |
+| Tooling | Setup gate check, model downloader, Phase 0 explorer, test set skeleton builder, demonstration script, Phase 8 model comparison, Phase 10 summary generator |
 | Tests | 175 passing without services, 27 more against real Qdrant and the real models |
 | Continuous checking | Pre-commit hook and a CI workflow; privacy and safety failures block the commit, as does staging anything under `data/` |
 

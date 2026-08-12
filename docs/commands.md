@@ -136,6 +136,35 @@ python eval/compare.py baseline.json 2026-08-20-added-reranking.json
 python eval/check_judge.py --results eval/results/2026-08-20-baseline.json
 ```
 
+### Phase 8, comparing models
+
+```bash
+python eval/compare_models.py --models gemma3:12b fanar-1-9b --today 2026-08-12
+```
+
+Runs the same test set through each model with retrieval, prompts, chunking, and the
+date all held fixed, and prints correctness per language category. The script
+enforces "only the model changes" rather than trusting you to remember it, and it
+does not swap the judge, so every candidate is marked by the same yardstick.
+
+`--sql-model` tests Phase 8 Step 5: using a different model for query generation when
+the one best at Arabic writes weaker SQL.
+
+Recall should come out near identical across models. Retrieval does not depend on the
+generation model, so a large difference means something else changed and the
+comparison is not valid.
+
+### Phase 10, the results summary
+
+```bash
+python eval/summarise.py --baseline 2026-08-20-baseline.json --final 2026-09-01-final.json
+```
+
+Writes `docs/results-summary.md`: every metric against its target, the improvement
+from baseline to final, what was chosen, what each Phase 5 technique contributed, and
+the statement of limits. Two places need a human: the reason for the model choice and
+the per technique figures from the results log.
+
 ### Measuring one Phase 5 technique
 
 Each technique has a switch in `config.yaml` under `retrieval`: `use_hybrid`,
