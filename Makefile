@@ -1,11 +1,12 @@
-.PHONY: help setup check test test-all test-privacy test-safety lint format \
+.PHONY: help setup hooks check test test-all test-privacy test-safety lint format \
         services services-stop ingest-fixtures serve demo eval validate-testset clean
 
 PYTHON := .venv/bin/python
 PYTEST := .venv/bin/pytest
 
 help:
-	@echo "setup            create the virtual environment and install packages"
+	@echo "setup            create the virtual environment, install packages, install hooks"
+	@echo "hooks            install the pre-commit hook required by Appendix F.6"
 	@echo "services         start Qdrant (and the Docker runtime if needed)"
 	@echo "services-stop    stop Qdrant"
 	@echo "check            verify the environment gate from section 4.4"
@@ -25,6 +26,12 @@ setup:
 	python3 -m venv .venv
 	$(PYTHON) -m pip install --upgrade pip
 	$(PYTHON) -m pip install -r requirements.txt
+	$(MAKE) hooks
+
+hooks:
+	git config core.hooksPath .githooks
+	chmod +x .githooks/pre-commit
+	@echo "pre-commit hook installed: lint, privacy, safety, and unit tests run on every commit"
 
 services:
 	@docker info >/dev/null 2>&1 || colima start

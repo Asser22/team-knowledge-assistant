@@ -18,7 +18,8 @@ The whole pipeline is written and runs end to end against synthetic fixtures.
 | API | `/ask`, `/health`, `/admin/ingest`, identity from session only |
 | Evaluation | Metrics, local judge, run recorder, run comparison, test set validator, judge agreement check |
 | Tooling | Setup gate check, model downloader, Phase 0 explorer, test set skeleton builder, demonstration script |
-| Tests | 147 passing without services, 22 more against real Qdrant and the real models |
+| Tests | 175 passing without services, 27 more against real Qdrant and the real models |
+| Continuous checking | Pre-commit hook and a CI workflow; privacy and safety failures block the commit, as does staging anything under `data/` |
 
 Each of the six Phase 5 techniques has its own switch in `config.yaml`, so each can
 be turned off and measured on its own, which is what Phase 5 requires.

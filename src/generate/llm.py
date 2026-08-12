@@ -36,6 +36,7 @@ def generate(
                 else config.get("generation", "temperature", default=0.1)
             ),
             "num_predict": max_tokens or config.get("generation", "max_tokens", default=800),
+            "seed": _seed(),
         },
     )
     return response["response"].strip()
@@ -48,12 +49,23 @@ def generate_json(prompt: str, model: str | None = None) -> dict:
         model=model,
         prompt=prompt,
         format="json",
-        options={"temperature": 0.0},
+        options={"temperature": 0.0, "seed": _seed()},
     )
     try:
         return json.loads(response["response"])
     except json.JSONDecodeError:
         return {}
+
+
+def _seed() -> int:
+    """Fixed sampling seed, so an evaluation re-run gives the same answers.
+
+    Definition of done 19.5 requires evaluation to produce consistent results.
+    A low temperature narrows the variation but does not remove it; without a
+    fixed seed, two runs of the same test set differ slightly and a small
+    measured change cannot be told apart from noise.
+    """
+    return config.get("generation", "seed", default=42)
 
 
 def available_models() -> list[str]:

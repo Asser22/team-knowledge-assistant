@@ -129,6 +129,7 @@ class RunConfig(BaseModel):
     chunk_size_tokens: int = 400
     chunk_overlap_pct: int = 10
     verification_pass: bool = True
+    seed: int = 42
 
 
 class MetricSet(BaseModel):

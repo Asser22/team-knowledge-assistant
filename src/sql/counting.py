@@ -14,7 +14,7 @@ from sqlalchemy import text
 from sqlalchemy.engine import Engine
 
 from src import config
-from src.sql import safety, schema_description, scope
+from src.sql import safety, schema_description, scope, timeout
 
 
 @dataclass
@@ -79,13 +79,22 @@ def answer_counting_question(
         return result
 
     result.sql_executed = limited
-    timeout = config.get("sql", "timeout_seconds", default=10)
+    seconds = config.get("sql", "timeout_seconds", default=10)
 
-    with engine.connect() as connection:
-        _apply_statement_timeout(connection, timeout)
-        cursor = connection.execute(text(limited), {"permitted_user_id": user_id})
-        columns = list(cursor.keys())
-        result.rows = [dict(zip(columns, row, strict=True)) for row in cursor.fetchall()]
+    try:
+        with engine.connect() as connection, timeout.query_timeout(connection, seconds):
+            cursor = connection.execute(text(limited), {"permitted_user_id": user_id})
+            columns = list(cursor.keys())
+            result.rows = [dict(zip(columns, row, strict=True)) for row in cursor.fetchall()]
+    except Exception as exc:
+        if not timeout.is_timeout_error(exc):
+            raise
+        result.rejected_reason = (
+            f"the query was cancelled after {seconds} seconds. Narrow the question, "
+            "for example to a shorter time period."
+        )
+        result.rows = []
+        return result
 
     result.criteria = describe_criteria(question, limited)
     return result
@@ -103,13 +112,6 @@ def describe_criteria(question: str, sql: str) -> str:
         start = lowered.index(" where ") + len(" where ")
         where = sql[start:].split(" LIMIT ")[0].strip()
     return where or f"all records matching: {question}"
-
-
-def _apply_statement_timeout(connection, seconds: int) -> None:
-    """Prevent very slow queries. PostgreSQL only; other engines ignore it."""
-    dialect = connection.engine.dialect.name
-    if dialect == "postgresql":
-        connection.execute(text(f"SET LOCAL statement_timeout = {int(seconds) * 1000}"))
 
 
 def _strip_code_fences(raw: str) -> str:

@@ -62,17 +62,16 @@ def ask(
         detected_language=detect_language(question),
     )
 
-    chosen_route = router.route(question, use_model=use_model_router)
-    log.route = chosen_route
+    result = Answer(answer="", route="search", conversation_id=conversation_id, log=log)
 
-    result = Answer(
-        answer="",
-        route=chosen_route,
-        conversation_id=conversation_id,
-        log=log,
-    )
-
+    # Everything that can fail happens inside the try, so a request that raises
+    # still leaves a log line with its error. A failure nobody can see is worse
+    # than a failure, and routing is one of the things that can fail.
     try:
+        chosen_route = router.route(question, use_model=use_model_router)
+        log.route = chosen_route
+        result.route = chosen_route
+
         counting_output = None
         if chosen_route in ("counting", "both"):
             counting_output = _run_counting(engine, question, user_id, log)
@@ -83,12 +82,20 @@ def ask(
                 qdrant, question, user_id, history, today, collection_name, log
             )
 
-        # A counting question falls back to search when no database is configured.
-        # The log records what actually ran, not what the router asked for,
-        # otherwise a wrong answer is debugged against the wrong path.
-        if chosen_route == "counting" and counting_output is None and search_output is not None:
-            log.route = "search"
-            result.route = "search"
+        # The log records which paths actually ran, not what the router asked for.
+        # A counting question falls back to search when no database is configured,
+        # and debugging a wrong answer against the wrong path wastes the log.
+        # When nothing ran at all there is nothing better to record than the
+        # router's decision, so it stands.
+        executed = [
+            name
+            for name, output in (("counting", counting_output), ("search", search_output))
+            if output is not None
+        ]
+        if executed:
+            effective_route = "both" if len(executed) == 2 else executed[0]
+            log.route = effective_route
+            result.route = effective_route
 
         result.answer, result.citations, result.coverage = _combine(
             question, counting_output, search_output, result

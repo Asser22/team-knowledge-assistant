@@ -60,6 +60,7 @@ def current_run_config() -> RunConfig:
         chunk_size_tokens=config.get("chunking", "chat_max_tokens", default=400),
         chunk_overlap_pct=config.get("chunking", "chat_overlap_pct", default=10),
         verification_pass=config.get("generation", "verification_pass", default=True),
+        seed=config.get("generation", "seed", default=42),
     )
 
 

@@ -1,0 +1,47 @@
+#!/bin/sh
+# Continuous checking, Appendix F.6.
+#
+# Every code change runs the unit, privacy, and safety tests. A failure in privacy
+# or safety blocks the change.
+#
+# Install with:  make hooks
+#
+# The integration tests are not run here: they load the models and take minutes,
+# which would make committing impractical. Run them with `make test-all` before
+# any change to chunking, retrieval, prompts, or models, and record an evaluation
+# run afterwards.
+
+set -e
+
+if [ ! -x .venv/bin/python ]; then
+    echo "pre-commit: no virtual environment found; run make setup" >&2
+    exit 1
+fi
+
+echo "pre-commit: checking nothing under data/ is staged"
+staged_data=$(git diff --cached --name-only | grep '^data/' | grep -v '^data/\.gitkeep$' || true)
+if [ -n "$staged_data" ]; then
+    echo "pre-commit: BLOCKED. These files under data/ are staged:" >&2
+    echo "$staged_data" | sed 's/^/            /' >&2
+    echo "            Company data must never be committed. Unstage them and check" >&2
+    echo "            .gitignore before trying again." >&2
+    exit 1
+fi
+
+echo "pre-commit: lint"
+.venv/bin/python -m ruff check src tests eval scripts
+
+echo "pre-commit: privacy and safety tests (blocking)"
+.venv/bin/python -m pytest -q \
+    tests/test_privacy.py \
+    tests/test_permission_filter.py \
+    tests/test_sql_safety.py \
+    tests/test_counting.py \
+    tests/test_query_timeout.py \
+    -m "not integration" \
+    || { echo "pre-commit: BLOCKED by a privacy or safety failure." >&2; exit 1; }
+
+echo "pre-commit: remaining tests"
+.venv/bin/python -m pytest -q -m "not integration"
+
+echo "pre-commit: ok"

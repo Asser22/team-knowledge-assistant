@@ -83,6 +83,19 @@ The seven safety controls from design doc 10.3:
 | Limited tables | `sql.allowed_tables` in config, enforced by `safety.check_query`, tested |
 | Query checking | Every statement parsed and checked before running, tested |
 | Privacy condition added by our code | `sql/scope.py`, tested, and queries it cannot provably scope are rejected |
-| Result limit and timeout | Row limit applied to every query; statement timeout on PostgreSQL |
+| Result limit and timeout | Row limit on every query; timeout enforced on both PostgreSQL and SQLite, with a test that a runaway query is actually cancelled |
 | Show what was counted | The conditions used are reported with the number |
-| Logging | Generated and executed SQL both recorded per request |
+| Logging | Generated and executed SQL both recorded per request, tested |
+
+## Appendix F, testing strategy
+
+| Requirement | State |
+| --- | --- |
+| F.2 unit tests: chunking, cleaning, permission filter, date parsing, id generation | All written, every listed case covered |
+| F.3 integration tests: ingest then search, re-run ingestion, route then correct path, no matching content, follow up question | All written |
+| F.4 safety tests, including a cancelled timeout | All written, all blocking |
+| F.5 fixtures: 20 tasks, two non-overlapping identities, many assignees, long description, long time gap, Arabic/English/mixed | Built, synthetic, in source control |
+| F.6 continuous checking on every change, privacy and safety blocking | `make hooks` installs a pre-commit hook; `.github/workflows/checks.yml` runs the same on a remote |
+
+The hook was verified by deliberately breaking the permission filter and by staging
+a file under `data/`. Both were blocked.

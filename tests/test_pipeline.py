@@ -1,0 +1,184 @@
+"""End to end path tests, Appendix F.3.
+
+Routing a question and confirming the right path actually executes. The model is
+stubbed where its wording would be the thing under test rather than the wiring:
+what these check is that a counting question reaches the database and a search
+question reaches the index, with the privacy filter applied on both.
+"""
+
+from __future__ import annotations
+
+import pytest
+
+from src import pipeline
+from src.sql import counting, scope
+from tests.fixtures.build_test_db import build_test_db
+
+
+@pytest.fixture
+def engine(fixture_paths):
+    tasks_path, _ = fixture_paths
+    return build_test_db(tasks_path=tasks_path)
+
+
+@pytest.fixture
+def fixed_sql(monkeypatch):
+    """Pin the generated SQL so the test measures the path, not the model's wording."""
+
+    def generate(question: str) -> str:
+        return "SELECT COUNT(*) FROM tasks WHERE status = 'closed'"
+
+    monkeypatch.setattr(counting, "generate_sql", generate)
+
+
+def test_a_counting_question_takes_the_sql_path(engine, fixed_sql, user_a):
+    result = pipeline.ask(
+        "How many tasks did we close?",
+        user_a,
+        engine=engine,
+        qdrant=None,
+        use_model_router=False,
+        write_log=False,
+    )
+
+    assert result.route == "counting"
+    assert result.sql_used is not None
+    assert scope.has_permission_condition(result.sql_used)
+    # Alice's five closed tasks, not the nine in the whole fixture set.
+    assert result.answer.startswith("5")
+    assert result.sql_criteria
+
+
+def test_the_counting_path_is_scoped_to_the_person_asking(engine, fixed_sql, user_a, user_b):
+    as_alice = pipeline.ask(
+        "How many tasks did we close?",
+        user_a,
+        engine=engine,
+        qdrant=None,
+        use_model_router=False,
+        write_log=False,
+    )
+    as_bassem = pipeline.ask(
+        "How many tasks did we close?",
+        user_b,
+        engine=engine,
+        qdrant=None,
+        use_model_router=False,
+        write_log=False,
+    )
+
+    assert as_alice.answer.startswith("5")
+    assert as_bassem.answer.startswith("4")
+
+
+def test_with_no_services_at_all_the_answer_says_it_found_nothing(user_a):
+    """Neither path can run, so the honest response is that nothing was found,
+    not an invented answer."""
+    result = pipeline.ask(
+        "How many tasks did we close?",
+        user_a,
+        engine=None,
+        qdrant=None,
+        use_model_router=False,
+        write_log=False,
+    )
+
+    assert result.coverage == "none"
+    assert "could not find" in result.answer.lower()
+    assert result.citations == []
+
+
+def test_a_rejected_query_says_so_rather_than_reporting_a_number(engine, monkeypatch, user_a):
+    """A model that writes a forbidden statement must not produce a figure."""
+    monkeypatch.setattr(counting, "generate_sql", lambda question: "DELETE FROM tasks")
+
+    result = pipeline.ask(
+        "How many tasks did we close?",
+        user_a,
+        engine=engine,
+        qdrant=None,
+        use_model_router=False,
+        write_log=False,
+    )
+
+    assert "could not produce a reliable count" in result.answer
+    assert result.log.sql_rejected_reason
+
+
+@pytest.mark.integration
+def test_a_search_question_takes_the_retrieval_path(
+    indexed_collection, qdrant_client, monkeypatch, user_a
+):
+    from src.generate import answer as answer_module
+
+    # Stub only the wording. The retrieval, filtering and citation building are real.
+    monkeypatch.setattr(
+        answer_module.llm,
+        "generate",
+        lambda *args, **kwargs: "The migration window was the weekend of the 20th.",
+    )
+    monkeypatch.setattr(answer_module.llm, "generate_json", lambda *a, **kw: {"supported": True})
+
+    result = pipeline.ask(
+        "What did we agree about the migration window?",
+        user_a,
+        qdrant=qdrant_client,
+        engine=None,
+        use_model_router=False,
+        collection_name=indexed_collection,
+        write_log=False,
+    )
+
+    assert result.route == "search"
+    assert result.sql_used is None
+    assert result.citations, "a search answer must cite the records behind it"
+    assert result.retrieved_piece_ids
+    assert all(c.task_id.startswith("T-1") for c in result.citations)
+
+
+@pytest.mark.integration
+def test_a_counting_question_falls_back_to_search_when_no_database_is_configured(
+    indexed_collection, qdrant_client, monkeypatch, user_a
+):
+    """Without a database the counting path cannot run. The log must record that
+    search ran, not counting, or a wrong answer is debugged against the wrong path."""
+    from src.generate import answer as answer_module
+
+    monkeypatch.setattr(answer_module.llm, "generate", lambda *a, **kw: "no figure available")
+    monkeypatch.setattr(answer_module.llm, "generate_json", lambda *a, **kw: {"supported": True})
+
+    result = pipeline.ask(
+        "How many tasks did we close?",
+        user_a,
+        engine=None,
+        qdrant=qdrant_client,
+        use_model_router=False,
+        collection_name=indexed_collection,
+        write_log=False,
+    )
+
+    assert result.route == "search"
+    assert result.log.route == "search"
+
+
+@pytest.mark.integration
+def test_a_search_question_from_the_wrong_identity_returns_no_citations(
+    indexed_collection, qdrant_client, monkeypatch, user_a
+):
+    from src.generate import answer as answer_module
+
+    monkeypatch.setattr(answer_module.llm, "generate", lambda *a, **kw: "irrelevant")
+    monkeypatch.setattr(answer_module.llm, "generate_json", lambda *a, **kw: {"supported": True})
+
+    result = pipeline.ask(
+        "why was the ClientDelta delivery delayed?",
+        user_a,
+        qdrant=qdrant_client,
+        engine=None,
+        use_model_router=False,
+        collection_name=indexed_collection,
+        write_log=False,
+    )
+
+    # The investigation belongs only to Bassem, so none of it may be cited.
+    assert not any(c.task_id == "T-2001" for c in result.citations)

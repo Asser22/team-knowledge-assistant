@@ -94,8 +94,26 @@ that cannot be attributed to a user cannot be filtered.
 pytest -q -m "not integration"    # fast, no models needed
 pytest -q                         # everything
 pytest tests/test_privacy.py -v   # blocking
-pytest tests/test_sql_safety.py tests/test_counting.py -v   # blocking
+pytest tests/test_sql_safety.py tests/test_counting.py tests/test_query_timeout.py -v  # blocking
 ```
+
+### Automatic checking
+
+Appendix F.6 requires the tests to run on every change, with privacy and safety
+failures blocking. Install the hook once:
+
+```bash
+make hooks
+```
+
+Every commit then runs lint, the privacy and safety tests, and the unit tests, and
+refuses to commit anything under `data/`. Integration tests are left out of the
+hook because they load the models and take minutes; run `make test-all` before any
+change to chunking, retrieval, prompts, or models, and record an evaluation run
+afterwards.
+
+`.github/workflows/checks.yml` runs the same checks once the repository has a
+remote, with privacy and safety as a separate blocking job.
 
 ## The demonstration
 

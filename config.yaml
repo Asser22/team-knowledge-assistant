@@ -34,6 +34,10 @@ generation:
   max_tokens: 800
   require_citations: true
   verification_pass: true
+  # Fixed so an evaluation re-run gives the same answers. Low temperature narrows
+  # the variation but does not remove it, and without this a small measured change
+  # cannot be told apart from sampling noise (Definition of done 19.5).
+  seed: 42
 
 sql:
   read_only_user: chatbot_ro
