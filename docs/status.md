@@ -88,8 +88,12 @@ it yet.
 - Conversation history is in memory, so it is lost on restart. Adequate for the
   proof of concept, which measures correctness rather than durability.
 - The coverage classification reads the answer text for phrases like "does not
-  contain". It works because the prompt requires the model to state its gaps, but
-  it is a heuristic and should be checked while reading answers in Phase 7.
+  contain". It works because the prompt requires the model to state its gaps, but it
+  is a heuristic. It has already been wrong once: the marker list was written from
+  guessed phrasings and missed "does not provide a direct answer", the phrasing the
+  model actually used, so an answer that found nothing was labelled `full`. The
+  markers now come from real output, but keep checking them against the answers you
+  read in Phase 7, and add any new phrasing to `detect_coverage` with a test.
 - The router decides unambiguous counting questions in code and asks the model for
   the rest. Search is the fallback when the model is unavailable, because a
   misroute to search gives a less direct answer rather than a wrong number.
