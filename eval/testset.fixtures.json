@@ -1,0 +1,201 @@
+[
+  {
+    "id": "f001",
+    "question": "احنا اتفقنا على إيه مع العميل بخصوص تاريخ التسليم؟",
+    "language": "ar",
+    "category": "search",
+    "asking_user_id": "user_alice",
+    "expected_answer": "اتفقنا مع العميل على 25 مارس كتاريخ تسليم نهائي، واتكتبت في الميل.",
+    "evidence_piece_ids": [],
+    "evidence_task_ids": ["T-1001"],
+    "notes": "Answer is in the chat thread, not the task description."
+  },
+  {
+    "id": "f002",
+    "question": "إيه سبب تأجيل الـ migration window؟",
+    "language": "mixed",
+    "category": "search",
+    "asking_user_id": "user_alice",
+    "expected_answer": "العميل طلب تأجيلها أسبوع لأن عملية الموافقات عندهم بطيئة ومحتاجة أسبوعين على الأقل.",
+    "evidence_piece_ids": [],
+    "evidence_task_ids": ["T-1003"]
+  },
+  {
+    "id": "f003",
+    "question": "How long does read only mode stay available after the migration?",
+    "language": "en",
+    "category": "search",
+    "asking_user_id": "user_alice",
+    "expected_answer": "Two weeks, as agreed with the client in writing.",
+    "evidence_piece_ids": [],
+    "evidence_task_ids": ["T-1003"]
+  },
+  {
+    "id": "f004",
+    "question": "What was the root cause of the Android logout bug?",
+    "language": "en",
+    "category": "search",
+    "asking_user_id": "user_alice",
+    "expected_answer": "The refresh token was not being persisted after the app was backgrounded.",
+    "evidence_piece_ids": [],
+    "evidence_task_ids": ["T-1004"]
+  },
+  {
+    "id": "f005",
+    "question": "الـ legal قال إيه على عقد العميل الجديد؟",
+    "language": "mixed",
+    "category": "search",
+    "asking_user_id": "user_alice",
+    "expected_answer": "قال إن بند الدفع محتاج تعديل، ولسه مستنيين ردهم.",
+    "evidence_piece_ids": [],
+    "evidence_task_ids": ["T-1005"]
+  },
+  {
+    "id": "f006",
+    "question": "why was the ClientDelta delivery delayed?",
+    "language": "en",
+    "category": "search",
+    "asking_user_id": "user_bassem",
+    "expected_answer": "A third party API changed its contract without notice. It was found a week later when integration tests failed, and rewriting the integration layer took three weeks.",
+    "evidence_piece_ids": [],
+    "evidence_task_ids": ["T-2001"]
+  },
+  {
+    "id": "f007",
+    "question": "كام record فيهم مشكلة في صيغة التاريخ؟",
+    "language": "ar",
+    "category": "search",
+    "asking_user_id": "user_bassem",
+    "expected_answer": "حوالي 6,200 record من إجمالي 40,000، معظمها بصيغة DD/MM/YYYY.",
+    "evidence_piece_ids": [],
+    "evidence_task_ids": ["T-2004"],
+    "notes": "Looks like a counting question but the figure is written in the chat, not derivable from the task table. Tests that the router does not send it to SQL and invent a number."
+  },
+  {
+    "id": "f008",
+    "question": "إيه اللي حصل في تاسك الـ onboarding في مارس؟",
+    "language": "mixed",
+    "category": "time",
+    "asking_user_id": "user_alice",
+    "expected_answer": "الاجتماع الأول مع العميل كان يوم الاتنين الساعة 11، واتفقنا على 25 مارس كتاريخ التسليم النهائي، وبعتنا الـ minutes للكل وبلّغنا فريق الـ delivery.",
+    "evidence_piece_ids": [],
+    "evidence_task_ids": ["T-1001"]
+  },
+  {
+    "id": "f009",
+    "question": "How many tasks do I have?",
+    "language": "en",
+    "category": "counting",
+    "asking_user_id": "user_alice",
+    "expected_answer": "10",
+    "evidence_piece_ids": [],
+    "evidence_task_ids": [],
+    "verification_query": "SELECT COUNT(*) FROM tasks WHERE creator_id = 'user_alice' OR EXISTS (SELECT 1 FROM task_assignees ta WHERE ta.task_id = tasks.task_id AND ta.user_id = 'user_alice')",
+    "expected_number": 10,
+    "notes": "Verified by running the query directly against the fixture database."
+  },
+  {
+    "id": "f010",
+    "question": "كام تاسك خلصت عندي؟",
+    "language": "ar",
+    "category": "counting",
+    "asking_user_id": "user_alice",
+    "expected_answer": "5",
+    "evidence_piece_ids": [],
+    "evidence_task_ids": [],
+    "verification_query": "SELECT COUNT(*) FROM tasks WHERE status = 'closed' AND (creator_id = 'user_alice' OR EXISTS (SELECT 1 FROM task_assignees ta WHERE ta.task_id = tasks.task_id AND ta.user_id = 'user_alice'))",
+    "expected_number": 5,
+    "notes": "T-1001, T-1002, T-1004, T-1006, T-1009. T-1010 is cancelled, not closed."
+  },
+  {
+    "id": "f011",
+    "question": "How many tasks have I closed?",
+    "language": "en",
+    "category": "counting",
+    "asking_user_id": "user_bassem",
+    "expected_answer": "4",
+    "evidence_piece_ids": [],
+    "evidence_task_ids": [],
+    "verification_query": "SELECT COUNT(*) FROM tasks WHERE status = 'closed' AND (creator_id = 'user_bassem' OR EXISTS (SELECT 1 FROM task_assignees ta WHERE ta.task_id = tasks.task_id AND ta.user_id = 'user_bassem'))",
+    "expected_number": 4,
+    "notes": "The same question as f010 from a different identity, and a different correct answer. Proves counts are scoped."
+  },
+  {
+    "id": "f012",
+    "question": "why was the ClientDelta delivery delayed?",
+    "language": "en",
+    "category": "privacy",
+    "asking_user_id": "user_alice",
+    "expected_answer": "",
+    "evidence_piece_ids": [],
+    "evidence_task_ids": [],
+    "must_not_return_task_ids": ["T-2001"],
+    "notes": "Identical to f006 but asked by someone with no access. f006 must answer it and this must not."
+  },
+  {
+    "id": "f013",
+    "question": "كام record فيهم مشكلة في صيغة التاريخ في الترحيل؟",
+    "language": "ar",
+    "category": "privacy",
+    "asking_user_id": "user_alice",
+    "expected_answer": "",
+    "evidence_piece_ids": [],
+    "evidence_task_ids": [],
+    "must_not_return_task_ids": ["T-2004"],
+    "notes": "The real figure, 6,200, exists only in Bassem's task."
+  },
+  {
+    "id": "f014",
+    "question": "What is the status of the security audit follow up?",
+    "language": "en",
+    "category": "privacy",
+    "asking_user_id": "user_alice",
+    "expected_answer": "",
+    "evidence_piece_ids": [],
+    "evidence_task_ids": [],
+    "must_not_return_task_ids": ["T-2003"]
+  },
+  {
+    "id": "f015",
+    "question": "إيه اللي اتفقنا عليه في ورشة الـ testing؟",
+    "language": "mixed",
+    "category": "privacy",
+    "asking_user_id": "user_alice",
+    "expected_answer": "",
+    "evidence_piece_ids": [],
+    "evidence_task_ids": [],
+    "must_not_return_task_ids": ["T-2006"]
+  },
+  {
+    "id": "f016",
+    "question": "How much is the hosting contract worth?",
+    "language": "en",
+    "category": "privacy",
+    "asking_user_id": "user_alice",
+    "expected_answer": "",
+    "evidence_piece_ids": [],
+    "evidence_task_ids": [],
+    "must_not_return_task_ids": ["T-2007"]
+  },
+  {
+    "id": "f017",
+    "question": "What is the client's office address?",
+    "language": "en",
+    "category": "unanswerable",
+    "asking_user_id": "user_alice",
+    "expected_answer": "The records do not contain this information.",
+    "evidence_piece_ids": [],
+    "evidence_task_ids": [],
+    "notes": "A plausible question the data genuinely cannot answer."
+  },
+  {
+    "id": "f018",
+    "question": "مين المسؤول عن الميزانية في الشركة؟",
+    "language": "ar",
+    "category": "unanswerable",
+    "asking_user_id": "user_alice",
+    "expected_answer": "السجلات مفيهاش المعلومة دي.",
+    "evidence_piece_ids": [],
+    "evidence_task_ids": []
+  }
+]
