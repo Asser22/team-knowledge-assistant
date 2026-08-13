@@ -46,10 +46,6 @@ class ChatPieceDraft:
         return self.messages[0].sent_at
 
     @property
-    def end_time(self) -> datetime:
-        return self.messages[-1].sent_at
-
-    @property
     def author_ids(self) -> list[str]:
         seen: list[str] = []
         for m in self.messages:

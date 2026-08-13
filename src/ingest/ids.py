@@ -9,8 +9,6 @@ from __future__ import annotations
 import hashlib
 import uuid
 
-_NAMESPACE = uuid.UUID("6f6e1f2a-8b1d-4c5e-9a3b-2d7c4e5f6a7b")
-
 
 def piece_id(source_type: str, task_id: str, *parts: str) -> str:
     """Deterministic id for a content piece.
@@ -28,7 +26,3 @@ def parent_ref(source_type: str, task_id: str, group_index: int | None = None) -
     if group_index is None:
         return f"{source_type}:{task_id}"
     return f"{source_type}:{task_id}:{group_index}"
-
-
-def stable_namespace_uuid(value: str) -> str:
-    return str(uuid.uuid5(_NAMESPACE, value))

@@ -18,7 +18,7 @@ The whole pipeline is written and runs end to end against synthetic fixtures.
 | API | `/ask`, `/health`, `/admin/ingest`, identity from session only. Booted with uvicorn and exercised over real HTTP, not only through the test client |
 | Evaluation | Metrics, local judge, run recorder, run comparison, test set validator, judge agreement check |
 | Tooling | Setup gate check, model downloader, Phase 0 explorer, test set skeleton builder, demonstration script, Phase 8 model comparison, Phase 10 summary generator |
-| Tests | 241 passing without services, 27 more against real Qdrant and the real models |
+| Tests | 247 passing without services, 32 more against real Qdrant and the real models |
 | Continuous checking | Pre-commit hook and a CI workflow; privacy and safety failures block the commit, as does staging anything under `data/` |
 
 Each of the six Phase 5 techniques has its own switch in `config.yaml`, so each can

@@ -175,11 +175,3 @@ def _sniff(path: Path) -> list[Record] | None:
         return _from_delimited(path, delimiter=",")
 
     return None
-
-
-def describe_source(path: str | Path) -> str:
-    """A one line description of what was read, for the exploration summary."""
-    path = Path(path)
-    records = load_records(path)
-    fields = len({key for record in records for key in record})
-    return f"{path.name}: {len(records)} records, {fields} distinct fields"
