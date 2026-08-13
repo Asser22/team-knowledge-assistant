@@ -193,6 +193,64 @@ def category_key(entry: TestSetEntry) -> str:
     return entry.category.value
 
 
+def check_services(qdrant, collection_name: str | None, engine, counting_questions: int) -> None:
+    """Fail before the first question rather than during it.
+
+    A run of 60 questions takes a long time. Discovering on question 40 that the
+    language model was never reachable wastes all of it, and the driver's own error is
+    a traceback rather than something that says what to do. This says what is wrong
+    and how to fix it, before anything is spent.
+    """
+    from src.generate import llm
+
+    problems: list[str] = []
+
+    name = collection_name or collection.collection_name()
+    try:
+        if not qdrant.collection_exists(name):
+            problems.append(
+                f"Qdrant has no collection called {name!r}. Ingest first:\n"
+                "    python -m src.ingest.run --tasks-file <file> --full-rebuild"
+            )
+        elif collection.indexed_piece_count(qdrant, name) == 0:
+            problems.append(
+                f"the collection {name!r} is empty, so every question would score zero "
+                "recall. Ingest first."
+            )
+    except Exception as exc:
+        problems.append(
+            f"Qdrant did not respond at {config.get('qdrant', 'url')}: {exc}\n"
+            "    make services"
+        )
+
+    if not llm.is_available():
+        problems.append(
+            "the language model is not reachable, so answers and judging cannot run.\n"
+            "    ollama serve      # then confirm: ollama list"
+        )
+
+    if counting_questions and engine is None:
+        # Each counting question would score zero, which reads as a system failure
+        # rather than as a forgotten flag.
+        problems.append(
+            f"the test set has {counting_questions} counting question(s) but no database "
+            "was given, so each would score zero.\n"
+            '    pass --db-url "$TASKEDIN_DB_URL"'
+        )
+    elif engine is not None:
+        try:
+            with engine.connect():
+                pass
+        except Exception as exc:
+            problems.append(f"the database did not accept a connection: {exc}")
+
+    if problems:
+        print("Cannot start the evaluation:\n", file=sys.stderr)
+        for problem in problems:
+            print(f"  - {problem}\n", file=sys.stderr)
+        raise SystemExit(1)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Run the evaluation over the test set")
     parser.add_argument("--label", required=True, help="What was different in this run")
@@ -212,6 +270,12 @@ def main() -> int:
         engine = create_engine(args.db_url)
 
     qdrant = collection.get_client()
+    check_services(
+        qdrant,
+        args.collection,
+        engine,
+        counting_questions=sum(1 for e in entries if e.category.value == "counting"),
+    )
 
     per_question: list[PerQuestionResult] = []
     scored: list[tuple[TestSetEntry, dict[str, float]]] = []
