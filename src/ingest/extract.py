@@ -12,11 +12,11 @@ and take over once credentials exist.
 
 from __future__ import annotations
 
-import json
 from datetime import datetime
 from pathlib import Path
 from typing import Protocol
 
+from src.ingest import formats
 from src.models import ExtractedChatMessage, ExtractedTask
 
 
@@ -28,19 +28,34 @@ class DataSource(Protocol):
     def chat_for_tasks(self, task_ids: list[str]) -> dict[str, list[ExtractedChatMessage]]: ...
 
 
-class JsonFileSource:
-    """Reads tasks and chat from JSON files.
+class FileSource:
+    """Reads tasks and chat from exported files.
 
-    Used for fixtures and for whatever export format the sample data arrives in.
+    Used for fixtures and for whatever the sample data arrives as. The format is
+    detected rather than assumed, since JSON, CSV, and Excel are all plausible
+    exports and which one it will be is not known until it arrives.
+
+    A field_map renames the export's columns to the internal names of Appendix A,
+    so correcting for the real schema is a mapping rather than a code change:
+
+        FileSource("data/tasks.csv", field_map={"id": "task_id", "owner": "creator_id"})
     """
 
-    def __init__(self, tasks_path: str | Path, chat_path: str | Path | None = None):
+    def __init__(
+        self,
+        tasks_path: str | Path,
+        chat_path: str | Path | None = None,
+        field_map: dict[str, str] | None = None,
+        chat_field_map: dict[str, str] | None = None,
+    ):
         self.tasks_path = Path(tasks_path)
         self.chat_path = Path(chat_path) if chat_path else None
+        self.field_map = field_map or {}
+        self.chat_field_map = chat_field_map or {}
 
     def tasks(self, since: datetime | None = None, limit: int | None = None) -> list[ExtractedTask]:
-        raw = json.loads(self.tasks_path.read_text(encoding="utf-8"))
-        records = [ExtractedTask.model_validate(item) for item in raw]
+        raw = formats.load_records(self.tasks_path)
+        records = [ExtractedTask.model_validate(_apply_map(item, self.field_map)) for item in raw]
 
         if since is not None:
             records = [t for t in records if _naive(t.updated_at) >= _naive(since)]
@@ -51,17 +66,29 @@ class JsonFileSource:
         if not self.chat_path or not self.chat_path.exists():
             return {}
 
-        raw = json.loads(self.chat_path.read_text(encoding="utf-8"))
+        raw = formats.load_records(self.chat_path)
         wanted = set(task_ids)
         grouped: dict[str, list[ExtractedChatMessage]] = {}
         for item in raw:
-            message = ExtractedChatMessage.model_validate(item)
+            message = ExtractedChatMessage.model_validate(_apply_map(item, self.chat_field_map))
             if message.task_id in wanted:
                 grouped.setdefault(message.task_id, []).append(message)
 
         for messages in grouped.values():
             messages.sort(key=lambda m: (m.sent_at, m.message_id))
         return grouped
+
+
+# The original name, kept so existing callers and docs keep working. The class reads
+# more than JSON now, which is why the name changed.
+JsonFileSource = FileSource
+
+
+def _apply_map(record: dict, field_map: dict[str, str]) -> dict:
+    """Rename the export's fields to the internal names, leaving the rest alone."""
+    if not field_map:
+        return record
+    return {field_map.get(key, key): value for key, value in record.items()}
 
 
 class TaskDatabaseSource:

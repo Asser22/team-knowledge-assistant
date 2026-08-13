@@ -11,9 +11,11 @@ are new or changed, so updating is quick.
 from __future__ import annotations
 
 import argparse
+import json
 import time
 from dataclasses import dataclass
 from datetime import datetime
+from pathlib import Path
 
 from src.ingest import extract, indexer, pipeline, state
 from src.search import collection
@@ -72,10 +74,36 @@ def run_ingestion(
     return report
 
 
+def _load_field_map(value: str | None) -> dict[str, str]:
+    """Accept the mapping inline or as a file, since a real one gets long."""
+    if not value:
+        return {}
+
+    candidate = Path(value)
+    text = candidate.read_text(encoding="utf-8") if candidate.exists() else value
+    try:
+        mapping = json.loads(text)
+    except json.JSONDecodeError as exc:
+        raise SystemExit(f"--field-map is not valid JSON: {exc}") from exc
+
+    if not isinstance(mapping, dict):
+        raise SystemExit("--field-map must be an object of export name to internal name")
+    return {str(k): str(v) for k, v in mapping.items()}
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run the TaskedIn chatbot ingestion pipeline")
-    parser.add_argument("--tasks-file", help="JSON file of task records")
-    parser.add_argument("--chat-file", help="JSON file of chat messages")
+    parser.add_argument("--tasks-file", help="Task export: JSON, JSONL, CSV, TSV, or Excel")
+    parser.add_argument("--chat-file", help="Chat export, same formats")
+    parser.add_argument(
+        "--field-map",
+        help=(
+            "Rename export columns to the internal names, as JSON or a file path. "
+            'For example: \'{"id": "task_id", "owner": "creator_id"}\'. '
+            "scripts/explore_data.py drafts this for you."
+        ),
+    )
+    parser.add_argument("--chat-field-map", help="The same, for the chat export")
     parser.add_argument("--since", help="Only process records changed on or after this date")
     parser.add_argument("--limit", type=int, help="Maximum number of tasks to process")
     parser.add_argument(
@@ -92,7 +120,12 @@ def main() -> None:
             "see src/ingest/extract.py for the database and Firebase sources"
         )
 
-    source = extract.JsonFileSource(args.tasks_file, args.chat_file)
+    source = extract.FileSource(
+        args.tasks_file,
+        args.chat_file,
+        field_map=_load_field_map(args.field_map),
+        chat_field_map=_load_field_map(args.chat_field_map),
+    )
     since = datetime.fromisoformat(args.since) if args.since else None
 
     report = run_ingestion(

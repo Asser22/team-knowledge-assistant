@@ -57,12 +57,27 @@ python eval/validate_testset.py
 
 ## Ingestion
 
+The export format is detected: JSON, JSON Lines, CSV, TSV, Excel, or a Firebase
+style object keyed by id. A `.sql` dump must be loaded into a database first, and
+the error says how.
+
 ```bash
-python -m src.ingest.run --tasks-file data/tasks.json --chat-file data/chat.json --limit 500
+python -m src.ingest.run --tasks-file data/tasks.csv --chat-file data/chat.json --limit 500
 python -m src.ingest.run --tasks-file data/tasks.json --since 2026-08-01
 python -m src.ingest.run --tasks-file data/tasks.json --full-rebuild
 
 make ingest-fixtures          # the synthetic fixtures, for a working demonstration
+```
+
+When the export's column names differ from the internal ones, pass the mapping
+rather than editing code. `scripts/explore_data.py` drafts it:
+
+```bash
+python -m src.ingest.run --tasks-file data/tasks.csv \
+  --field-map '{"id": "task_id", "owner": "creator_id"}' --full-rebuild
+
+# or, once it gets long, from a file
+python -m src.ingest.run --tasks-file data/tasks.csv --field-map data/field-map.json
 ```
 
 `--limit` keeps early phases on a small slice, per ground rule 7. `--since` makes

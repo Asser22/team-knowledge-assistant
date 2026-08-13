@@ -10,7 +10,7 @@ from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 def utc_now() -> datetime:
@@ -23,12 +23,50 @@ class Attachment(BaseModel):
     ref: str
 
 
+def coerce_id_list(value: object) -> list[str]:
+    """Accept the several ways a list of ids appears in a real export.
+
+    A spreadsheet cannot hold a list, so a CSV or Excel export writes assignees as
+    a string: as JSON, or joined by a comma, semicolon, or pipe. This matters more
+    than it looks. assignee_ids is half of the privacy rule, so getting it wrong
+    does not produce a parse error further down, it produces a filter that quietly
+    shows the wrong people the wrong tasks.
+    """
+    if value is None or value == "":
+        return []
+    if isinstance(value, list):
+        return [str(v).strip() for v in value if str(v).strip()]
+    if not isinstance(value, str):
+        return [str(value)]
+
+    text = value.strip()
+    if not text:
+        return []
+
+    if text.startswith("["):
+        import json as _json
+
+        try:
+            parsed = _json.loads(text)
+        except ValueError:
+            pass
+        else:
+            if isinstance(parsed, list):
+                return [str(v).strip() for v in parsed if str(v).strip()]
+
+    for separator in (",", ";", "|"):
+        if separator in text:
+            return [part.strip() for part in text.split(separator) if part.strip()]
+
+    return [text]
+
+
 class ExtractedTask(BaseModel):
     """A.1 Extracted task record."""
 
     task_id: str
     title: str
-    description: str
+    description: str = ""
     status: str
     created_at: datetime
     updated_at: datetime
@@ -39,6 +77,11 @@ class ExtractedTask(BaseModel):
     client: str | None = None
     attachments: list[Attachment] = Field(default_factory=list)
     source: Literal["task_db"] = "task_db"
+
+    @field_validator("assignee_ids", mode="before")
+    @classmethod
+    def _accept_however_the_export_wrote_it(cls, value: object) -> list[str]:
+        return coerce_id_list(value)
 
 
 class ExtractedChatMessage(BaseModel):

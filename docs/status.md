@@ -111,13 +111,28 @@ In order. Do not skip ahead; several of these exist to catch problems early.
 2. `python -m scripts.check_setup` — the data folder check should now pass too.
 3. `python -m scripts.explore_data --tasks data/... --chat data/...`
    Writes `docs/phase0-data-summary.md`. Read it fully.
-4. Correct the three files named above to match the real field names.
+4. Correct the field names. For a file export this is the `--field-map` from step 3,
+   no code change needed. For the database and Firebase sources it is
+   `src/ingest/extract.py`. Either way, also correct
+   `src/sql/schema_description.py` and check the assumption in
+   `src/permissions/filter.py` still holds.
 5. Read at least 30 real chat threads yourself. This is required by section 6.3 and
    is not something the tooling can do for you.
 6. `python -m scripts.build_testset_skeleton --tasks data/... --chat data/...`
    then fill in every TODO with real questions and verified answers.
 7. `python eval/validate_testset.py` until it passes.
-8. `python -m src.ingest.run --tasks-file data/... --chat-file data/... --limit 300 --full-rebuild`
+8. ```bash
+   python -m src.ingest.run \
+     --tasks-file data/<tasks export> --chat-file data/<chat export> \
+     --field-map data/field-map.json --chat-field-map data/chat-field-map.json \
+     --limit 300 --full-rebuild
+   ```
+
+   The export format does not need converting first: JSON, JSON Lines, CSV, TSV, and
+   Excel are all read directly, as is a Firebase style object keyed by id. A `.sql`
+   dump is the one case that must be loaded into a database first, and the error says
+   how. The field map renames the export's columns to the internal names, and step 3
+   drafts it for you.
 
    **Use `--full-rebuild` on the first real ingestion.** Without it, anything already
    in the collection stays there. The Qdrant collections were left empty on handover

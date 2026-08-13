@@ -6,8 +6,10 @@ qdrant-client
 FlagEmbedding          # BGE-M3, for the dense and sparse representations together
 sentence-transformers  # the cross-encoder re-ranker
 
-# Data handling during exploration
+# Data handling during exploration, and reading whatever format the export arrives
+# in: pandas plus openpyxl covers CSV and Excel, which a sample export may well be.
 pandas
+openpyxl
 
 # Application interface
 fastapi

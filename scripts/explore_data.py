@@ -25,6 +25,7 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from src.config import PROJECT_ROOT
+from src.ingest import formats
 
 OUTPUT_PATH = PROJECT_ROOT / "docs" / "phase0-data-summary.md"
 
@@ -32,14 +33,8 @@ ARABIC_RANGE = ("؀", "ۿ")
 
 
 def load_json_records(path: Path) -> list[dict[str, Any]]:
-    raw = json.loads(path.read_text(encoding="utf-8"))
-    if isinstance(raw, dict):
-        # Some exports wrap the list, e.g. {"tasks": [...]} or a Firebase-style map.
-        for value in raw.values():
-            if isinstance(value, list):
-                return value
-        return [dict(value, _key=key) for key, value in raw.items() if isinstance(value, dict)]
-    return raw
+    """Read the export, whatever format it is in. See src/ingest/formats.py."""
+    return formats.load_records(path)
 
 
 def field_report(records: list[dict[str, Any]]) -> list[str]:
@@ -301,6 +296,92 @@ def _file_type(item: Any) -> str:
     return text.rsplit(".", 1)[-1].lower() if "." in text else "unknown"
 
 
+def field_map_suggestion(tasks: list[dict[str, Any]], chat: list[dict[str, Any]]) -> list[str]:
+    """A first draft of the field map, from the names actually in the export.
+
+    Correcting for the real schema is a mapping rather than a code change, so this
+    guesses the mapping and shows it ready to paste. Every guess needs checking: a
+    column called "owner" might be the creator or it might be the account manager,
+    and only reading the data tells you which.
+    """
+    # Internal name, and the export names that commonly mean it.
+    task_candidates = {
+        "task_id": ("task_id", "id", "taskid", "task", "_key", "key", "number"),
+        "title": ("title", "name", "subject", "summary", "task_name"),
+        "description": ("description", "body", "details", "content", "notes"),
+        "status": ("status", "state", "stage", "task_status"),
+        "created_at": ("created_at", "created", "createdat", "creation_date", "date_created"),
+        "updated_at": ("updated_at", "updated", "modified", "last_modified", "updatedat"),
+        "closed_at": ("closed_at", "closed", "completed_at", "finished_at", "done_at"),
+        "due_date": ("due_date", "due", "deadline", "duedate", "target_date"),
+        "creator_id": ("creator_id", "creator", "created_by", "owner", "reporter", "author"),
+        "assignee_ids": ("assignee_ids", "assignees", "assigned_to", "assignee", "members"),
+        "client": ("client", "customer", "account", "company", "client_name"),
+    }
+    chat_candidates = {
+        "message_id": ("message_id", "id", "_key", "key", "msg_id"),
+        "task_id": ("task_id", "task", "taskid", "parent_task", "thread_id"),
+        "author_id": ("author_id", "author", "sender", "user_id", "from", "sender_id"),
+        "text": ("text", "message", "body", "content", "msg"),
+        "sent_at": ("sent_at", "timestamp", "created_at", "time", "date", "sent"),
+    }
+
+    def guess(records: list[dict[str, Any]], candidates: dict) -> tuple[dict, list[str]]:
+        present = {k.lower(): k for k in _all_keys(records)}
+        mapping: dict[str, str] = {}
+        unmatched: list[str] = []
+        for internal, options in candidates.items():
+            found = next((present[o] for o in options if o in present), None)
+            if found and found != internal:
+                mapping[found] = internal
+            elif not found:
+                unmatched.append(internal)
+        return mapping, unmatched
+
+    task_map, task_missing = guess(tasks, task_candidates)
+    chat_map, chat_missing = guess(chat, chat_candidates) if chat else ({}, [])
+
+    lines = [
+        "A first guess at the mapping from this export to the internal names of",
+        "Appendix A. **Check every line.** A column called `owner` might be the creator",
+        "or the account manager, and only reading the data tells you which. The creator",
+        "and assignee guesses matter most: the privacy filter depends on them.",
+        "",
+        "```python",
+        "from src.ingest.extract import FileSource",
+        "",
+        "source = FileSource(",
+        '    "data/<tasks file>",',
+        '    "data/<chat file>",',
+        f"    field_map={json.dumps(task_map, ensure_ascii=False, indent=8)[:-1]}    }},"
+        if task_map
+        else "    field_map={},  # the export already uses the internal names",
+        f"    chat_field_map={json.dumps(chat_map, ensure_ascii=False, indent=8)[:-1]}    }},"
+        if chat_map
+        else "    chat_field_map={},",
+        ")",
+        "```",
+        "",
+    ]
+
+    if task_missing:
+        lines.append(
+            f"**No column found for: {', '.join(f'`{m}`' for m in task_missing)}.** "
+            "Either the export omits them, or they are named something this did not "
+            "guess. Check the field list above before assuming they are absent; "
+            "`creator_id` and `assignee_ids` missing would block the privacy filter "
+            "entirely."
+        )
+    if chat and chat_missing:
+        lines.append(
+            f"**No chat column found for: {', '.join(f'`{m}`' for m in chat_missing)}.** "
+            "`task_id` missing would mean chat cannot be linked to tasks, which the "
+            "whole design depends on (design document 6.2)."
+        )
+
+    return lines
+
+
 def _all_keys(records: list[dict[str, Any]]) -> list[str]:
     keys: list[str] = []
     for record in records:
@@ -349,8 +430,10 @@ def main() -> int:
                 f"- Tasks: {len(tasks)}",
                 f"- Chat messages: {len(chat)}",
                 f"- Task id field: `{task_id_key}`",
+                f"- Task file: `{args.tasks}` ({Path(args.tasks).suffix or 'no extension'})",
             ],
         ),
+        ("The field map to write next", field_map_suggestion(tasks, chat)),
         ("Task fields", field_report(tasks)),
         ("How permissions are represented", permission_report(tasks)),
         (
