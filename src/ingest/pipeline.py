@@ -27,7 +27,7 @@ def build_task_pieces(task: ExtractedTask) -> list[ContentPiece]:
             ContentPiece(
                 piece_id=ids.piece_id("task", task.task_id, str(draft.part_index)),
                 text_for_search=f"{description}\n\n{clean.clean_text(draft.text)}",
-                text_for_display=draft.text,
+                text_for_display=clean.clean_for_display(draft.text),
                 source_type="task",
                 task_id=task.task_id,
                 creator_id=task.creator_id,
@@ -69,7 +69,7 @@ def build_chat_pieces(
             ContentPiece(
                 piece_id=ids.piece_id("chat", task.task_id, *draft.message_ids),
                 text_for_search=f"{description}\n\n{cleaned}",
-                text_for_display=original,
+                text_for_display=clean.clean_for_display(original),
                 source_type="chat",
                 task_id=task.task_id,
                 creator_id=task.creator_id,

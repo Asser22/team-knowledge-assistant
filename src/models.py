@@ -12,6 +12,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
 
+from src.ingest import coerce
+
 
 def utc_now() -> datetime:
     return datetime.now(UTC)
@@ -35,9 +37,11 @@ def coerce_id_list(value: object) -> list[str]:
     if value is None or value == "":
         return []
     if isinstance(value, list):
-        return [str(v).strip() for v in value if str(v).strip()]
+        coerced = [coerce.coerce_id(v) for v in value]
+        return [v for v in coerced if v]
     if not isinstance(value, str):
-        return [str(value)]
+        single = coerce.coerce_id(value)
+        return [single] if single else []
 
     text = value.strip()
     if not text:
@@ -52,7 +56,7 @@ def coerce_id_list(value: object) -> list[str]:
             pass
         else:
             if isinstance(parsed, list):
-                return [str(v).strip() for v in parsed if str(v).strip()]
+                return [v for v in (coerce.coerce_id(x) for x in parsed) if v]
 
     for separator in (",", ";", "|"):
         if separator in text:
@@ -83,6 +87,30 @@ class ExtractedTask(BaseModel):
     def _accept_however_the_export_wrote_it(cls, value: object) -> list[str]:
         return coerce_id_list(value)
 
+    @field_validator("task_id", "creator_id", mode="before")
+    @classmethod
+    def _identifiers_may_arrive_as_numbers(cls, value: object) -> object:
+        # A SQL or JSON export writes an id column as a number, and a spreadsheet
+        # turns it into a float. Without this the first record stops the run.
+        return coerce.coerce_id(value) or value
+
+    @field_validator("status", "client", "title", "description", mode="before")
+    @classmethod
+    def _text_fields_may_arrive_as_numbers_or_blanks(cls, value: object) -> object:
+        if coerce.is_empty(value):
+            return None if value is None else ""
+        return value if isinstance(value, str) else str(value)
+
+    @field_validator("created_at", "updated_at", "closed_at", "due_date", mode="before")
+    @classmethod
+    def _timestamps_come_in_many_shapes(cls, value: object) -> object:
+        # Returns None for "no value" however the export wrote it, so an empty
+        # closed_at cell does not stop ingestion, and detects Excel serials, which
+        # would otherwise silently land in 1970.
+        if isinstance(value, str | int | float | dict) or value is None:
+            return coerce.coerce_datetime(value)
+        return value
+
 
 class ExtractedChatMessage(BaseModel):
     """A.2 Extracted chat message."""
@@ -93,6 +121,25 @@ class ExtractedChatMessage(BaseModel):
     text: str
     sent_at: datetime
     source: Literal["firebase_chat"] = "firebase_chat"
+
+    @field_validator("message_id", "task_id", "author_id", mode="before")
+    @classmethod
+    def _identifiers_may_arrive_as_numbers(cls, value: object) -> object:
+        return coerce.coerce_id(value) or value
+
+    @field_validator("text", mode="before")
+    @classmethod
+    def _text_may_be_blank_or_numeric(cls, value: object) -> object:
+        if coerce.is_empty(value):
+            return ""
+        return value if isinstance(value, str) else str(value)
+
+    @field_validator("sent_at", mode="before")
+    @classmethod
+    def _timestamps_come_in_many_shapes(cls, value: object) -> object:
+        if isinstance(value, str | int | float | dict) or value is None:
+            return coerce.coerce_datetime(value)
+        return value
 
 
 SourceType = Literal["task", "chat", "voice", "attachment"]
