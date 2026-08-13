@@ -1,0 +1,108 @@
+"""Tests for the prompt templates, Appendix C.
+
+Prompts are content rather than logic, so there is not much to assert about what they
+say. But a template with a mistyped placeholder — `{contex}` for `{context}` — imports
+perfectly and fails only when a real question is asked, which is the worst time to
+find out. These tests make that a test failure instead.
+
+The plan also requires specific things of two of these prompts, and those are checked
+here so that editing a prompt cannot quietly drop them.
+"""
+
+from __future__ import annotations
+
+import string
+
+import pytest
+
+from src.generate import prompts
+
+# Every template, with the placeholders the calling code actually fills.
+TEMPLATES = {
+    "ANSWER_GENERATION": {"context", "question"},
+    "QUESTION_REWRITING": {"history", "question"},
+    "ROUTER": {"question"},
+    "CONTEXT_DESCRIPTION": {"task_title", "source_type", "date", "participants"},
+    "SQL_GENERATION": {"schema_description", "worked_examples", "question"},
+    "GROUNDEDNESS_VERIFICATION": {"context", "answer"},
+}
+
+
+def placeholders_in(template: str) -> set[str]:
+    return {
+        name for _, name, _, _ in string.Formatter().parse(template) if name is not None and name
+    }
+
+
+@pytest.mark.parametrize("name,expected", TEMPLATES.items())
+def test_a_template_declares_exactly_the_placeholders_its_caller_fills(name, expected):
+    """A placeholder the caller does not fill raises KeyError at answer time. One the
+    caller fills but the template lacks is silently dropped, which is worse: the model
+    never sees the records and nobody is told."""
+    template = getattr(prompts, name)
+    assert placeholders_in(template) == expected
+
+
+@pytest.mark.parametrize("name,expected", TEMPLATES.items())
+def test_every_template_formats_without_raising(name, expected):
+    template = getattr(prompts, name)
+    filled = template.format(**dict.fromkeys(expected, "x"))
+    assert "{" not in filled or "}" not in filled or filled.count("{") == filled.count("}")
+
+
+def test_the_groundedness_prompt_keeps_its_literal_json_braces():
+    """It asks for a JSON object, so its braces are doubled to survive format(). If
+    that doubling is lost, the template raises KeyError on "supported" instead."""
+    filled = prompts.GROUNDEDNESS_VERIFICATION.format(context="c", answer="a")
+    assert '"supported"' in filled
+    assert '"unsupported_statements"' in filled
+
+
+def test_the_router_prompt_has_arabic_examples():
+    """The plan's note on C.3: "Include Arabic examples in this prompt as well." The
+    router decides between a text answer and a real database count, and dialect
+    questions are the ones it is most likely to get wrong."""
+    arabic_lines = [
+        line for line in prompts.ROUTER.splitlines() if any("؀" <= c <= "ۿ" for c in line)
+    ]
+    assert len(arabic_lines) >= 4, f"only {len(arabic_lines)} Arabic examples in the router prompt"
+
+    # Every category the router can return needs at least one Arabic example.
+    arabic_text = "\n".join(arabic_lines)
+    for category in ("counting", "search", "both"):
+        assert f"-> {category}" in arabic_text, f"no Arabic example maps to {category}"
+
+
+def test_the_router_prompt_covers_every_category_it_may_return():
+    from src.router.router import VALID_ROUTES
+
+    for route in VALID_ROUTES:
+        assert route in prompts.ROUTER
+
+
+def test_the_answer_prompt_states_the_rules_the_design_depends_on():
+    """Four behaviours the rest of the system assumes. Losing one of them in an edit
+    would not break any other test, it would just quietly change what the model does."""
+    text = prompts.ANSWER_GENERATION.lower()
+
+    assert "only the provided records" in text or "only the information provided" in text
+    assert "cite" in text, "citations are required by R5"
+    assert "same language" in text, "answering in the language asked is R3"
+    assert "never guess a number" in text, "the counting rule protects against invented figures"
+
+
+def test_the_sql_prompt_forbids_writes_and_tells_the_model_not_to_add_permissions():
+    """Our code adds the permission condition. A model that adds its own as well
+    produces two conditions that conflict."""
+    text = prompts.SQL_GENERATION
+
+    assert "SELECT statements only" in text
+    for forbidden in ("INSERT", "UPDATE", "DELETE", "DROP", "ALTER"):
+        assert forbidden in text
+    assert "Do not add any permission" in text
+
+
+def test_the_context_description_prompt_does_not_ask_for_a_summary():
+    """It describes where a piece came from. If it summarised the content instead, the
+    generated sentence would be embedded as though it were the content."""
+    assert "Do not summarise" in prompts.CONTEXT_DESCRIPTION
