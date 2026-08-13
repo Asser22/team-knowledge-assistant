@@ -1,0 +1,152 @@
+# Operations and security
+
+The implementation plan covers building and measuring the proof of concept. This
+covers the design document's requirements for *running* it — sections 14.3, 14.5 and
+16.5 — which the plan does not, and which are not the same thing.
+
+**Read the scope line first.** The proof of concept is a small test with a few people
+checking whether the answers are correct. Several controls below are deliberately not
+in place yet, and that is correct for this stage. What is not acceptable is
+mistaking this state for one where real employees can use it.
+
+---
+
+## What is in place, and what is not
+
+Design document 14.3 lists the standard controls. Their real state:
+
+| Control | State | What is still needed |
+| --- | --- | --- |
+| Login from the existing TaskedIn system | **Not connected.** `src/api/auth.py` refuses every request unless development auth is explicitly enabled | The session integration. Section 20 asks how the application identifies the user |
+| Read-only access on every connection | **Enforced in code**, and `check_setup` verifies the database account by attempting a write | The `chatbot_ro` account itself, created with the real database. `docs/setup.md` step 6 has the grants |
+| Activity logs: who asked what, what was retrieved, what ran | **Done.** Every field of Appendix G, tested | Rotation and retention, below |
+| No company data leaves the environment | **Done.** All models local; a test asserts the log directory is inside `data/` | Keep it true. Any new dependency that phones out breaks it |
+| Encrypted connections, including between internal services | **Not in place.** Everything is plain HTTP on localhost | TLS between the application, Qdrant, and the database when they stop sharing a host |
+| Encrypted storage for the database, index, backups and logs | **Not in place** | Disk encryption on the server. The search index holds company content in small pieces, so **if it leaked it would be as serious as the database leaking** |
+| Passwords and keys in a secrets manager | **Partly.** Credentials are in `.env`, which is git-ignored, never in code or `config.yaml` | A real secrets manager before production. `.env` on a shared server is not one |
+
+---
+
+## Running it, design document 16.5
+
+### Services
+
+`docker-compose.yml` runs Qdrant. Ollama runs as its own service. `make services`
+starts both and waits for Qdrant to respond.
+
+### A scheduled job to update the data regularly
+
+Ingestion is incremental by design: after the first full run, `--since` processes only
+what changed. Nothing schedules it yet, because the update cadence depends on how
+often the real data changes, which Phase 0 will tell you.
+
+When you know, the job is one line. As cron:
+
+```cron
+# Every night at 02:00, pick up whatever changed in the last day.
+0 2 * * * cd /srv/taskedin-chatbot && .venv/bin/python -m src.ingest.run \
+    --tasks-file /srv/exports/tasks.json \
+    --since "$(date -d yesterday +%Y-%m-%d)" >> data/logs/ingest.log 2>&1
+```
+
+Two things to get right. It must **not** use `--full-rebuild`, or every run re-embeds
+everything. And it must not overlap with itself: a long run and the next start
+together will both write the same pieces. Wrap it in `flock` if the run approaches
+the interval.
+
+### Backups of the task database and the search index
+
+The task database is TaskedIn's own and presumably already backed up — **confirm that
+rather than assume it**. The search index is not:
+
+```bash
+# Qdrant snapshot, while it is running
+curl -X POST http://localhost:6333/collections/taskedin_content/snapshots
+# then copy it off the machine, encrypted
+```
+
+A lost index is recoverable by re-ingesting, so the reason to back it up is time, not
+data: a full re-embed of seven years takes hours. **A backup of the index contains
+company content and needs the same protection as the database.**
+
+### Monitoring
+
+Two things need watching, per 16.5: that the model server is running, and that the
+data update job completed.
+
+`GET /health` answers the first, and reports the second:
+
+```json
+{"status": "ok", "qdrant": "ok", "model": "ok", "database": "ok",
+ "indexed_pieces": 12345, "last_ingestion": "2026-08-13T02:04:11Z"}
+```
+
+`last_ingestion` is the real completion time of the last run, read from the state
+file that ingestion writes — not inferred from the index. Alert when `status` is not
+`ok`, or when `last_ingestion` is older than the schedule allows. An ingestion job
+that has been silently failing for a week is the failure mode worth catching: the
+system keeps answering, just increasingly out of date, and nothing looks wrong.
+
+---
+
+## Logs
+
+Logs contain company content. Design document 14.3 and Appendix G.3 both require them
+to be protected like the data itself, which the code enforces by writing them inside
+`data/`, git-ignored, never to an external logging service. A test asserts this.
+
+**Rotation and retention are not implemented.** One file per day accumulates
+indefinitely in `data/logs/`. Before real use, decide:
+
+- **How long to keep them.** They are the audit trail for who saw what, so there is a
+  reason to keep them, and they are personal data under Egyptian law, so there is a
+  reason not to keep them forever. That is a decision for whoever owns the data
+  protection obligations, not a technical one.
+- **Rotation**, once decided. `logrotate` on the daily files is sufficient; nothing in
+  the code needs changing, since each day is already its own file.
+
+---
+
+## Egyptian data protection law, design document 14.5
+
+Employee names, chat messages, and voice recordings are personal data. The
+regulations were issued in late 2025 with enforcement expected during 2026.
+
+Running everything on our own servers removes the cross-border transfer question
+entirely, which is the hardest obligation to satisfy and the main reason the design
+is built this way. The rest are company-level obligations, not properties of this
+codebase:
+
+- Use limited to a stated purpose
+- A registered data protection officer
+- Breach reporting within 72 hours
+- A licence before transferring personal data outside the country
+
+**Section 20 of the design document lists "who is responsible for the company's data
+protection obligations" as an open question. It is still open.** Answer it before real
+employees use this, not after. The relevant technical facts, when someone asks: no
+data leaves the environment, no model is trained on company content, every request is
+logged with who asked and what was retrieved, and access is limited to what each
+person could already open.
+
+---
+
+## Before real employees use this
+
+A short list, in order of how much it would hurt to skip:
+
+1. **Connect the real login.** Until then the identity comes from a header, which is
+   a development convenience and nothing more. `TASKEDIN_DEV_AUTH` must never be set
+   on a real deployment; without it the API refuses every request, which is the
+   correct default.
+2. **Create the read-only database account** and confirm `check_setup` reports it as
+   read-only.
+3. **Re-run the privacy tests against the real data.** A filter that works on a small
+   sample must be confirmed on everything (Phase 9 Step 5).
+4. **Answer the data protection ownership question.**
+5. **Turn on disk encryption** and move credentials out of `.env`.
+6. **Schedule ingestion, back up the index, and alert on `/health`.**
+7. **Decide log retention.**
+
+Items 1 to 3 are blocking. Nothing about the proof of concept's measured accuracy
+changes whether they are done.

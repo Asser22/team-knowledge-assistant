@@ -161,6 +161,8 @@ In order. Do not skip ahead; several of these exist to catch problems early.
 
 ## Where things live
 
+`docs/operations.md` lists the security and operational controls still needed before
+real employees use this, several of which are deliberately absent at this stage.
 `docs/how-it-works.md` explains how the system works, and is the place to start if
 you have not read the code. `docs/phase-checklist.md` tracks every phase gate. `docs/results-log.md` is the
 record required by ground rule 3. `docs/commands.md` lists every command, and

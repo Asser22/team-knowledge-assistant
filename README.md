@@ -116,6 +116,7 @@ make lint
 | [docs/setup.md](docs/setup.md) | Full environment setup, including when Docker Desktop is missing |
 | [docs/commands.md](docs/commands.md) | Every command, by phase |
 | [docs/troubleshooting.md](docs/troubleshooting.md) | When a number is wrong or a service will not start, mapped to the file or switch that applies |
+| [docs/operations.md](docs/operations.md) | Running it: scheduled updates, backups, monitoring, log retention, and the security controls still needed before real employees use it |
 | [docs/results-log.md](docs/results-log.md) | Every measurement, from baseline onwards, and what surprised us |
 | [docs/phase-checklist.md](docs/phase-checklist.md) | Every phase gate and its state |
 
