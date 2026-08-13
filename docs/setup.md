@@ -1,6 +1,7 @@
 # Setup
 
-Covers section 4 of the implementation plan. Run `python -m scripts.check_setup` at
+Covers section 4 of the implementation plan. For what you are installing and why,
+read `how-it-works.md`. Run `python -m scripts.check_setup` at
 the end; it verifies every item in the section 4.4 gate.
 
 ## What you need

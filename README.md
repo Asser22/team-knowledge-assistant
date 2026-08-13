@@ -111,7 +111,8 @@ make lint
 
 | File | What it is for |
 | --- | --- |
-| [docs/status.md](docs/status.md) | What is proven, what is assumed, and the first steps when the data arrives. **Read this first.** |
+| [docs/how-it-works.md](docs/how-it-works.md) | **Start here to understand the system.** What happens to a question, what happens to a record, where the privacy boundary is, and which file to open for what. About half an hour. |
+| [docs/status.md](docs/status.md) | What is proven, what is only assumed, and the numbered first steps when the data arrives |
 | [docs/setup.md](docs/setup.md) | Full environment setup, including when Docker Desktop is missing |
 | [docs/commands.md](docs/commands.md) | Every command, by phase |
 | [docs/troubleshooting.md](docs/troubleshooting.md) | When a number is wrong or a service will not start, mapped to the file or switch that applies |

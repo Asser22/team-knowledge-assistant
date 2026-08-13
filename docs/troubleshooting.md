@@ -3,6 +3,9 @@
 Section 18 of the implementation plan, with the file, switch, or command that
 applies in this codebase. The plan says what to do; this says where to do it.
 
+If you do not yet know how the pieces fit together, read `how-it-works.md` first;
+most of the fixes below assume you know which stage you are in.
+
 ## Read the metrics together, not one at a time
 
 Answer correctness on its own is not diagnostic. Section 17.4:

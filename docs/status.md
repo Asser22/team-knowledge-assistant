@@ -10,7 +10,7 @@ The whole pipeline is written and runs end to end against synthetic fixtures.
 | Area | State |
 | --- | --- |
 | Environment | Python 3.13, Qdrant 1.19 in Docker, Ollama with Gemma-3-12B, BGE-M3 and BGE-reranker-v2-m3 downloaded and verified |
-| Ingestion | Extraction, cleaning, splitting, labelling, context descriptions, embedding, indexing, incremental re-runs |
+| Ingestion | Format detection (JSON, JSONL, CSV, TSV, Excel, Firebase map), column mapping, cleaning, splitting, labelling, context descriptions, embedding, indexing, incremental re-runs |
 | Search | Hybrid dense and sparse retrieval with RRF fusion, re-ranking, question rewriting, date filtering, surrounding conversation |
 | Privacy | Filter defined in one place, required argument on every search, applied to every SQL query, tested |
 | Counting | SQL generation, seven safety controls, permission scoping, execution, criteria reported with the number |
@@ -18,7 +18,7 @@ The whole pipeline is written and runs end to end against synthetic fixtures.
 | API | `/ask`, `/health`, `/admin/ingest`, identity from session only. Booted with uvicorn and exercised over real HTTP, not only through the test client |
 | Evaluation | Metrics, local judge, run recorder, run comparison, test set validator, judge agreement check |
 | Tooling | Setup gate check, model downloader, Phase 0 explorer, test set skeleton builder, demonstration script, Phase 8 model comparison, Phase 10 summary generator |
-| Tests | 175 passing without services, 27 more against real Qdrant and the real models |
+| Tests | 241 passing without services, 27 more against real Qdrant and the real models |
 | Continuous checking | Pre-commit hook and a CI workflow; privacy and safety failures block the commit, as does staging anything under `data/` |
 
 Each of the six Phase 5 techniques has its own switch in `config.yaml`, so each can
@@ -46,9 +46,10 @@ in `src/models.py` follows Appendix A of the design document, but the real expor
 will differ. Three places need correcting against the real data, and they are the
 first work when it arrives:
 
-1. `src/ingest/extract.py` — the mapping from the real export to the internal
-   format. `TaskDatabaseSource` and `FirebaseChatSource` deliberately raise
-   `NotImplementedError` rather than guessing.
+1. The field names. For a file export this is the `--field-map`, which
+   `scripts/explore_data.py` drafts for you — no code change. For the database and
+   Firebase sources it is `src/ingest/extract.py`, where `TaskDatabaseSource` and
+   `FirebaseChatSource` deliberately raise `NotImplementedError` rather than guessing.
 2. `src/sql/schema_description.py` — the database description given to the model.
    This has more effect on counting accuracy than any other single choice.
 3. `src/permissions/filter.py` — the filter uses `creator_id` and `assignee_ids`.
@@ -160,7 +161,8 @@ In order. Do not skip ahead; several of these exist to catch problems early.
 
 ## Where things live
 
-`docs/phase-checklist.md` tracks every phase gate. `docs/results-log.md` is the
+`docs/how-it-works.md` explains how the system works, and is the place to start if
+you have not read the code. `docs/phase-checklist.md` tracks every phase gate. `docs/results-log.md` is the
 record required by ground rule 3. `docs/commands.md` lists every command, and
 `docs/troubleshooting.md` maps each symptom in section 18 of the plan to the file or
 switch that applies here.
