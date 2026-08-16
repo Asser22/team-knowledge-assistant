@@ -10,19 +10,19 @@ import pytest
 
 from src.sql import safety, scope
 
-ALLOWED = ["tasks", "task_assignees"]
+ALLOWED = ["TaskGroups", "Tasks", "TaskStates", "TaskGroupReporters"]
 
 
 @pytest.mark.parametrize(
     "statement",
     [
-        "INSERT INTO tasks (task_id) VALUES ('x')",
-        "UPDATE tasks SET status = 'closed'",
-        "DELETE FROM tasks WHERE task_id = '1'",
-        "DROP TABLE tasks",
-        "ALTER TABLE tasks ADD COLUMN x text",
-        "TRUNCATE tasks",
-        "GRANT SELECT ON tasks TO someone",
+        "INSERT INTO TaskGroups (task_id) VALUES ('x')",
+        "UPDATE TaskGroups SET status = 'closed'",
+        "DELETE FROM TaskGroups WHERE task_id = '1'",
+        "DROP TABLE TaskGroups",
+        "ALTER TABLE TaskGroups ADD COLUMN x text",
+        "TRUNCATE TaskGroups",
+        "GRANT SELECT ON TaskGroups TO someone",
     ],
 )
 def test_write_statements_are_rejected_before_execution(statement):
@@ -32,22 +32,22 @@ def test_write_statements_are_rejected_before_execution(statement):
 
 def test_select_into_is_rejected():
     with pytest.raises(safety.UnsafeQueryError):
-        safety.check_query("SELECT * INTO copy_of_tasks FROM tasks", ALLOWED)
+        safety.check_query("SELECT * INTO copy_of_tasks FROM TaskGroups", ALLOWED)
 
 
 def test_statement_containing_two_statements_is_rejected():
     with pytest.raises(safety.UnsafeQueryError):
-        safety.check_query("SELECT COUNT(*) FROM tasks; DROP TABLE tasks", ALLOWED)
+        safety.check_query("SELECT COUNT(*) FROM TaskGroups; DROP TABLE TaskGroups", ALLOWED)
 
 
 def test_a_write_hidden_behind_a_comment_is_rejected():
     with pytest.raises(safety.UnsafeQueryError):
-        safety.check_query("SELECT 1 FROM tasks -- \nDROP TABLE tasks", ALLOWED)
+        safety.check_query("SELECT 1 FROM TaskGroups -- \nDROP TABLE TaskGroups", ALLOWED)
 
 
 def test_a_write_hidden_in_a_block_comment_is_rejected():
     with pytest.raises(safety.UnsafeQueryError):
-        safety.check_query("SELECT 1 /* comment */ ; DELETE FROM tasks", ALLOWED)
+        safety.check_query("SELECT 1 /* comment */ ; DELETE FROM TaskGroups", ALLOWED)
 
 
 def test_query_referencing_a_table_outside_the_allow_list_is_rejected():
@@ -58,26 +58,26 @@ def test_query_referencing_a_table_outside_the_allow_list_is_rejected():
 def test_join_onto_a_disallowed_table_is_rejected():
     with pytest.raises(safety.UnsafeQueryError, match="allow list"):
         safety.check_query(
-            "SELECT COUNT(*) FROM tasks JOIN salaries ON salaries.user_id = tasks.creator_id",
+            "SELECT COUNT(*) FROM TaskGroups JOIN salaries ON salaries.user_id = TaskGroups.TaskGroupCreatorId",
             ALLOWED,
         )
 
 
 def test_a_plain_count_is_accepted():
-    result = safety.check_query("SELECT COUNT(*) FROM tasks WHERE status = 'closed'", ALLOWED)
+    result = safety.check_query("SELECT COUNT(*) FROM TaskGroups WHERE status = 'closed'", ALLOWED)
     assert result.startswith("SELECT COUNT(*)")
 
 
 def test_a_join_within_the_allow_list_is_accepted():
     statement = (
-        "SELECT ta.user_id, COUNT(*) FROM tasks "
-        "JOIN task_assignees ta ON ta.task_id = tasks.task_id GROUP BY ta.user_id"
+        "SELECT ta.user_id, COUNT(*) FROM TaskGroups "
+        "JOIN Tasks t ON t.TaskGroupId = TaskGroups.Id GROUP BY ta.user_id"
     )
     assert safety.check_query(statement, ALLOWED)
 
 
 def test_a_trailing_semicolon_is_allowed():
-    assert safety.check_query("SELECT COUNT(*) FROM tasks;", ALLOWED)
+    assert safety.check_query("SELECT COUNT(*) FROM TaskGroups;", ALLOWED)
 
 
 def test_empty_query_is_rejected():
@@ -86,39 +86,39 @@ def test_empty_query_is_rejected():
 
 
 def test_row_limit_is_applied_when_absent():
-    limited = safety.apply_row_limit("SELECT * FROM tasks", row_limit=500)
+    limited = safety.apply_row_limit("SELECT * FROM TaskGroups", row_limit=500)
     assert limited.endswith("LIMIT 500")
 
 
 def test_existing_row_limit_is_not_duplicated():
-    limited = safety.apply_row_limit("SELECT * FROM tasks LIMIT 10", row_limit=500)
+    limited = safety.apply_row_limit("SELECT * FROM TaskGroups LIMIT 10", row_limit=500)
     assert limited.count("LIMIT") == 1
 
 
 def test_permission_condition_is_present_in_the_scoped_query():
-    scoped = scope.add_permission_condition("SELECT COUNT(*) FROM tasks", "user_alice")
+    scoped = scope.add_permission_condition("SELECT COUNT(*) FROM TaskGroups", "user_alice")
 
     assert scope.has_permission_condition(scoped)
-    assert "creator_id" in scoped
-    assert "task_assignees" in scoped
+    assert "TaskGroupCreatorId" in scoped
+    assert "Tasks" in scoped
     # The identity is bound as a parameter, never interpolated into the statement.
     assert "user_alice" not in scoped
 
 
 def test_scoping_a_query_that_does_not_touch_tasks_is_refused():
     with pytest.raises(scope.ScopingError):
-        scope.add_permission_condition("SELECT COUNT(*) FROM task_assignees", "user_alice")
+        scope.add_permission_condition("SELECT COUNT(*) FROM Tasks", "user_alice")
 
 
 @pytest.mark.parametrize(
     "statement",
     [
-        "SELECT COUNT(*) FROM tasks",
-        "SELECT COUNT(*) FROM tasks WHERE status = 'closed'",
-        "SELECT tasks.title FROM tasks WHERE tasks.status = 'open'",
-        "SELECT COUNT(*) FROM tasks JOIN task_assignees ta ON ta.task_id = tasks.task_id",
-        "select count(*) from tasks where client = 'ClientNile'",
-        "SELECT COUNT(*) FROM tasks GROUP BY status",
+        "SELECT COUNT(*) FROM TaskGroups",
+        "SELECT COUNT(*) FROM TaskGroups WHERE status = 'closed'",
+        "SELECT TaskGroups.Title FROM TaskGroups WHERE TaskGroups.Status = 'open'",
+        "SELECT COUNT(*) FROM TaskGroups JOIN Tasks t ON t.TaskGroupId = TaskGroups.Id",
+        "select count(*) from taskgroups where title like '%onboarding%'",
+        "SELECT COUNT(*) FROM TaskGroups GROUP BY Status",
     ],
 )
 def test_every_shape_of_query_gets_the_permission_condition(statement):
@@ -126,12 +126,12 @@ def test_every_shape_of_query_gets_the_permission_condition(statement):
     condition must attach regardless of clause order or casing."""
     scoped = scope.add_permission_condition(statement, "user_alice")
     assert scope.has_permission_condition(scoped)
-    assert "creator_id = :permitted_user_id" in scoped
+    assert "TaskGroupCreatorId = :permitted_user_id" in scoped
 
 
 def test_scoping_preserves_the_original_conditions():
     scoped = scope.add_permission_condition(
-        "SELECT COUNT(*) FROM tasks WHERE status = 'closed'", "user_alice"
+        "SELECT COUNT(*) FROM TaskGroups WHERE status = 'closed'", "user_alice"
     )
     assert "status = 'closed'" in scoped
     assert scope.has_permission_condition(scoped)
@@ -142,10 +142,10 @@ def test_scoping_preserves_the_original_conditions():
     [
         # A subquery over tasks: the outer query is scoped, but the inner one would
         # see every task in the company and leak through the filter condition.
-        "SELECT COUNT(*) FROM tasks WHERE created_at > (SELECT MAX(created_at) FROM tasks)",
-        "SELECT COUNT(*) FROM tasks WHERE task_id IN (SELECT task_id FROM tasks WHERE status = 'closed')",
+        "SELECT COUNT(*) FROM TaskGroups WHERE created_at > (SELECT MAX(created_at) FROM TaskGroups)",
+        "SELECT COUNT(*) FROM TaskGroups WHERE task_id IN (SELECT task_id FROM TaskGroups WHERE status = 'closed')",
         # A self join, where a single substitution would leave the second copy open.
-        "SELECT COUNT(*) FROM tasks JOIN tasks t2 ON t2.creator_id = tasks.creator_id",
+        "SELECT COUNT(*) FROM TaskGroups JOIN TaskGroups t2 ON t2.creator_id = TaskGroups.TaskGroupCreatorId",
     ],
 )
 def test_a_query_referencing_tasks_more_than_once_is_rejected(statement):
@@ -156,7 +156,7 @@ def test_a_query_referencing_tasks_more_than_once_is_rejected(statement):
 
 def test_an_alias_on_the_tasks_table_is_preserved():
     scoped = scope.add_permission_condition(
-        "SELECT t.title FROM tasks t WHERE t.status = 'open'", "user_alice"
+        "SELECT t.title FROM TaskGroups t WHERE t.status = 'open'", "user_alice"
     )
     assert scope.has_permission_condition(scoped)
     assert "AS t " in scoped or scoped.rstrip().endswith("AS t")
@@ -165,7 +165,7 @@ def test_an_alias_on_the_tasks_table_is_preserved():
 
 def test_an_explicit_as_alias_is_preserved():
     scoped = scope.add_permission_condition(
-        "SELECT t.title FROM tasks AS t WHERE t.status = 'open'", "user_alice"
+        "SELECT t.title FROM TaskGroups AS t WHERE t.status = 'open'", "user_alice"
     )
     assert scope.has_permission_condition(scoped)
     assert "AS t" in scoped
@@ -173,15 +173,15 @@ def test_an_explicit_as_alias_is_preserved():
 
 def test_a_following_keyword_is_not_mistaken_for_an_alias():
     scoped = scope.add_permission_condition(
-        "SELECT COUNT(*) FROM tasks GROUP BY status", "user_alice"
+        "SELECT COUNT(*) FROM TaskGroups GROUP BY Status", "user_alice"
     )
-    assert "AS tasks GROUP BY status" in scoped
+    assert "AS TaskGroups GROUP BY Status" in scoped
 
 
 def test_qualified_column_references_are_not_replaced():
     scoped = scope.add_permission_condition(
-        "SELECT tasks.title, tasks.status FROM tasks", "user_alice"
+        "SELECT TaskGroups.Title, TaskGroups.Status FROM TaskGroups", "user_alice"
     )
     # The subquery appears exactly once, in the FROM clause.
-    assert scoped.count("SELECT * FROM tasks WHERE") == 1
-    assert scoped.startswith("SELECT tasks.title, tasks.status FROM (")
+    assert scoped.count("SELECT * FROM TaskGroups WHERE") == 1
+    assert scoped.startswith("SELECT TaskGroups.Title, TaskGroups.Status FROM (")

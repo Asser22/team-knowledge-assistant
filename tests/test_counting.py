@@ -27,10 +27,14 @@ def run(engine, sql: str, user_id: str):
 def test_a_count_executed_as_user_a_never_includes_records_belonging_only_to_user_b(
     engine, user_a, user_b
 ):
-    everything = engine.connect().execute(text("SELECT COUNT(*) FROM tasks")).scalar()
+    everything = (
+        engine.connect()
+        .execute(text("SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups"))
+        .scalar()
+    )
 
-    as_alice = run(engine, "SELECT COUNT(*) FROM tasks", user_a)
-    as_bassem = run(engine, "SELECT COUNT(*) FROM tasks", user_b)
+    as_alice = run(engine, "SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups", user_a)
+    as_bassem = run(engine, "SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups", user_b)
 
     assert as_alice.succeeded and as_bassem.succeeded
     assert as_alice.single_number == 10
@@ -40,8 +44,16 @@ def test_a_count_executed_as_user_a_never_includes_records_belonging_only_to_use
 
 
 def test_counts_respect_permissions_with_additional_conditions(engine, user_a, user_b):
-    as_alice = run(engine, "SELECT COUNT(*) FROM tasks WHERE status = 'closed'", user_a)
-    as_bassem = run(engine, "SELECT COUNT(*) FROM tasks WHERE status = 'closed'", user_b)
+    as_alice = run(
+        engine,
+        "SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups JOIN Tasks t ON t.TaskGroupId=TaskGroups.Id JOIN TaskStates s ON s.Id=t.TaskStateId WHERE s.Title='Completed'",
+        user_a,
+    )
+    as_bassem = run(
+        engine,
+        "SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups JOIN Tasks t ON t.TaskGroupId=TaskGroups.Id JOIN TaskStates s ON s.Id=t.TaskStateId WHERE s.Title='Completed'",
+        user_b,
+    )
 
     assert as_alice.single_number == 5  # T-1001, 1002, 1004, 1006, 1009
     assert as_bassem.single_number == 4  # T-2001, 2004, 2006, 2009
@@ -49,33 +61,41 @@ def test_counts_respect_permissions_with_additional_conditions(engine, user_a, u
 
 def test_a_person_assigned_but_not_creator_sees_those_tasks(engine, user_c):
     """user_carla creates nothing; she is only ever an assignee, on both people's tasks."""
-    result = run(engine, "SELECT COUNT(*) FROM tasks", user_c)
+    result = run(engine, "SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups", user_c)
     assert result.succeeded
     assert result.single_number == 7
 
 
 def test_a_user_with_no_tasks_sees_zero_not_everything(engine):
-    result = run(engine, "SELECT COUNT(*) FROM tasks", "user_nobody")
+    result = run(engine, "SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups", "user_nobody")
     assert result.succeeded
     assert result.single_number == 0
 
 
 def test_the_permission_condition_is_present_in_every_executed_query(engine, user_a):
-    result = run(engine, "SELECT COUNT(*) FROM tasks WHERE client = 'ClientNile'", user_a)
+    result = run(
+        engine,
+        "SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups WHERE TaskGroups.Title LIKE '%Cairo%'",
+        user_a,
+    )
 
     assert result.sql_executed is not None
     assert scope.has_permission_condition(result.sql_executed)
 
 
 def test_attempting_a_write_query_is_rejected(engine, user_a):
-    result = run(engine, "DELETE FROM tasks", user_a)
+    result = run(engine, "DELETE FROM TaskGroups", user_a)
 
     assert not result.succeeded
     assert result.sql_executed is None
     assert "SELECT" in (result.rejected_reason or "")
 
     # The data is untouched.
-    remaining = engine.connect().execute(text("SELECT COUNT(*) FROM tasks")).scalar()
+    remaining = (
+        engine.connect()
+        .execute(text("SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups"))
+        .scalar()
+    )
     assert remaining == 20
 
 
@@ -88,7 +108,7 @@ def test_a_query_referencing_a_table_outside_the_allow_list_is_rejected(engine, 
 def test_a_join_within_the_allow_list_runs_and_stays_scoped(engine, user_a):
     result = run(
         engine,
-        "SELECT COUNT(*) FROM tasks JOIN task_assignees ta ON ta.task_id = tasks.task_id",
+        "SELECT COUNT(*) FROM TaskGroups JOIN Tasks t ON t.TaskGroupId = TaskGroups.Id",
         user_a,
     )
     assert result.succeeded
@@ -98,20 +118,24 @@ def test_a_join_within_the_allow_list_runs_and_stays_scoped(engine, user_a):
 
 
 def test_row_limit_is_applied_to_the_executed_query(engine, user_a):
-    result = run(engine, "SELECT task_id, title FROM tasks", user_a)
+    result = run(engine, "SELECT TaskGroups.Id, TaskGroups.Title FROM TaskGroups", user_a)
     assert result.succeeded
     assert "LIMIT" in (result.sql_executed or "")
 
 
 def test_criteria_are_reported_so_the_number_can_be_checked(engine, user_a):
-    result = run(engine, "SELECT COUNT(*) FROM tasks WHERE status = 'closed'", user_a)
+    result = run(
+        engine,
+        "SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups JOIN Tasks t ON t.TaskGroupId=TaskGroups.Id JOIN TaskStates s ON s.Id=t.TaskStateId WHERE s.Title='Completed'",
+        user_a,
+    )
     assert result.succeeded
-    assert "status = 'closed'" in result.criteria
+    assert "Completed" in result.criteria
 
 
 def test_listing_tasks_returns_rows_only_from_permitted_tasks(engine, user_a, user_b):
-    result = run(engine, "SELECT task_id FROM tasks", user_a)
-    returned = {row["task_id"] for row in result.rows}
+    result = run(engine, "SELECT TaskGroups.Id FROM TaskGroups", user_a)
+    returned = {str(row["Id"]) for row in result.rows}
 
     assert returned
     assert all(task_id.startswith("T-1") for task_id in returned)

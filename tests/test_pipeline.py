@@ -26,7 +26,7 @@ def fixed_sql(monkeypatch):
     """Pin the generated SQL so the test measures the path, not the model's wording."""
 
     def generate(question: str) -> str:
-        return "SELECT COUNT(*) FROM tasks WHERE status = 'closed'"
+        return "SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups JOIN Tasks t ON t.TaskGroupId=TaskGroups.Id JOIN TaskStates s ON s.Id=t.TaskStateId WHERE s.Title='Completed'"
 
     monkeypatch.setattr(counting, "generate_sql", generate)
 
@@ -90,7 +90,7 @@ def test_with_no_services_at_all_the_answer_says_it_found_nothing(user_a):
 
 def test_a_rejected_query_says_so_rather_than_reporting_a_number(engine, monkeypatch, user_a):
     """A model that writes a forbidden statement must not produce a figure."""
-    monkeypatch.setattr(counting, "generate_sql", lambda question: "DELETE FROM tasks")
+    monkeypatch.setattr(counting, "generate_sql", lambda question: "DELETE FROM TaskGroups")
 
     result = pipeline.ask(
         "How many tasks did we close?",

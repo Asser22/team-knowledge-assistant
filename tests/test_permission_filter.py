@@ -79,8 +79,8 @@ def test_sql_condition_rejects_empty_or_missing_user_id(bad_identity):
 
 def test_sql_condition_covers_creator_and_assignee():
     condition = sql_permission_condition("user_alice")
-    assert "creator_id" in condition
-    assert "task_assignees" in condition
+    assert "TaskGroupCreatorId" in condition
+    assert "Tasks" in condition
     # The identity is bound as a parameter, never interpolated into the SQL text.
     assert "user_alice" not in condition
     assert ":permitted_user_id" in condition

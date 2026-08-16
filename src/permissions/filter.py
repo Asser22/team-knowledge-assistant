@@ -72,24 +72,55 @@ def permission_filter_with_dates(
     )
 
 
-def sql_permission_condition(user_id: str) -> str:
+# The scoped table and the roles that grant access, against the real TaskedIn
+# schema. TaskGroups holds the task; Tasks holds one row per assigned person;
+# TaskGroupReporters attaches further people. See docs/phase0-data-summary.md.
+SCOPED_TABLE = "TaskGroups"
+
+
+def sql_permission_condition(user_id: str, include_reporters: bool | None = None) -> str:
     """Return the SQL WHERE fragment scoping counting queries to permitted rows.
 
     Added by our code to every generated query. The model is never asked to
     include it, because a model told to always include something will
     occasionally forget, and forgetting once means showing someone another
     person's data.
+
+    Deleted rows are excluded here as well as by the query, because a deleted task
+    contributing to a count is both a wrong number and a disclosure of work that was
+    withdrawn.
     """
     if not user_id or not user_id.strip():
         raise MissingIdentityError(
             "sql_permission_condition requires a non-empty user_id; refusing to build an unscoped query"
         )
 
-    return (
-        "(tasks.creator_id = :permitted_user_id OR EXISTS ("
-        "SELECT 1 FROM task_assignees ta "
-        "WHERE ta.task_id = tasks.task_id AND ta.user_id = :permitted_user_id))"
-    )
+    if include_reporters is None:
+        from src import config
+
+        include_reporters = config.get("permissions", "include_reporters", default=False)
+
+    # Written as IN (subquery) rather than a correlated EXISTS. Both are correct, but
+    # EXISTS is evaluated once per candidate row and defeats the indexes: on the real
+    # data that was 225 seconds against 0.24 for the same answer. A permission check
+    # that times out is a permission check nobody keeps.
+    clauses = [
+        f"{SCOPED_TABLE}.TaskGroupCreatorId = :permitted_user_id",
+        (
+            f"{SCOPED_TABLE}.Id IN (SELECT TaskGroupId FROM Tasks "
+            "WHERE AssigneeId = :permitted_user_id "
+            "AND (IsDeleted = 0 OR IsDeleted IS NULL))"
+        ),
+    ]
+
+    if include_reporters:
+        clauses.append(
+            f"{SCOPED_TABLE}.Id IN (SELECT TaskGroupId FROM TaskGroupReporters "
+            "WHERE ReporterId = :permitted_user_id "
+            "AND (IsDeleted = 0 OR IsDeleted IS NULL))"
+        )
+
+    return "(" + " OR ".join(clauses) + ")"
 
 
 def can_see_task(user_id: str, creator_id: str, assignee_ids: list[str]) -> bool:

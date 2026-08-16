@@ -49,9 +49,17 @@ generation:
 
 sql:
   read_only_user: chatbot_ro
-  allowed_tables: [tasks, task_assignees]
+  allowed_tables: [TaskGroups, Tasks, TaskStates, TaskGroupReporters]
   row_limit: 1000
   timeout_seconds: 10
+
+permissions:
+  # Whether being listed as a reporter on a task grants read access to it.
+  # Off by default: showing a person less than they are entitled to is an
+  # annoyance, showing them more is a disclosure. Design document 13.1 names only
+  # creators and assignees, and the data cannot settle whether reporters were meant
+  # to be included. See docs/phase0-data-summary.md, question 1.
+  include_reporters: false
 
 qdrant:
   url: http://localhost:6333

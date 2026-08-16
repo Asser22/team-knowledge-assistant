@@ -88,7 +88,10 @@ def test_the_executed_sql_is_recorded_after_the_permission_condition_is_added(tm
 
     engine = build_test_db()
     outcome = counting.answer_counting_question(
-        engine, "how many?", user_a, generated_sql="SELECT COUNT(*) FROM tasks"
+        engine,
+        "how many?",
+        user_a,
+        generated_sql="SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups JOIN Tasks t ON t.TaskGroupId=TaskGroups.Id JOIN TaskStates s ON s.Id=t.TaskStateId WHERE s.Title='Completed'",
     )
 
     entry = RequestLog(
@@ -101,7 +104,7 @@ def test_the_executed_sql_is_recorded_after_the_permission_condition_is_added(tm
     entry.write(tmp_path)
 
     written = read_logs(tmp_path)[0]
-    assert written["sql_generated"] == "SELECT COUNT(*) FROM tasks"
+    assert written["sql_generated"].startswith("SELECT COUNT(DISTINCT TaskGroups.Id)")
     assert scope.has_permission_condition(written["sql_executed"])
 
 
@@ -111,7 +114,7 @@ def test_a_rejected_query_records_why(tmp_path, user_a):
 
     engine = build_test_db()
     outcome = counting.answer_counting_question(
-        engine, "delete everything", user_a, generated_sql="DROP TABLE tasks"
+        engine, "delete everything", user_a, generated_sql="DROP TABLE TaskGroups"
     )
 
     entry = RequestLog(

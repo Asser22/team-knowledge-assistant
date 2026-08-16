@@ -219,8 +219,7 @@ def check_services(qdrant, collection_name: str | None, engine, counting_questio
             )
     except Exception as exc:
         problems.append(
-            f"Qdrant did not respond at {config.get('qdrant', 'url')}: {exc}\n"
-            "    make services"
+            f"Qdrant did not respond at {config.get('qdrant', 'url')}: {exc}\n    make services"
         )
 
     if not llm.is_available():

@@ -1,66 +1,98 @@
 """The database description given to the model, Phase 6 Step 1.
 
 This document has more effect on counting accuracy than any other choice in the
-phase. Every table and column is described in plain words, along with the
-possible values of status fields and how the tables relate.
+phase, so it is written against the real schema rather than an idealised one, and it
+tells the model the things that are true but surprising: that a task is two tables,
+that "closed" is not a status, and that the creation date cannot be used.
 
-The description below is written against the internal format of Appendix A. It is
-confirmed and corrected against the real schema in Phase 0, and correcting it is
-the first thing to try when counting accuracy is low.
+It is deliberately narrower than the database. The model is only told about the four
+tables it needs, which matches `sql.allowed_tables` in config.yaml, so a query it
+writes against anything else is rejected before it runs.
 """
 
 from __future__ import annotations
 
-SCHEMA_DESCRIPTION = """Table: tasks
-One row per task.
-  task_id      text     Unique identifier of the task.
-  title        text     Short title, written by the creator, Arabic or English.
-  description  text     Full description, Arabic, English, or mixed.
-  status       text     Current state of the task. See allowed values below.
-  created_at   datetime When the task was created.
-  updated_at   datetime When the task was last changed.
-  closed_at    datetime When the task was closed. Null while the task is open.
-  due_date     datetime The deadline. Null if none was set.
-  creator_id   text     The user who created the task.
-  client       text     The client the task belongs to. Null for internal work.
+SCHEMA_DESCRIPTION = """The database records work as task groups, each assigned to one
+or more people. Read this carefully: a task is two tables, not one.
 
-Table: task_assignees
-One row per person assigned to a task. A task can have several assignees.
-  task_id      text     The task, matches tasks.task_id.
-  user_id      text     The assigned person.
+Table: TaskGroups
+One row per piece of work. This is what a person means by "a task".
+  Id                   int       Unique identifier of the task.
+  Title                text      Short title, usually Arabic, sometimes English.
+  Description          text      Full description. Arabic, English, or mixed.
+  DefinitionOfDone     text      What finishing it requires. Often null.
+  StartDate            datetime  When the work starts. USE THIS as the task's date.
+  EndDate              datetime  The deadline.
+  LastModificationDate datetime  When it was last changed. Often null.
+  TaskGroupCreatorId   int       The person who created it.
+  IsDeleted            bit       1 when deleted. Deleted rows must never be counted.
+
+Table: Tasks
+One row per ASSIGNED PERSON on a task group. A task group with three people has
+three rows here. This table does not hold the title or description.
+  Id            int       Unique identifier of the assignment.
+  TaskGroupId   int       Which task group, matches TaskGroups.Id.
+  AssigneeId    int       The person the work is assigned to.
+  TaskStateId   int       Current state, matches TaskStates.Id.
+  TaskStateDate datetime  When the state last changed.
+  StateReason   text      Why it moved to that state.
+  Percentage    real      Progress, 0 to 100.
+  IsDeleted     bit       1 when deleted. Deleted rows must never be counted.
+
+Table: TaskStates
+The eight possible states. Always join to this rather than using a number.
+  Id     int     Matches Tasks.TaskStateId.
+  Title  text    One of: New, Completed, In Progress, Ended, Draft, Cancelled,
+                 Waiting for approve, Rejected.
+
+Table: TaskGroupReporters
+Extra people attached to a task group, beyond its creator and assignees.
+  TaskGroupId  int   Matches TaskGroups.Id.
+  ReporterId   int   The person.
+  IsDeleted    bit   1 when deleted.
 
 How the tables relate:
-  task_assignees.task_id matches tasks.task_id. Join them to find who is assigned
-  to a task, or to count tasks for a given person.
+  Tasks.TaskGroupId matches TaskGroups.Id. Join these to count by person or state.
+  TaskStates.Id matches Tasks.TaskStateId. Join these to filter by state name.
 
-Allowed values of tasks.status:
-  open, in_progress, blocked, closed, cancelled
+Rules that matter for counting:
 
-Notes for writing queries:
-  A task counts as closed when status = 'closed'. Use closed_at for when it
-  closed, and created_at for when it was created.
-  A task is overdue when due_date is in the past and status is not 'closed'.
-  Dates are stored as datetimes; compare with a range rather than equality.
+  COUNTING TASKS. To count tasks, count DISTINCT TaskGroups.Id, not rows in Tasks.
+  A task group assigned to three people is one task, not three. Counting rows in
+  Tasks answers "how many assignments", which is a different question.
+
+  FINISHED WORK. There is no status called "closed". Finished work is
+  TaskStates.Title = 'Completed'. 'Ended' is a separate state that also means the
+  work stopped. When a question says closed, finished, or done, use 'Completed'.
+
+  DATES. Use StartDate for when a task happened. There is a CreationDate column but
+  it is empty on a third of rows and must not be used.
+
+  DELETED ROWS. Always exclude them: (IsDeleted = 0 OR IsDeleted IS NULL) on every
+  table you read.
+
+  NO CLIENT. There is no client or customer column. A question about a particular
+  client cannot be answered by a query and should not be attempted.
 """
 
 
-WORKED_EXAMPLES = """Question: How many tasks did we close last quarter?
-SQL: SELECT COUNT(*) FROM tasks WHERE status = 'closed' AND closed_at >= '2026-04-01' AND closed_at < '2026-07-01'
+WORKED_EXAMPLES = """Question: How many tasks do I have?
+SQL: SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups WHERE (TaskGroups.IsDeleted = 0 OR TaskGroups.IsDeleted IS NULL)
 
-Question: كام تاسك خلصنا للعميل ده الشهر اللي فات؟
-SQL: SELECT COUNT(*) FROM tasks WHERE status = 'closed' AND client = 'ClientName' AND closed_at >= '2026-07-01' AND closed_at < '2026-08-01'
+Question: كام تاسك خلصت؟
+SQL: SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups JOIN Tasks t ON t.TaskGroupId = TaskGroups.Id JOIN TaskStates s ON s.Id = t.TaskStateId WHERE s.Title = 'Completed' AND (t.IsDeleted = 0 OR t.IsDeleted IS NULL) AND (TaskGroups.IsDeleted = 0 OR TaskGroups.IsDeleted IS NULL)
 
-Question: List my open tasks
-SQL: SELECT task_id, title, status, due_date FROM tasks WHERE status IN ('open', 'in_progress')
+Question: How many tasks did we complete in 2025?
+SQL: SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups JOIN Tasks t ON t.TaskGroupId = TaskGroups.Id JOIN TaskStates s ON s.Id = t.TaskStateId WHERE s.Title = 'Completed' AND TaskGroups.StartDate >= '2025-01-01' AND TaskGroups.StartDate < '2026-01-01' AND (TaskGroups.IsDeleted = 0 OR TaskGroups.IsDeleted IS NULL)
 
-Question: What is the status of task 1234?
-SQL: SELECT task_id, title, status FROM tasks WHERE task_id = '1234'
+Question: List my tasks that are still new
+SQL: SELECT TaskGroups.Id, TaskGroups.Title, TaskGroups.StartDate FROM TaskGroups JOIN Tasks t ON t.TaskGroupId = TaskGroups.Id JOIN TaskStates s ON s.Id = t.TaskStateId WHERE s.Title = 'New' AND (TaskGroups.IsDeleted = 0 OR TaskGroups.IsDeleted IS NULL)
 
-Question: How many tasks are overdue?
-SQL: SELECT COUNT(*) FROM tasks WHERE due_date < CURRENT_DATE AND status <> 'closed'
+Question: عندي كام تاسك متأخرة؟
+SQL: SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups JOIN Tasks t ON t.TaskGroupId = TaskGroups.Id JOIN TaskStates s ON s.Id = t.TaskStateId WHERE TaskGroups.EndDate < CURRENT_DATE AND s.Title NOT IN ('Completed','Ended','Cancelled') AND (TaskGroups.IsDeleted = 0 OR TaskGroups.IsDeleted IS NULL)
 
-Question: How many tasks is each person assigned to?
-SQL: SELECT ta.user_id, COUNT(*) FROM tasks JOIN task_assignees ta ON ta.task_id = tasks.task_id GROUP BY ta.user_id
+Question: How many tasks is each person assigned?
+SQL: SELECT t.AssigneeId, COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups JOIN Tasks t ON t.TaskGroupId = TaskGroups.Id WHERE (t.IsDeleted = 0 OR t.IsDeleted IS NULL) AND (TaskGroups.IsDeleted = 0 OR TaskGroups.IsDeleted IS NULL) GROUP BY t.AssigneeId
 """
 
 

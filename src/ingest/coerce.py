@@ -11,6 +11,7 @@ date question wrong, quietly, and nothing looks broken.
 
 from __future__ import annotations
 
+import re
 from datetime import UTC, datetime, timedelta
 
 # Strings an export writes to mean "no value". A CSV has no way to say null, so it
@@ -148,8 +149,27 @@ def _from_number(number: float) -> datetime | None:
     return None
 
 
+# SQL Server's datetime2(7) writes seven fractional digits, e.g.
+# 2019-04-08T23:20:00.0000000. fromisoformat accepts at most six, so the tail is
+# trimmed rather than the whole timestamp being rejected.
+_LONG_FRACTION = re.compile(r"(\.\d{6})\d+")
+
+
 def _from_text(text: str, dayfirst: bool) -> datetime | None:
-    normalised = text.replace("Z", "+00:00").replace("/", "-").replace(".", "-")
+    # Try the text as it stands first. Anything already ISO 8601 parses here, and
+    # that covers most real exports. Rewriting separators before trying this is how
+    # a valid timestamp gets mangled: replacing "." to help with dates like
+    # 02.03.2026 turns 23:20:00.0000000 into 23:20:00-0000000, which parses as
+    # nothing at all.
+    candidate = _LONG_FRACTION.sub(r"\1", text.replace("Z", "+00:00"))
+    for attempt in (candidate, candidate.replace(" ", "T", 1)):
+        try:
+            return datetime.fromisoformat(attempt)
+        except ValueError:
+            continue
+
+    # Only now rewrite separators, for the formats that are not ISO at all.
+    normalised = candidate.replace("/", "-").replace(".", "-")
     if " " in normalised and "T" not in normalised:
         normalised = normalised.replace(" ", "T", 1)
 

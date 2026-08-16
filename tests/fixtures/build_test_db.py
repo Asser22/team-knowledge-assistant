@@ -17,29 +17,66 @@ from sqlalchemy.engine import Engine
 
 FIXTURE_DIR = Path(__file__).resolve().parent
 
+# Mirrors the real TaskedIn schema, so the SQL safety and scoping tests exercise the
+# shape the system actually meets. See docs/phase0-data-summary.md.
 SCHEMA = [
     """
-    CREATE TABLE tasks (
-        task_id     TEXT PRIMARY KEY,
-        title       TEXT NOT NULL,
-        description TEXT,
-        status      TEXT NOT NULL,
-        created_at  TEXT NOT NULL,
-        updated_at  TEXT NOT NULL,
-        closed_at   TEXT,
-        due_date    TEXT,
-        creator_id  TEXT NOT NULL,
-        client      TEXT
+    CREATE TABLE TaskGroups (
+        Id                   TEXT PRIMARY KEY,
+        Title                TEXT NOT NULL,
+        Description          TEXT,
+        DefinitionOfDone     TEXT,
+        StartDate            TEXT NOT NULL,
+        EndDate              TEXT,
+        LastModificationDate TEXT,
+        TaskGroupCreatorId   TEXT NOT NULL,
+        IsDeleted            INTEGER DEFAULT 0
     )
     """,
     """
-    CREATE TABLE task_assignees (
-        task_id TEXT NOT NULL,
-        user_id TEXT NOT NULL,
-        PRIMARY KEY (task_id, user_id)
+    CREATE TABLE Tasks (
+        Id            INTEGER PRIMARY KEY AUTOINCREMENT,
+        TaskGroupId   TEXT NOT NULL,
+        AssigneeId    TEXT NOT NULL,
+        TaskStateId   INTEGER NOT NULL,
+        TaskStateDate TEXT,
+        StateReason   TEXT,
+        IsDeleted     INTEGER DEFAULT 0
+    )
+    """,
+    """
+    CREATE TABLE TaskStates (
+        Id    INTEGER PRIMARY KEY,
+        Title TEXT NOT NULL
+    )
+    """,
+    """
+    CREATE TABLE TaskGroupReporters (
+        TaskGroupId TEXT NOT NULL,
+        ReporterId  TEXT NOT NULL,
+        IsDeleted   INTEGER DEFAULT 0
     )
     """,
 ]
+
+# The eight real states, with the fixture statuses mapped onto them.
+STATES = [
+    (1, "New"),
+    (2, "Completed"),
+    (3, "In Progress"),
+    (4, "Ended"),
+    (5, "Draft"),
+    (6, "Cancelled"),
+    (7, "Waiting for approve"),
+    (8, "Rejected"),
+]
+STATUS_TO_STATE = {
+    "open": 1,
+    "closed": 2,
+    "in_progress": 3,
+    "blocked": 7,
+    "cancelled": 6,
+}
 
 
 def build_test_db(url: str = "sqlite://", tasks_path: Path | None = None) -> Engine:
@@ -52,34 +89,44 @@ def build_test_db(url: str = "sqlite://", tasks_path: Path | None = None) -> Eng
         for statement in SCHEMA:
             connection.execute(text(statement))
 
+        for state_id, title in STATES:
+            connection.execute(
+                text("INSERT INTO TaskStates (Id, Title) VALUES (:i, :t)"),
+                {"i": state_id, "t": title},
+            )
+
         for task in tasks:
             connection.execute(
                 text(
-                    "INSERT INTO tasks (task_id, title, description, status, created_at, "
-                    "updated_at, closed_at, due_date, creator_id, client) VALUES "
-                    "(:task_id, :title, :description, :status, :created_at, :updated_at, "
-                    ":closed_at, :due_date, :creator_id, :client)"
+                    "INSERT INTO TaskGroups (Id, Title, Description, StartDate, EndDate, "
+                    "LastModificationDate, TaskGroupCreatorId, IsDeleted) VALUES "
+                    "(:Id, :Title, :Description, :StartDate, :EndDate, :Mod, :Creator, 0)"
                 ),
                 {
-                    k: task.get(k)
-                    for k in (
-                        "task_id",
-                        "title",
-                        "description",
-                        "status",
-                        "created_at",
-                        "updated_at",
-                        "closed_at",
-                        "due_date",
-                        "creator_id",
-                        "client",
-                    )
+                    "Id": task["task_id"],
+                    "Title": task["title"],
+                    "Description": task.get("description"),
+                    "StartDate": task["created_at"],
+                    "EndDate": task.get("due_date"),
+                    "Mod": task.get("updated_at"),
+                    "Creator": task["creator_id"],
                 },
             )
+            # The fixture statuses are the design document's; map them onto the real
+            # states so the tests exercise the join a real query has to make.
+            state_id = STATUS_TO_STATE.get(task["status"], 1)
             for user_id in task["assignee_ids"]:
                 connection.execute(
-                    text("INSERT INTO task_assignees (task_id, user_id) VALUES (:t, :u)"),
-                    {"t": task["task_id"], "u": user_id},
+                    text(
+                        "INSERT INTO Tasks (TaskGroupId, AssigneeId, TaskStateId, "
+                        "TaskStateDate, IsDeleted) VALUES (:g, :u, :s, :d, 0)"
+                    ),
+                    {
+                        "g": task["task_id"],
+                        "u": user_id,
+                        "s": state_id,
+                        "d": task.get("closed_at") or task["created_at"],
+                    },
                 )
 
     return engine

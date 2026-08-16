@@ -108,10 +108,10 @@ def test_an_ordinary_error_is_not_mistaken_for_a_timeout():
 # timeout stops it.
 _ALIASES = "abcdef"
 RUNAWAY_COUNT = (
-    "SELECT COUNT(*) FROM tasks "
-    + " ".join(f"JOIN task_assignees {alias} ON 1=1" for alias in _ALIASES)
+    "SELECT COUNT(*) FROM TaskGroups "
+    + " ".join(f"JOIN Tasks {alias} ON 1=1" for alias in _ALIASES)
     + " WHERE "
-    + " || ".join(f"{alias}.user_id" for alias in _ALIASES)
+    + " || ".join(f"{alias}.AssigneeId" for alias in _ALIASES)
     + " LIKE '%zzz%'"
 )
 
@@ -145,7 +145,10 @@ def test_a_normal_count_still_succeeds_with_the_timeout_in_place(monkeypatch):
     monkeypatch.setattr(counting.config, "get", _timeout_of(10.0))
 
     result = counting.answer_counting_question(
-        engine, "how many tasks?", "user_alice", generated_sql="SELECT COUNT(*) FROM tasks"
+        engine,
+        "how many tasks?",
+        "user_alice",
+        generated_sql="SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups",
     )
 
     assert result.succeeded
