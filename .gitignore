@@ -30,3 +30,4 @@ eval/results/*.json
 # Logs
 *.log
 logs/
+logs/
