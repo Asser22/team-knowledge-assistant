@@ -151,6 +151,24 @@ python eval/compare.py baseline.json 2026-08-20-added-reranking.json
 python eval/check_judge.py --results eval/results/2026-08-20-baseline.json
 ```
 
+### Checking the harness itself
+
+Before trusting any number, confirm the harness runs. `eval/testset.fixtures.json` is
+an 18 question set written against the synthetic fixtures, with every counting number
+verified by running its own verification query and every privacy question checked to
+confirm the forbidden task is genuinely invisible to the asker.
+
+```bash
+make ingest-fixtures
+python eval/run_eval.py --label "harness check" \
+  --testset eval/testset.fixtures.json --today 2026-08-13 \
+  --db-url "sqlite:///data/fixtures.db"
+```
+
+The scores do not matter; that the run completes, computes every metric, writes a
+result file, and enforces the privacy gate does. It also serves as a worked example of
+the test set format for Phase 1.
+
 ### Phase 8, comparing models
 
 ```bash
