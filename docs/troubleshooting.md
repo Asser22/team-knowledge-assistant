@@ -199,6 +199,46 @@ ollama ps            # is it loaded, and on CPU or GPU?
 python -m scripts.check_setup
 ```
 
+### Everything is slow, and nothing is using the processor
+
+The signature is a process sitting at 0% CPU with a tiny resident size while work
+crawls. That is not slow computation, it is paging. The embedding model and the
+re-ranker are about 2.2GB each and the 4B language model is about 3.4GB; on an 8GB
+machine any two of them together push the third out to swap, and each call pages the
+others back in. A retrieval that takes 0.1s warm takes 30 to 55 seconds this way.
+
+Check which it is:
+
+```bash
+ps -o %cpu,rss,etime -p <pid>   # 0% CPU and a few MB resident means paging
+ollama ps                        # is a model still resident between calls?
+sysctl vm.swapusage
+```
+
+What helps, in order of how much:
+
+- Do all the retrieval first and generate afterwards, rather than alternating.
+  `scripts/demo_poc.py` does this deliberately.
+- Turn the re-ranker off for local work (`--set retrieval.use_reranking=false`).
+  It is a memory limit, not a quality decision, and the server does not have it.
+- Use a smaller generation model locally (`--model gemma3:4b`).
+
+`generation.keep_alive` controls how long Ollama holds a model after a call.
+Unset is Ollama's own five minutes, which is right on the server. Setting it to `0`
+frees the memory immediately but reloads on every call, and under memory pressure a
+reload can exceed Ollama's own startup patience — that failure looks like
+`timed out waiting for llama-server to start`. It is retried automatically now, but
+a very short value trades one problem for another. Leave it unset unless you have
+measured that it helps.
+
+### An evaluation run failed part way through
+
+It no longer loses the run: a question that raises is recorded, scored zero, and
+listed at the end, and the results file is still written. Transient Ollama failures
+are retried three times with backoff before that happens. If questions are failing,
+read the reasons printed in the summary rather than the overall score — a zero from
+a crash and a zero from a wrong answer mean very different things.
+
 ### Anything else
 
 `python -m scripts.check_setup` verifies every item in the section 4.4 gate and says

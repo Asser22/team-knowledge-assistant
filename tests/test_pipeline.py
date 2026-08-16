@@ -101,8 +101,28 @@ def test_a_rejected_query_says_so_rather_than_reporting_a_number(engine, monkeyp
         write_log=False,
     )
 
-    assert "could not produce a reliable count" in result.answer
-    assert result.log.sql_rejected_reason
+    assert "could not work out a reliable number" in result.answer
+    assert result.coverage == "none"
+    assert result.log.sql_rejected_reason, "the real reason belongs in the log"
+
+
+def test_the_reason_a_query_was_rejected_is_not_shown_to_the_person_asking(
+    engine, monkeypatch, user_a
+):
+    """It describes our internals and gives them nothing to act on."""
+    monkeypatch.setattr(counting, "generate_sql", lambda question: "DELETE FROM TaskGroups")
+
+    result = pipeline.ask(
+        "How many tasks did we close?",
+        user_a,
+        engine=engine,
+        qdrant=None,
+        use_model_router=False,
+        write_log=False,
+    )
+
+    for internal in ("FROM or JOIN", "forbidden keyword", "DELETE", "scoped", "SELECT"):
+        assert internal not in result.answer, f"{internal!r} leaked into the answer"
 
 
 @pytest.mark.integration

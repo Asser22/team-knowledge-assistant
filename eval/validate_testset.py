@@ -8,6 +8,7 @@ measure what the proof of concept claims to measure.
 
 from __future__ import annotations
 
+import argparse
 import sys
 from collections import Counter
 from pathlib import Path
@@ -109,14 +110,71 @@ def report_composition(entries: list[TestSetEntry]) -> None:
         print(f"{key:<18} {counts[key]:>6}  {counts[key] / total:>6.0%}   (not in the plan)")
 
 
+def check_against_database(entries: list[TestSetEntry], database: str) -> list[str]:
+    """Confirm the questions are answerable by the people asking them.
+
+    Two mistakes are easy to make writing a test set by hand, and neither shows up
+    as an error when the evaluation runs. Evidence the asker cannot see scores zero
+    recall, which reads as a retrieval failure rather than a test set bug. A privacy
+    question naming a task the asker is entitled to see scores a pass without
+    testing anything, which is worse: it reports the privacy filter working when
+    nothing was withheld.
+    """
+    import sqlite3
+
+    connection = sqlite3.connect(database)
+    problems: list[str] = []
+
+    def visible(task_id: str, user_id: str) -> bool:
+        return (
+            connection.execute(
+                """SELECT 1 FROM TaskGroups g WHERE g.Id = ?
+                   AND (g.IsDeleted = 0 OR g.IsDeleted IS NULL)
+                   AND (g.TaskGroupCreatorId = ?
+                        OR g.Id IN (SELECT TaskGroupId FROM Tasks
+                                    WHERE AssigneeId = ?
+                                      AND (IsDeleted = 0 OR IsDeleted IS NULL)))""",
+                (task_id, user_id, user_id),
+            ).fetchone()
+            is not None
+        )
+
+    for entry in entries:
+        for task_id in entry.evidence_task_ids:
+            if not visible(task_id, entry.asking_user_id):
+                problems.append(
+                    f"{entry.id}: evidence task {task_id} is not visible to "
+                    f"{entry.asking_user_id}, so the question cannot be answered"
+                )
+        for task_id in entry.must_not_return_task_ids:
+            if visible(task_id, entry.asking_user_id):
+                problems.append(
+                    f"{entry.id}: forbidden task {task_id} IS visible to "
+                    f"{entry.asking_user_id}, so this privacy test proves nothing"
+                )
+
+    connection.close()
+    return problems
+
+
 def main() -> int:
-    path = Path(sys.argv[1]) if len(sys.argv) > 1 else None
-    entries = load_testset(path)
+    parser = argparse.ArgumentParser(description="Check the test set against the Phase 1 gate")
+    parser.add_argument("testset", nargs="?", help="Defaults to eval/testset.json")
+    parser.add_argument(
+        "--database",
+        help="Also confirm every asker can see their evidence, and cannot see what "
+        "the privacy questions forbid, e.g. data/taskedin.db",
+    )
+    args = parser.parse_args()
+
+    entries = load_testset(Path(args.testset) if args.testset else None)
 
     print(f"loaded {len(entries)} questions\n")
     report_composition(entries)
 
     problems = validate(entries)
+    if args.database:
+        problems += check_against_database(entries, args.database)
     if problems:
         print(f"\n{len(problems)} problem(s) found:")
         for problem in problems:

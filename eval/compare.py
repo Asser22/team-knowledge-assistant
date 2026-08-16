@@ -49,8 +49,16 @@ def main() -> int:
 
     print("measure                 before    after   change")
     for metric in METRICS:
-        old = before["overall"].get(metric, 0.0)
-        new = after["overall"].get(metric, 0.0)
+        old = before["overall"].get(metric)
+        new = after["overall"].get(metric)
+        # A metric neither run could measure is reported as such. Substituting zero
+        # would show a change of 0.00 between two runs that measured nothing, which
+        # reads as "no difference" rather than "no data".
+        if old is None or new is None:
+            shown_old = "  -  " if old is None else f"{old:>5.2f}"
+            shown_new = "  -  " if new is None else f"{new:>5.2f}"
+            print(f"{metric:<22} {shown_old:>6}   {shown_new:>6}    not measured")
+            continue
         delta = new - old
         arrow = "+" if delta > 0.0001 else ("-" if delta < -0.0001 else " ")
         print(f"{metric:<22} {old:>6.2f}   {new:>6.2f}   {arrow}{abs(delta):.2f}")

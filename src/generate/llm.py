@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import os
+import time
 from functools import lru_cache
 
 import ollama
@@ -19,6 +20,50 @@ def _client() -> ollama.Client:
     return ollama.Client(host=os.environ.get("OLLAMA_HOST", "http://localhost:11434"))
 
 
+# Ollama loads a model on demand and gives up if it takes too long. On a machine
+# where the model has to be paged back in, that occasionally takes longer than its
+# patience, and the request fails with "timed out waiting for llama-server to
+# start". The next attempt almost always succeeds, because by then the load has
+# finished. Without a retry, one slow load ends an hour-long evaluation.
+_TRANSIENT = ("timed out waiting", "connection refused", "server loading", "no slots available")
+_ATTEMPTS = 3
+
+
+def _is_transient(error: Exception) -> bool:
+    message = str(error).lower()
+    return any(marker in message for marker in _TRANSIENT)
+
+
+def _with_retry(call):
+    """Run call(), retrying the failures that are about timing rather than content."""
+    delay = 2.0
+    for attempt in range(1, _ATTEMPTS + 1):
+        try:
+            return call()
+        except Exception as exc:
+            if attempt == _ATTEMPTS or not _is_transient(exc):
+                raise
+            time.sleep(delay)
+            delay *= 2
+    raise AssertionError("unreachable")
+
+
+def _keep_alive() -> str | None:
+    """How long Ollama should hold the model in memory after a call.
+
+    Ollama's default is five minutes, which is right on a server and wrong on a
+    machine that cannot hold the language model and the embedding model at once.
+    There, the resident model pushes the retrieval process into swap, and work that
+    takes a tenth of a second starts taking thirty. Setting this to "0" makes Ollama
+    release the memory immediately; reloading costs about half a second, which is
+    far less than the paging it avoids.
+
+    Left unset by default, so the server keeps Ollama's own behaviour.
+    """
+    value = config.get("generation", "keep_alive", default=None)
+    return str(value) if value is not None else None
+
+
 def generate(
     prompt: str,
     model: str | None = None,
@@ -26,18 +71,21 @@ def generate(
     max_tokens: int | None = None,
 ) -> str:
     model = model or config.get("models", "generation")
-    response = _client().generate(
-        model=model,
-        prompt=prompt,
-        options={
-            "temperature": (
-                temperature
-                if temperature is not None
-                else config.get("generation", "temperature", default=0.1)
-            ),
-            "num_predict": max_tokens or config.get("generation", "max_tokens", default=800),
-            "seed": _seed(),
-        },
+    response = _with_retry(
+        lambda: _client().generate(
+            model=model,
+            prompt=prompt,
+            keep_alive=_keep_alive(),
+            options={
+                "temperature": (
+                    temperature
+                    if temperature is not None
+                    else config.get("generation", "temperature", default=0.1)
+                ),
+                "num_predict": max_tokens or config.get("generation", "max_tokens", default=800),
+                "seed": _seed(),
+            },
+        )
     )
     return response["response"].strip()
 
@@ -45,11 +93,14 @@ def generate(
 def generate_json(prompt: str, model: str | None = None) -> dict:
     """Generation constrained to JSON, used by the router and verification pass."""
     model = model or config.get("models", "judge")
-    response = _client().generate(
-        model=model,
-        prompt=prompt,
-        format="json",
-        options={"temperature": 0.0, "seed": _seed()},
+    response = _with_retry(
+        lambda: _client().generate(
+            model=model,
+            prompt=prompt,
+            format="json",
+            keep_alive=_keep_alive(),
+            options={"temperature": 0.0, "seed": _seed()},
+        )
     )
     try:
         return json.loads(response["response"])

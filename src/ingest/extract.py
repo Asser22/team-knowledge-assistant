@@ -22,7 +22,7 @@ from src.models import ExtractedChatMessage, ExtractedTask
 
 class DataSource(Protocol):
     def tasks(
-        self, since: datetime | None = None, limit: int | None = None
+        self, since: datetime | None = None, limit: int | None = None, offset: int = 0
     ) -> list[ExtractedTask]: ...
 
     def chat_for_tasks(self, task_ids: list[str]) -> dict[str, list[ExtractedChatMessage]]: ...
@@ -53,13 +53,16 @@ class FileSource:
         self.field_map = field_map or {}
         self.chat_field_map = chat_field_map or {}
 
-    def tasks(self, since: datetime | None = None, limit: int | None = None) -> list[ExtractedTask]:
+    def tasks(
+        self, since: datetime | None = None, limit: int | None = None, offset: int = 0
+    ) -> list[ExtractedTask]:
         raw = formats.load_records(self.tasks_path)
         records = [ExtractedTask.model_validate(_apply_map(item, self.field_map)) for item in raw]
 
         if since is not None:
             records = [t for t in records if _naive(t.updated_at) >= _naive(since)]
         records.sort(key=lambda t: t.created_at)
+        records = records[offset:]
         return records[:limit] if limit else records
 
     def chat_for_tasks(self, task_ids: list[str]) -> dict[str, list[ExtractedChatMessage]]:
@@ -103,7 +106,9 @@ class TaskDatabaseSource:
         self.table = table
         self.assignee_table = assignee_table
 
-    def tasks(self, since: datetime | None = None, limit: int | None = None) -> list[ExtractedTask]:
+    def tasks(
+        self, since: datetime | None = None, limit: int | None = None, offset: int = 0
+    ) -> list[ExtractedTask]:
         raise NotImplementedError(
             "Confirm the real column names in Phase 0 (data exploration) before enabling "
             "this source. Field mapping goes here, not in the pipeline."
@@ -120,7 +125,9 @@ class FirebaseChatSource:
         self.credentials_path = credentials_path
         self.project_id = project_id
 
-    def tasks(self, since: datetime | None = None, limit: int | None = None) -> list[ExtractedTask]:
+    def tasks(
+        self, since: datetime | None = None, limit: int | None = None, offset: int = 0
+    ) -> list[ExtractedTask]:
         return []
 
     def chat_for_tasks(self, task_ids: list[str]) -> dict[str, list[ExtractedChatMessage]]:

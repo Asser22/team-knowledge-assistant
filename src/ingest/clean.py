@@ -33,6 +33,21 @@ _NON_BREAKING_SPACE = "\u00a0"
 _BLOCK_TAGS = re.compile(r"</?(p|div|br|li|tr|h[1-6])\b[^>]*>", re.IGNORECASE)
 _ANY_TAG = re.compile(r"<[^>]+>")
 
+# Elements whose contents are not text a person wrote. Removing only the tags would
+# leave the stylesheet body behind as prose: 3,772 real descriptions were pasted out
+# of a rich text editor and begin with rules like "p.p1 {margin: 0.0px; font: 14.0px
+# 'Geeza Pro'}". Indexed, that is noise competing with the actual task, and shown in
+# a citation it is gibberish attributed to the author.
+_ELEMENTS_WITH_NON_TEXT_CONTENT = re.compile(
+    r"<(style|script|head)\b[^>]*>.*?</\1>", re.IGNORECASE | re.DOTALL
+)
+# Stylesheets that arrive without their <style> wrapper, which happens when the
+# paste kept the rule text but not the element.
+_BARE_CSS_RULE = re.compile(
+    r"^\s*[a-z]+(?:\.[\w-]+)?(?:\s*,\s*[a-z]+(?:\.[\w-]+)?)*\s*\{[^{}]*\}\s*$",
+    re.IGNORECASE | re.MULTILINE,
+)
+
 _AUTOMATIC_MESSAGE_PATTERNS = [
     re.compile(r"^\s*$"),
     re.compile(r"^\s*(task|تاسك)\s+(created|updated|assigned|closed)\s*$", re.IGNORECASE),
@@ -48,13 +63,17 @@ def strip_html(text: str) -> str:
     was written. Markup is not what a person wrote — the editor added it — so
     removing it makes the citation closer to their words, not further from them.
     """
-    if "<" not in text and "&" not in text:
+    if "<" not in text and "&" not in text and "{" not in text:
         return text
 
+    # Style and script contents go first. Once the tags are gone there is nothing
+    # left to tell a stylesheet apart from a paragraph.
+    text = _ELEMENTS_WITH_NON_TEXT_CONTENT.sub("\n", text)
     # Block tags carried a line break; inline tags did not.
     text = _BLOCK_TAGS.sub("\n", text)
     text = _ANY_TAG.sub("", text)
     text = html.unescape(text)
+    text = _BARE_CSS_RULE.sub("", text)
     return re.sub(r"\n{3,}", "\n\n", text)
 
 

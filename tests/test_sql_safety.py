@@ -185,3 +185,52 @@ def test_qualified_column_references_are_not_replaced():
     # The subquery appears exactly once, in the FROM clause.
     assert scoped.count("SELECT * FROM TaskGroups WHERE") == 1
     assert scoped.startswith("SELECT TaskGroups.Title, TaskGroups.Status FROM (")
+
+
+# --- Placeholders the model leaves behind ---
+# Two real counting questions failed this way in the first baseline run: the model
+# was told not to write user filtering and wrote "TaskGroupCreatorId = [user_id]"
+# anyway. The database rejected it, which was luck. A placeholder naming a real
+# column would have executed and answered a different question than the one asked.
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "SELECT COUNT(*) FROM TaskGroups WHERE TaskGroupCreatorId = [user_id]",
+        "SELECT COUNT(*) FROM TaskGroups WHERE TaskGroupCreatorId = {user_id}",
+        "SELECT COUNT(*) FROM TaskGroups WHERE TaskGroupCreatorId = {{user_id}}",
+        "SELECT COUNT(*) FROM TaskGroups WHERE TaskGroupCreatorId = <user_id>",
+        "SELECT COUNT(*) FROM TaskGroups WHERE TaskGroupCreatorId = your_user_id",
+        "SELECT COUNT(*) FROM TaskGroups WHERE TaskGroupCreatorId = CURRENT_USER_ID",
+        "SELECT COUNT(*) FROM TaskGroups WHERE Title = '[topic]' AND Id = [user_id]",
+    ],
+)
+def test_a_query_with_an_unfilled_placeholder_is_refused(sql):
+    with pytest.raises(safety.UnsafeQueryError) as raised:
+        safety.check_query(sql, allowed_tables=["TaskGroups"])
+
+    assert "placeholder" in str(raised.value)
+
+
+def test_the_bound_parameter_our_own_scoping_adds_is_still_allowed():
+    """:permitted_user_id is filled in at execution and must not be mistaken for a
+    placeholder the model left behind."""
+    sql = "SELECT COUNT(*) FROM TaskGroups WHERE TaskGroupCreatorId = :permitted_user_id"
+
+    assert safety.check_query(sql, allowed_tables=["TaskGroups"])
+
+
+def test_brackets_inside_a_string_literal_are_not_mistaken_for_a_placeholder():
+    """Searching for a title containing "[draft]" is a real query, not a gap."""
+    sql = "SELECT COUNT(*) FROM TaskGroups WHERE Title LIKE '%[draft]%'"
+
+    assert safety.check_query(sql, allowed_tables=["TaskGroups"])
+
+
+def test_a_column_genuinely_named_user_id_is_not_mistaken_for_a_placeholder():
+    """Only the bracketed and explicitly named forms are placeholders. A bare
+    column name is a column name."""
+    sql = "SELECT COUNT(*) FROM TaskGroups WHERE user_id = :permitted_user_id"
+
+    assert safety.check_query(sql, allowed_tables=["TaskGroups"])

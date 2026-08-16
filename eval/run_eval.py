@@ -65,6 +65,27 @@ def load_testset(path: Path | None = None) -> list[TestSetEntry]:
     return [TestSetEntry.model_validate(item) for item in raw]
 
 
+def _parse_setting(raw: str) -> object:
+    """Read a --set value as the type it looks like, so switches are real booleans.
+
+    "false" arriving as the string "false" would be truthy, quietly turning a
+    technique on in the run that was meant to measure it off.
+    """
+    lowered = raw.lower()
+    if lowered in ("true", "yes", "on"):
+        return True
+    if lowered in ("false", "no", "off"):
+        return False
+    if lowered in ("null", "none"):
+        return None
+    for cast in (int, float):
+        try:
+            return cast(raw)
+        except ValueError:
+            continue
+    return raw
+
+
 def current_run_config() -> RunConfig:
     return RunConfig(
         embedding_model=config.get("models", "embedding"),
@@ -118,9 +139,15 @@ def evaluate_entry(
         scores["context_recall"] = metrics.context_recall(
             retrieved_pieces, entry.evidence_piece_ids
         )
-    scores["context_precision"] = metrics.context_precision(
-        retrieved_pieces, entry.evidence_piece_ids
-    )
+    # Only when the evidence is recorded piece by piece. Task-level evidence says
+    # which records answer the question but not which chunks of them, so every
+    # retrieved piece would count as irrelevant and precision would read 0.00 —
+    # indistinguishable from retrieving nothing but noise. Left out, it is reported
+    # as not measured, which is what it is.
+    if entry.evidence_piece_ids:
+        scores["context_precision"] = metrics.context_precision(
+            retrieved_pieces, entry.evidence_piece_ids
+        )
 
     # Privacy is a pass or fail, and it is the only measure with no tolerance.
     if entry.category.value == "privacy":
@@ -170,7 +197,9 @@ def aggregate(scores_by_entry: list[tuple[TestSetEntry, dict[str, float]]]) -> M
 
     return MetricSet(
         context_recall=metrics.mean(collect("context_recall")),
-        context_precision=metrics.mean(collect("context_precision")),
+        context_precision=(
+            metrics.mean(collect("context_precision")) if collect("context_precision") else None
+        ),
         groundedness=metrics.mean(collect("groundedness")),
         answer_correctness=metrics.mean(collect("answer_correctness")),
         counting_accuracy=metrics.mean(collect("counting_accuracy")),
@@ -257,7 +286,38 @@ def main() -> int:
     parser.add_argument("--collection", help="Qdrant collection to search")
     parser.add_argument("--today", help="Fix today's date so date questions are reproducible")
     parser.add_argument("--db-url", help="Database URL for the counting path")
+    parser.add_argument(
+        "--model", help="Generation model for this run, overriding models.generation"
+    )
+    parser.add_argument(
+        "--judge-model", help="Judge model for this run, overriding models.judge"
+    )
+    parser.add_argument(
+        "--set",
+        action="append",
+        default=[],
+        metavar="PATH=VALUE",
+        help="Override any setting for this run, e.g. --set retrieval.use_reranking=false. "
+        "Repeatable. Phase 5 measures one technique at a time this way, and the "
+        "overrides are recorded in the results file",
+    )
     args = parser.parse_args()
+
+    if args.model:
+        config.override("models.generation", args.model)
+        config.override("models.sql_generation", args.model)
+    if args.judge_model:
+        config.override("models.judge", args.judge_model)
+    for assignment in args.set:
+        if "=" not in assignment:
+            parser.error(f"--set expects PATH=VALUE, got {assignment!r}")
+        path, _, raw = assignment.partition("=")
+        config.override(path.strip(), _parse_setting(raw.strip()))
+
+    if overrides := config.active_overrides():
+        print("overrides for this run:")
+        for path, value in sorted(overrides.items()):
+            print(f"  {path} = {value}")
 
     entries = load_testset(Path(args.testset) if args.testset else None)
     today = date.fromisoformat(args.today) if args.today else None
@@ -280,18 +340,38 @@ def main() -> int:
     scored: list[tuple[TestSetEntry, dict[str, float]]] = []
     by_category: dict[str, list[tuple[TestSetEntry, dict[str, float]]]] = defaultdict(list)
 
+    failed: list[tuple[str, str]] = []
+
     for index, entry in enumerate(entries, start=1):
         print(f"[{index}/{len(entries)}] {entry.id} ({entry.category.value}) {entry.question[:60]}")
-        record, scores = evaluate_entry(entry, qdrant, engine, today, args.collection)
+        try:
+            record, scores = evaluate_entry(entry, qdrant, engine, today, args.collection)
+        except Exception as exc:
+            # One question that fails must not discard the other fifty-four. It is
+            # recorded as a failure and scored zero, which is honest: the system did
+            # not answer it. The alternative is losing an hour of work to a
+            # transient error and having nothing to show for it.
+            print(f"  FAILED: {type(exc).__name__}: {exc}")
+            failed.append((entry.id, f"{type(exc).__name__}: {exc}"))
+            record = PerQuestionResult(id=entry.id, recall=0.0, grounded=0.0, correct=0.0)
+            scores = {"context_recall": 0.0, "groundedness": 0.0, "answer_correctness": 0.0}
         per_question.append(record)
         scored.append((entry, scores))
         by_category[category_key(entry)].append((entry, scores))
+
+    if failed:
+        print(f"\n{len(failed)} of {len(entries)} questions failed and were scored zero:")
+        for question_id, reason in failed:
+            print(f"  {question_id}: {reason}")
 
     result = EvaluationResult(
         run_id=str(uuid.uuid4())[:8],
         change_description=args.label,
         config=current_run_config(),
-        config_snapshot=config.load_config(),
+        # The snapshot must show what actually ran, not what the file says. An
+        # override that is not recorded makes a run impossible to reproduce and
+        # invites comparing two runs that differed in a way nobody wrote down.
+        config_snapshot={**config.load_config(), "_overrides": config.active_overrides()},
         overall=aggregate(scored),
         by_category={key: aggregate(items) for key, items in by_category.items()},
         per_question=per_question,
@@ -322,6 +402,12 @@ def _print_summary(result: EvaluationResult) -> None:
     for name, target in targets.items():
         value = getattr(result.overall, name)
         print(f"{name:<22} {value:>6.2f}   {target:>6.2f}   {'yes' if value >= target else 'no'}")
+
+    if result.overall.context_precision is None:
+        print(
+            "context_precision         not measured: needs evidence recorded piece by "
+            "piece, and the test set records it per task"
+        )
 
 
 if __name__ == "__main__":

@@ -40,6 +40,15 @@ def test_an_answer_with_no_direct_answer_is_related_only(answer):
         "There is no information about this in the records.",
         "I could not find any records you have access to that relate to this question.",
         "لا توجد معلومات عن الموضوع ده في السجلات.",
+        # Real gemma3 output on the real data, asked for the office wifi password.
+        # Scored "full" before "does not include" and "is not available" were added,
+        # so a refusal was reported as a confidently answered question.
+        "The figure is not available. [task_db:2958] contains information about "
+        "documentation for passwords, mobile & back up, but does not include the "
+        "office wifi password. [task_db:2908] contains information about printing "
+        "costers, but does not include the office wifi password.",
+        "The records do not include anything about this.",
+        "المعلومات دي غير متاحة في السجلات.",
     ],
 )
 def test_an_answer_stating_nothing_is_there_is_none(answer):

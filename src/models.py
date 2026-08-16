@@ -120,7 +120,11 @@ class ExtractedChatMessage(BaseModel):
     author_id: str
     text: str
     sent_at: datetime
-    source: Literal["firebase_chat"] = "firebase_chat"
+    # Where the text actually came from, which the citation repeats. Task commentary
+    # read from the SQL database must not be cited as "firebase_chat": that names an
+    # export we do not have yet, so it would attribute the content to a source that
+    # does not exist and present a state reason as something somebody said in chat.
+    source: Literal["firebase_chat", "task_db"] = "firebase_chat"
 
     @field_validator("message_id", "task_id", "author_id", mode="before")
     @classmethod
@@ -225,7 +229,9 @@ class RunConfig(BaseModel):
 
 class MetricSet(BaseModel):
     context_recall: float = 0.0
-    context_precision: float = 0.0
+    # None means not measured rather than measured as zero. Precision needs evidence
+    # recorded piece by piece; a test set that records it per task cannot produce it.
+    context_precision: float | None = None
     groundedness: float = 0.0
     answer_correctness: float = 0.0
     counting_accuracy: float = 0.0

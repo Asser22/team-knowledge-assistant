@@ -41,6 +41,27 @@ _FORBIDDEN_KEYWORDS = [
 
 _COMMENT_PATTERN = re.compile(r"(--[^\n]*|/\*.*?\*/)", re.DOTALL)
 
+# A model told not to write user filtering sometimes writes it anyway, leaving a
+# placeholder where the identity would go: "WHERE TaskGroupCreatorId = [user_id]".
+# Two real counting questions failed this way. The database rejected them, which is
+# the lucky outcome — a placeholder that happened to name a real column would have
+# executed and answered a different question than the one asked. Identity is
+# substituted by src/permissions/filter.py and never written by the model, so any
+# placeholder left in a generated statement means the statement is wrong.
+# :name is excluded deliberately: that is the bound-parameter form our own scoping
+# adds, and it is filled in at execution.
+_UNFILLED_PLACEHOLDER = re.compile(
+    r"\[\s*\w+\s*\]"  # [user_id]
+    r"|\{\{?\s*\w+\s*\}?\}"  # {user_id} or {{user_id}}
+    r"|<\s*\w+\s*>"  # <user_id>
+    r"|(?<!\w)(?:your_user_id|current_user_id)(?!\w)",  # named, not bracketed
+    re.IGNORECASE,
+)
+
+# Literals are removed before the placeholder check so that content merely shaped
+# like a placeholder — a title matching '%[draft]%' — is not mistaken for one.
+_STRING_LITERAL = re.compile(r"'(?:[^']|'')*'")
+
 
 def strip_comments(sql: str) -> str:
     """Comments can hide a second statement, so they are removed before checking."""
@@ -73,6 +94,12 @@ def check_query(sql: str, allowed_tables: list[str] | None = None) -> str:
     for keyword in _FORBIDDEN_KEYWORDS:
         if re.search(rf"(?<![\w]){keyword}(?![\w])", lowered):
             raise UnsafeQueryError(f"forbidden keyword in query: {keyword}")
+
+    if placeholder := _UNFILLED_PLACEHOLDER.search(_STRING_LITERAL.sub("''", cleaned)):
+        raise UnsafeQueryError(
+            f"query contains an unfilled placeholder: {placeholder.group(0)}. "
+            "Identity is added by our code, never written by the model"
+        )
 
     allowed = allowed_tables or config.get("sql", "allowed_tables", default=[])
     referenced = referenced_tables(cleaned)

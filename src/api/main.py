@@ -135,7 +135,12 @@ def _check_qdrant() -> tuple[str, int, datetime | None]:
     try:
         client = collection.get_client()
         count = collection.indexed_piece_count(client)
-        return "ok", count, _last_ingestion()
+        # A reachable but empty collection is reported as empty rather than ok. It
+        # answers every question with "I found nothing", which reads as a broken
+        # system when it is usually the wrong collection name: config.yaml names the
+        # one the server builds, and local data often sits in another. Set
+        # QDRANT_COLLECTION to point at it.
+        return ("ok" if count else "empty"), count, _last_ingestion()
     except Exception:
         return "unavailable", 0, None
 

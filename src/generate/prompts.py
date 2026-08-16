@@ -97,8 +97,15 @@ Database description:
 Rules:
 - SELECT statements only. No INSERT, UPDATE, DELETE, DROP, or ALTER.
 - One statement only. No semicolons except at the end.
-- Do not add any permission or user filtering. That is added
-  automatically afterwards.
+- Do not add permission filtering. Restricting the results to what the
+  person may see is added automatically afterwards, so write the query
+  as though it were about everything.
+- When the question is specifically about the person asking, such as
+  "tasks I created" or "tasks assigned to me", write :permitted_user_id
+  where their identity belongs. It is filled in safely when the query
+  runs. Note the leading colon.
+- Never invent any other placeholder. [user_id], {{user_id}} and
+  <user_id> are all rejected; :permitted_user_id is the only one.
 - Use only the tables and columns listed above.
 
 Examples:

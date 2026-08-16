@@ -77,7 +77,13 @@ def ask(
             counting_output = _run_counting(engine, question, user_id, log)
 
         search_output = None
-        if chosen_route in ("search", "both") or counting_output is None:
+        # Search also runs when the count did not work out. A rejected or failed
+        # query otherwise leaves nothing to answer from, and the person gets a dead
+        # end for a question the records may well cover: "how much is the CEO paid"
+        # routes to counting, gets rejected, and never reaches the records that
+        # would have let it answer honestly that salaries are not recorded.
+        counting_unusable = counting_output is None or not counting_output.succeeded
+        if chosen_route in ("search", "both") or counting_unusable:
             search_output = _run_search(
                 qdrant, question, user_id, history, today, collection_name, log
             )
@@ -178,9 +184,13 @@ def _combine(question, counting_output, search_output, result: Answer):
     if counting_output is not None and not counting_output.succeeded and not search_pieces:
         # The query was rejected by a safety check and there is nothing to fall back on.
         # Saying so is correct; producing a number that looks precise would not be.
+        # The reason is written to the log rather than shown: "the generated query
+        # references TaskGroups 2 times in FROM or JOIN clauses" tells the person
+        # nothing they can act on and describes our internals to them.
         return (
-            "I could not produce a reliable count for this question. "
-            f"Reason: {counting_output.rejected_reason}",
+            "I could not work out a reliable number for this question, and I did not "
+            "find records that answer it another way. Try asking it a different way, "
+            "or more specifically.",
             [],
             "none",
         )

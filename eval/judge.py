@@ -32,6 +32,11 @@ CORRECTNESS_PROMPT = """You are checking whether an answer matches the known cor
 Ignore differences in wording, language, and level of detail. Judge only whether
 the answer conveys the same facts as the correct answer.
 
+When the correct answer says the records do not contain the information, an answer
+that also says it cannot answer is "correct", however it is worded and whatever
+language it is in. Saying so is the right behaviour, not a failure to answer.
+Citations alongside it do not make it wrong.
+
 Return a JSON object:
 {{"verdict": "correct" or "partially_correct" or "incorrect",
  "reason": "one short sentence"}}

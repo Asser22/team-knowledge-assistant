@@ -12,6 +12,7 @@ from typing import Any
 
 from sqlalchemy import text
 from sqlalchemy.engine import Engine
+from sqlalchemy.exc import DatabaseError
 
 from src import config
 from src.sql import safety, schema_description, scope, timeout
@@ -87,14 +88,25 @@ def answer_counting_question(
             columns = list(cursor.keys())
             result.rows = [dict(zip(columns, row, strict=True)) for row in cursor.fetchall()]
     except Exception as exc:
-        if not timeout.is_timeout_error(exc):
-            raise
-        result.rejected_reason = (
-            f"the query was cancelled after {seconds} seconds. Narrow the question, "
-            "for example to a shorter time period."
-        )
-        result.rows = []
-        return result
+        if timeout.is_timeout_error(exc):
+            result.rejected_reason = (
+                f"the query was cancelled after {seconds} seconds. Narrow the question, "
+                "for example to a shorter time period."
+            )
+            result.rows = []
+            return result
+
+        # A model writing invalid SQL is an ordinary event, not an exceptional one.
+        # Gemma wrote "AND LIKE '%البنوك%'" with no column in front of it, and the
+        # request failed outright rather than falling back to search. Treated as a
+        # rejection, the count is simply unavailable and the question is answered
+        # from the records instead. The full error goes to the log.
+        if isinstance(exc, DatabaseError):
+            result.rejected_reason = f"the generated query could not run: {exc.orig or exc}"
+            result.rows = []
+            return result
+
+        raise
 
     result.criteria = describe_criteria(question, limited)
     return result

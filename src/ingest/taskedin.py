@@ -65,7 +65,9 @@ class TaskedInSource:
         connection.row_factory = sqlite3.Row
         return connection
 
-    def tasks(self, since: datetime | None = None, limit: int | None = None) -> list[ExtractedTask]:
+    def tasks(
+        self, since: datetime | None = None, limit: int | None = None, offset: int = 0
+    ) -> list[ExtractedTask]:
         where = [] if self.include_deleted else [not_deleted("g")]
         params: list[object] = []
 
@@ -90,8 +92,12 @@ class TaskedInSource:
                     AND s.Title IN ('Completed','Ended')) AS FinishedDate
             FROM TaskGroups g
             {clause}
-            ORDER BY g.StartDate
-            {f"LIMIT {int(limit)}" if limit else ""}
+            -- Id breaks ties in StartDate. Without it the order among rows sharing a
+            -- date is unspecified, so paging with OFFSET would silently skip some
+            -- groups and index others twice.
+            ORDER BY g.StartDate, g.Id
+            {f"LIMIT {int(limit)}" if limit else "LIMIT -1" if offset else ""}
+            {f"OFFSET {int(offset)}" if offset else ""}
         """
 
         with self._connect() as connection:
@@ -214,6 +220,7 @@ class TaskedInSource:
                         author_id=str(row["AssigneeId"]) if row["AssigneeId"] else "unknown",
                         text=f"[state changed to {row['StateTitle'] or 'unknown'}] {row['StateReason']}",
                         sent_at=row["TaskStateDate"],
+                        source="task_db",
                     )
                 )
 
@@ -235,6 +242,7 @@ class TaskedInSource:
                         text=f"[checklist item] {row['TodoText']}",
                         sent_at=row["CreationDate"]
                         or _fallback_time(connection, row["TaskGroupId"]),
+                        source="task_db",
                     )
                 )
 

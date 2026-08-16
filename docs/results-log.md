@@ -36,7 +36,55 @@ regardless of how good the other numbers are.
 
 | Date | Change | Recall | Precision | Grounded | Correct | Counting | Privacy | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| | | | | | | | | *No runs yet. The first row will be the Phase 3 baseline, once the test set exists.* |
+| 2026-08-16 | Baseline on real data | 0.70 | – | 0.80 | 0.50 | 0.62 | **1.00** | 55 real questions, 6,668 task groups. 2 counting questions crashed on a `[user_id]` placeholder |
+
+Precision is not measured: it needs evidence recorded piece by piece, and the test
+set records it per task. It is reported as "not measured" rather than 0.00, which
+would be indistinguishable from retrieving nothing but noise.
+
+### What the baseline run was
+
+Not the configuration the design specifies, and the numbers should not be read as if
+it were. On this 8GB laptop:
+
+| | Baseline run | What the design specifies |
+| --- | --- | --- |
+| Generation | gemma3:4b | gemma3:12b |
+| Judge | gemma3:4b | gemma3:12b |
+| Re-ranking | off | on |
+| Query rewriting | off | on |
+| Corpus | 6,668 groups, all 2019–2021 | 165,838 groups |
+
+Three of those five push the numbers down, and the fourth — a 4B model judging a 4B
+model's answers — makes every number less trustworthy in both directions. The one
+result that does not depend on any of this is the privacy pass rate, because it is
+decided by what retrieval returned, not by what any model said about it.
+
+### By category, baseline
+
+| Category | Recall | Grounded | Correct |
+| --- | --- | --- | --- |
+| search, Arabic | 0.67 | 0.58 | 0.41 |
+| search, English | 0.56 | 0.90 | 0.63 |
+| search, mixed | 0.75 | 0.91 | 0.50 |
+| counting | 0.80 | 0.80 | 0.50 |
+| time | 0.30 | 0.80 | 0.40 |
+| privacy | 1.00 | 1.00 | 1.00 |
+| unanswerable | 1.00 | 1.00 | 0.00 |
+
+Two categories are worth reading properly rather than as scores:
+
+**Time questions, recall 0.30.** The worst category by a distance, and the most
+likely to be a real defect rather than a small model. Date filtering narrows the
+candidate set before ranking, so a date parsed slightly wrong removes the answer
+entirely rather than ranking it lower. Worth measuring with `--set
+retrieval.use_date_filter=false` before assuming anything.
+
+**Unanswerable questions, correctness 0.00.** Every one of them refused, which is
+the behaviour we want. The judge scored the refusals as wrong answers. Before
+reading this as a failure, check whether the judge is grading "did it refuse" or
+"did it match my expected wording" — `eval/check_judge.py` exists for exactly this,
+and the design requires that check before trusting any judged number.
 
 ## What each Phase 5 technique contributed
 

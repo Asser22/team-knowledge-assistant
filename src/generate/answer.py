@@ -60,7 +60,15 @@ def generate_answer(
     question: str,
     pieces: list[RetrievedPiece],
     verification_pass: bool | None = None,
+    model: str | None = None,
 ) -> GeneratedAnswer:
+    """Write the answer from the retrieved pieces.
+
+    model overrides models.generation in config.yaml for this call only. The
+    configured model is the one the server runs; the override exists so a smaller
+    model can be used where the full one does not fit in memory, and so the
+    evaluation harness can compare two models without editing config.
+    """
     if not pieces:
         return GeneratedAnswer(
             answer=_no_content_message(question),
@@ -72,7 +80,9 @@ def generate_answer(
         verification_pass = config.get("generation", "verification_pass", default=True)
 
     context = format_context(pieces)
-    draft = llm.generate(prompts.ANSWER_GENERATION.format(context=context, question=question))
+    draft = llm.generate(
+        prompts.ANSWER_GENERATION.format(context=context, question=question), model=model
+    )
 
     result = GeneratedAnswer(
         answer=draft,
@@ -81,27 +91,27 @@ def generate_answer(
     )
 
     if verification_pass:
-        verdict = verify_groundedness(context, draft)
+        verdict = verify_groundedness(context, draft, model=model)
         result.verification_passed = verdict.get("supported", True)
         result.unsupported_statements = verdict.get("unsupported_statements", []) or []
 
         if not result.verification_passed and result.unsupported_statements:
             result.answer = regenerate_without_unsupported(
-                question, context, draft, result.unsupported_statements
+                question, context, draft, result.unsupported_statements, model=model
             )
             result.coverage = detect_coverage(result.answer)
 
     return result
 
 
-def verify_groundedness(context: str, answer: str) -> dict:
+def verify_groundedness(context: str, answer: str, model: str | None = None) -> dict:
     """Second pass asking whether every statement is supported by the records.
 
     Response speed is not a constraint at this stage, so this extra check is
     affordable (design doc 12.2).
     """
     return llm.generate_json(
-        prompts.GROUNDEDNESS_VERIFICATION.format(context=context, answer=answer)
+        prompts.GROUNDEDNESS_VERIFICATION.format(context=context, answer=answer), model=model
     )
 
 
@@ -110,6 +120,7 @@ def regenerate_without_unsupported(
     context: str,
     draft: str,
     unsupported: list[str],
+    model: str | None = None,
 ) -> str:
     """Reduce the answer to the part the records support."""
     instruction = (
@@ -122,7 +133,8 @@ def regenerate_without_unsupported(
     )
     return llm.generate(
         prompts.ANSWER_GENERATION.format(context=context, question=question)
-        + f"\n\nPrevious answer:\n{draft}\n\n{instruction}\n\nCorrected answer:"
+        + f"\n\nPrevious answer:\n{draft}\n\n{instruction}\n\nCorrected answer:",
+        model=model,
     )
 
 
@@ -134,9 +146,18 @@ def detect_coverage(answer: str) -> Coverage:
     """
     lowered = answer.lower()
 
+    # Every phrasing here was taken from an answer the model actually produced on
+    # the real data, not guessed. "does not include" and "is not available" were
+    # both missing, and a refusal that reaches no marker is scored "full", which is
+    # the worst way to be wrong: it reports confident coverage of a question the
+    # records did not answer.
     none_markers = [
         "do not contain",
         "does not contain",
+        "do not include",
+        "does not include",
+        "is not available",
+        "are not available",
         "no information",
         "nothing relevant",
         "cannot answer",
@@ -144,6 +165,7 @@ def detect_coverage(answer: str) -> Coverage:
         "لا توجد معلومات",
         "مفيش معلومات",
         "مش موجود",
+        "غير متاح",
     ]
     # "not provide a direct answer" is the phrasing models actually produce for
     # this case, which the shorter "no direct answer" alone does not catch. It was

@@ -52,14 +52,49 @@ python -m scripts.explore_data \
 ```bash
 python -m scripts.build_testset_skeleton --tasks data/tasks.json --chat data/chat.json
 # fill in every TODO by hand, then:
-python eval/validate_testset.py
+python eval/validate_testset.py --database data/taskedin.db
 ```
+
+`eval/testset.json` holds the 55 real questions. Always pass `--database`: as well as
+the Phase 1 composition rules, it confirms every asker can actually see the evidence
+their question depends on, and that the privacy questions name tasks the asker really
+cannot see. Both mistakes are easy to make by hand and neither shows up as an error
+when the evaluation runs — the first reads as a retrieval failure, and the second
+reports the privacy filter working when nothing was ever withheld.
 
 ## Ingestion
 
-The export format is detected: JSON, JSON Lines, CSV, TSV, Excel, or a Firebase
-style object keyed by id. A `.sql` dump must be loaded into a database first, and
-the error says how.
+The real TaskedIn data comes as a SQL Server dump, which is loaded into SQLite once
+and then read directly:
+
+```bash
+python -m scripts.load_sqlserver_dump        # scriptAI.sql -> data/taskedin.db
+
+# the demonstration slice
+python -m src.ingest.run --taskedin-db data/taskedin.db \
+  --limit 400 --collection taskedin_poc --full-rebuild
+
+# everything, with progress. About 7.6 task groups a second on an 8GB laptop,
+# so roughly six hours for all 165,838. Batched, so memory stays flat.
+python -m src.ingest.run --taskedin-db data/taskedin.db \
+  --collection taskedin_full --full-rebuild --progress
+```
+
+`--batch-size` (default 500) is how many task groups are read, built and indexed at
+a time. It bounds memory, so a full run costs no more than a small one. It does not
+change what ends up indexed.
+
+`--include-reporters` treats being a reporter as granting read access. Off by
+default; see question 1 in `docs/phase0-data-summary.md`.
+
+Then check the Phase 2 gate against what was actually indexed:
+
+```bash
+python -m scripts.check_index --collection taskedin_full
+```
+
+For flat exports, the format is detected: JSON, JSON Lines, CSV, TSV, Excel, or a
+Firebase style object keyed by id.
 
 ```bash
 python -m src.ingest.run --tasks-file data/tasks.csv --chat-file data/chat.json --limit 500
@@ -132,16 +167,31 @@ remote, with privacy and safety as a separate blocking job.
 
 ## The demonstration
 
+On the real data, which is the one to show anybody:
+
+```bash
+python -m scripts.demo_poc                 # retrieval, privacy and counting
+python -m scripts.demo_poc --with-answers  # also generates the answers
+python -m scripts.demo_poc --rerank        # include re-ranking; slow on 8GB
+python -m scripts.demo_poc --collection taskedin_full --first 5075 --second 4352
+```
+
+The questions are curated for identities 4352 and 4371, so `--first` and `--second`
+matter when pointing it at a different collection. It checks that both identities
+actually have content there and says so if it has to fall back. Read
+`docs/poc-demo.md` before presenting it.
+
+Against the synthetic fixtures, which needs no data:
+
 ```bash
 python -m scripts.demo                # retrieval and privacy, no language model needed
 python -m scripts.demo --with-model   # also generates the answers
 python -m scripts.demo --skip-ingest  # reuse the collection from a previous run
 ```
 
-Runs the Phase 10 demonstration shape against the synthetic fixtures: a dialect
-question, a mixed language question, a time period question, a question the data
-cannot answer, and the same question asked by two identities returning different
-results.
+Both run the Phase 10 demonstration shape: a dialect question, a mixed language
+question, a counting or time question, a question the data cannot answer, and the
+same question asked by two identities returning different results.
 
 ## Evaluation
 
@@ -204,16 +254,22 @@ Each technique has a switch in `config.yaml` under `retrieval`: `use_hybrid`,
 `use_reranking`, `use_query_rewriting`, `use_parent_expansion`, `use_date_filter`.
 Turn exactly one off, run the evaluation, compare, then put it back.
 
+Use `--set` rather than editing `config.yaml`, so the file keeps describing what the
+server runs and a recorded result cannot be attributed to a file that has since
+changed:
+
 ```bash
-# with everything on
 python eval/run_eval.py --label "all techniques" --today 2026-08-12
-# then set use_reranking: false in config.yaml
-python eval/run_eval.py --label "without reranking" --today 2026-08-12
+python eval/run_eval.py --label "without reranking" --today 2026-08-12 \
+  --set retrieval.use_reranking=false
 python eval/compare.py 2026-08-20-all-techniques.json 2026-08-20-without-reranking.json
 ```
 
-Every switch is recorded in the results file, so which configuration produced a
-number is never in doubt.
+`--set` takes any dotted setting path and reads the value as the type it looks like,
+so `false` is a boolean rather than a truthy string. `--model` and `--judge-model`
+are shorthands for the two most common overrides. Every switch and every override is
+recorded in the results file, so which configuration produced a number is never in
+doubt.
 
 `check_judge.py` is the Phase 3 Step 4 check: score ten answers yourself and see how
 often the judge agreed. Do this before trusting any number it produces.
@@ -233,3 +289,26 @@ python eval/run_eval.py --label "baseline" --today 2026-08-12
 | `TASKEDIN_ADMIN_USER_IDS` | Comma separated, may trigger ingestion |
 | `TASKEDIN_TASKS_FILE`, `TASKEDIN_CHAT_FILE` | Data source for `/admin/ingest` |
 | `QDRANT_URL`, `OLLAMA_HOST` | Override the service URLs from `config.yaml` |
+| `QDRANT_COLLECTION` | Which collection to search. `config.yaml` names the one the server builds; local data sits in `taskedin_poc` or `taskedin_full` |
+
+To run the API against the real data on this machine, all three matter. Without the
+collection the API searches an empty index and answers everything with "I found
+nothing", which looks like a broken system rather than a misconfigured one —
+`/health` reports the collection as `empty` rather than `ok` for exactly that case.
+
+```bash
+TASKEDIN_DEV_AUTH=1 \
+TASKEDIN_DB_URL="sqlite:///data/taskedin.db" \
+QDRANT_COLLECTION=taskedin_full \
+TASKEDIN_MODEL=gemma3:4b \
+.venv/bin/uvicorn src.api.main:app --port 8000
+
+curl -s localhost:8000/health
+curl -s localhost:8000/ask -H 'x-taskedin-dev-user: 4352' \
+  -H 'content-type: application/json' -d '{"question": "ايه موضوع لمبات دبى؟"}'
+```
+
+The identity header is `x-taskedin-dev-user` and only works with `TASKEDIN_DEV_AUTH`
+set. `TASKEDIN_MODEL` moves generation, SQL writing and judging onto one model
+without editing `config.yaml`, which records what the server runs — the 12B model
+takes over ten minutes per answer on a small machine.

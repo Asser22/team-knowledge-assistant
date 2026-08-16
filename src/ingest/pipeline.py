@@ -78,7 +78,9 @@ def build_chat_pieces(
                 author_id=draft.author_ids[0] if draft.author_ids else None,
                 task_status=task.status,
                 parent_ref=ids.parent_ref("chat", task.task_id, draft.group_index),
-                original_ref=f"firebase_chat:{task.task_id}:{draft.messages[0].message_id}",
+                original_ref=(
+                    f"{draft.messages[0].source}:{task.task_id}:{draft.messages[0].message_id}"
+                ),
                 message_ids=draft.message_ids,
             )
         )

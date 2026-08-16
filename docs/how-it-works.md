@@ -116,7 +116,11 @@ The model writes a SQL query, and then our code takes over. In order:
 
 1. **Check the statement** — [`safety.py`](../src/sql/safety.py). SELECT only.
    Comments stripped first, because a comment can hide a second statement. Anything
-   referencing a table outside the allow list is rejected.
+   referencing a table outside the allow list is rejected, as is any statement with
+   an unfilled placeholder left in it. That last one is not hypothetical: told not
+   to write user filtering, the model wrote `TaskGroupCreatorId = [user_id]` and two
+   real counting questions failed. A placeholder that happened to name a real column
+   would have run and answered a different question than the one asked.
 2. **Scope it to permitted rows** — [`scope.py`](../src/sql/scope.py). The `tasks`
    table becomes a subquery of only the rows this person may see. **If the query
    cannot be provably scoped, it is rejected**, not run. A query mentioning `tasks`
@@ -128,7 +132,19 @@ The model writes a SQL query, and then our code takes over. In order:
    but "47, counting closed tasks for this client between April and June".
 
 A cancelled or rejected query says so. It never returns zero, because zero is a
-number someone would believe.
+number someone would believe. It also falls back to search rather than dead-ending,
+so a question the records could have answered another way still gets an answer, and
+the technical reason for the rejection goes to the log rather than to the person
+asking — "the generated query references TaskGroups 2 times" tells them nothing they
+can act on.
+
+**"My tasks" is not the same as "tasks I may see".** The permission scoping added in
+step 2 restricts results to what somebody is entitled to, which does not answer
+"how many tasks did *I create*" — they may see plenty they did not create. So the
+model is given exactly one way to refer to the person asking, `:permitted_user_id`,
+which is a bound parameter filled in at execution rather than text pasted into the
+query. It cannot widen access, because the scoping in step 2 wraps whatever the
+model wrote inside a view of permitted rows.
 
 ### 2d. Writing the answer
 
@@ -203,6 +219,24 @@ This is the part to understand properly.
 The rule is defined in exactly one place:
 **[`src/permissions/filter.py`](../src/permissions/filter.py)**. A test enforces that
 it exists nowhere else, because a second copy is a second thing to get wrong.
+
+On the real schema the rule is: you may see a task group if you created it, or if
+you are the assignee on one of its tasks that has not been deleted. Because the
+schema is two levels — `TaskGroups` holds the content, `Tasks` holds one row per
+assignment — the assignee half is a subquery over `Tasks` rather than a column
+comparison. It is written as `Id IN (SELECT TaskGroupId FROM Tasks WHERE ...)`
+rather than a correlated `EXISTS`: the two return the same rows, but on the real
+volume the correlated form took 225 seconds and this one takes 0.24.
+
+Reporters are a third role in the data, and they are **not** granted access. The
+design document names only creators and assignees, and nothing in the data settles
+whether reporters were meant to read the tasks they report on. Showing somebody less
+than they are entitled to is an annoyance; showing them more is a disclosure, so the
+default is the narrow reading until someone decides. `--include-reporters` widens it.
+
+Soft deletes matter here too. `IsDeleted` appears throughout, and a deleted row
+surfacing in an answer is both wrong and a disclosure of something withdrawn, so
+every query excludes them.
 
 It is used by both paths:
 

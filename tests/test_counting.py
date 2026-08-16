@@ -140,3 +140,39 @@ def test_listing_tasks_returns_rows_only_from_permitted_tasks(engine, user_a, us
     assert returned
     assert all(task_id.startswith("T-1") for task_id in returned)
     assert not any(task_id.startswith("T-2") for task_id in returned)
+
+
+def test_invalid_sql_from_the_model_is_a_rejection_not_a_crash():
+    """Gemma wrote "AND LIKE '%البنوك%'" with no column in front of it. The request
+    failed outright instead of falling back to the records, so a question the data
+    could have answered another way returned an error.
+
+    A model writing invalid SQL is ordinary. It must leave the count unavailable,
+    not end the request.
+    """
+    engine = build_test_db()
+
+    result = counting.answer_counting_question(
+        engine,
+        "how many bank tasks in May?",
+        "user_alice",
+        generated_sql="SELECT COUNT(*) FROM TaskGroups WHERE LIKE '%bank%'",
+    )
+
+    assert not result.succeeded
+    assert result.rejected_reason and "could not run" in result.rejected_reason
+    assert result.single_number is None, "an unrunnable query must not report a number"
+
+
+def test_a_query_naming_a_column_that_does_not_exist_is_a_rejection_not_a_crash():
+    engine = build_test_db()
+
+    result = counting.answer_counting_question(
+        engine,
+        "how many?",
+        "user_alice",
+        generated_sql="SELECT COUNT(*) FROM TaskGroups WHERE NoSuchColumn = 1",
+    )
+
+    assert not result.succeeded
+    assert result.single_number is None

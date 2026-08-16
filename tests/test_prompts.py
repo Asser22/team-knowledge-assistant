@@ -16,6 +16,7 @@ import string
 import pytest
 
 from src.generate import prompts
+from src.sql import schema_description
 
 # Every template, with the placeholders the calling code actually fills.
 TEMPLATES = {
@@ -99,10 +100,30 @@ def test_the_sql_prompt_forbids_writes_and_tells_the_model_not_to_add_permission
     assert "SELECT statements only" in text
     for forbidden in ("INSERT", "UPDATE", "DELETE", "DROP", "ALTER"):
         assert forbidden in text
-    assert "Do not add any permission" in text
+    assert "Do not add permission filtering" in text
+
+    # The one identity reference the model may write, and the ones it may not.
+    # Without an allowed form it invents "[user_id]", which is rejected, and every
+    # question about the person's own work fails. Two real counting questions did.
+    assert ":permitted_user_id" in text
+    assert "[user_id]" in text, "the rejected forms should be named, not just implied"
 
 
 def test_the_context_description_prompt_does_not_ask_for_a_summary():
     """It describes where a piece came from. If it summarised the content instead, the
     generated sentence would be embedded as though it were the content."""
     assert "Do not summarise" in prompts.CONTEXT_DESCRIPTION
+
+
+def test_the_worked_examples_show_the_bound_parameter_for_my_own_work():
+    """Rules alone did not stop gemma3 writing "[user_id]"; the examples did.
+
+    A question about "tasks I created" is narrower than "tasks I may see", so the
+    permission scoping our code adds does not answer it on its own. The model needs
+    a way to say "the person asking", and it follows examples more reliably than
+    instructions.
+    """
+    examples = schema_description.worked_examples()
+
+    assert ":permitted_user_id" in examples
+    assert examples.count(":permitted_user_id") >= 2, "one example is easy to overlook"

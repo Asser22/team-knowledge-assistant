@@ -103,3 +103,59 @@ def test_automatic_messages_are_removed_during_piece_building(sample_task, fixtu
 
     assert len(pieces) == 1
     assert pieces[0].message_ids == ["m1"]
+
+
+# Rich text editor output. 61,382 of the 155,732 real task descriptions contain
+# markup, and 3,772 of those carry a stylesheet, so this is the ordinary case rather
+# than an edge one.
+
+
+def test_a_stylesheet_pasted_with_the_text_is_not_treated_as_content():
+    """The contents of <style> are not words anybody wrote.
+
+    Removing only the tags leaves the rules behind as prose, where they are indexed
+    as searchable text and shown in citations as though the author typed them.
+    """
+    description = (
+        "<html><head><style>\n"
+        "p.p1 {margin: 0.0px 0.0px 0.0px 0.0px; font: 14.0px 'Geeza Pro'; color: #000000}\n"
+        "span.s1 {font-family: 'Geeza Pro'; font-weight: normal}\n"
+        "</style></head><body><p class='p1'>تسليم التقرير خلال اسبوع</p></body></html>"
+    )
+
+    cleaned = clean.clean_text(description)
+
+    assert "تسليم التقرير خلال اسبوع" in cleaned
+    for leaked in ("margin", "font-family", "Geeza Pro", "p.p1", "#000000"):
+        assert leaked not in cleaned, f"{leaked!r} was indexed as though it were content"
+
+
+def test_a_script_body_is_not_treated_as_content():
+    cleaned = clean.clean_text("<div>مطلوب<script>var x = 1; alert('hi');</script></div>")
+
+    assert "مطلوب" in cleaned
+    assert "alert" not in cleaned and "var x" not in cleaned
+
+
+def test_a_bare_css_rule_left_without_its_style_tag_is_dropped():
+    """Some pastes keep the rule text but lose the <style> element around it."""
+    cleaned = clean.clean_text("p.p1 {margin: 0.0px; font: 14.0px 'Geeza Pro'}\nتقرير المخزن")
+
+    assert "تقرير المخزن" in cleaned
+    assert "margin" not in cleaned
+
+
+def test_arabic_written_as_html_entities_is_decoded():
+    """Real descriptions store Arabic as numeric character references."""
+    cleaned = clean.clean_text("<span>&#x62A;&#x642;&#x631;&#x64A;&#x631;</span>")
+
+    assert cleaned == "تقرير"
+
+
+def test_ordinary_text_containing_a_brace_is_not_mistaken_for_a_stylesheet():
+    """The guard must not eat prose. A brace alone is not CSS."""
+    for text in (
+        "استخدم القالب {name} في الايميل",
+        "The template uses {placeholder} for the client name",
+    ):
+        assert "{" in clean.clean_text(text), f"content was dropped from {text!r}"

@@ -286,3 +286,77 @@ def test_a_missing_results_file_says_so_rather_than_crashing(tmp_path):
 
     with pytest.raises(SystemExit, match="no such results file"):
         compare.load(str(tmp_path / "does-not-exist.json"))
+
+
+# --- Checking the test set against the database it asks about ---
+
+
+@pytest.fixture
+def small_database(tmp_path):
+    """Alice created T-1. Bassem created T-2. Neither can see the other's."""
+    import sqlite3
+
+    from tests.test_taskedin_source import SCHEMA
+
+    path = tmp_path / "taskedin.db"
+    connection = sqlite3.connect(path)
+    connection.executescript(SCHEMA)
+    connection.execute("INSERT INTO TaskStates VALUES (2, 'Completed')")
+    connection.execute(
+        "INSERT INTO TaskGroups VALUES (1, 'alice work', 'd', NULL, "
+        "'2019-06-25 09:00:00', NULL, NULL, 'alice', NULL, NULL, 0)"
+    )
+    connection.execute(
+        "INSERT INTO TaskGroups VALUES (2, 'bassem work', 'd', NULL, "
+        "'2019-06-25 09:00:00', NULL, NULL, 'bassem', NULL, NULL, 0)"
+    )
+    connection.commit()
+    connection.close()
+    return str(path)
+
+
+def test_evidence_the_asker_cannot_see_is_refused(small_database):
+    """Scores zero recall, which reads as a retrieval failure rather than a test
+    set that asks somebody about records they were never entitled to."""
+    problems = validate_testset.check_against_database(
+        [entry(asking_user_id="bassem", evidence_task_ids=["1"])], small_database
+    )
+
+    assert any("not visible to bassem" in p for p in problems)
+
+
+def test_a_privacy_question_naming_a_task_the_asker_may_see_is_refused(small_database):
+    """The worse of the two mistakes: it passes, and reports the privacy filter
+    working when nothing was ever withheld."""
+    problems = validate_testset.check_against_database(
+        [
+            entry(
+                id="q050",
+                category=QuestionCategory.PRIVACY,
+                asking_user_id="alice",
+                evidence_task_ids=[],
+                must_not_return_task_ids=["1"],
+            )
+        ],
+        small_database,
+    )
+
+    assert any("proves nothing" in p for p in problems)
+
+
+def test_a_consistent_test_set_passes_the_database_check(small_database):
+    problems = validate_testset.check_against_database(
+        [
+            entry(asking_user_id="alice", evidence_task_ids=["1"]),
+            entry(
+                id="q002",
+                category=QuestionCategory.PRIVACY,
+                asking_user_id="alice",
+                evidence_task_ids=[],
+                must_not_return_task_ids=["2"],
+            ),
+        ],
+        small_database,
+    )
+
+    assert problems == []

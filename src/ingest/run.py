@@ -20,6 +20,10 @@ from pathlib import Path
 from src.ingest import extract, indexer, pipeline, state
 from src.search import collection
 
+# Task groups read, built and indexed per batch. Small enough that memory stays flat
+# on an 8GB machine, large enough that the per-batch overhead does not dominate.
+DEFAULT_BATCH_SIZE = 500
+
 
 @dataclass
 class IngestionReport:
@@ -43,32 +47,58 @@ def run_ingestion(
     full_rebuild: bool = False,
     collection_name: str | None = None,
     record_state: bool = True,
+    batch_size: int = DEFAULT_BATCH_SIZE,
+    progress: bool = False,
 ) -> IngestionReport:
+    """Read, build and index, a batch of task groups at a time.
+
+    Batching is what makes the full data set possible rather than only a sample.
+    Reading every group and building every piece before indexing anything holds the
+    whole data set in memory at once: 165,838 groups produce roughly as many pieces,
+    and the machine runs out long before the end. Working in batches bounds memory
+    by batch_size instead, so a run of any length costs the same.
+    """
     started = time.monotonic()
     report = IngestionReport()
 
     client = collection.get_client()
     name = collection.create_collection(client, collection_name, recreate=full_rebuild)
-
-    tasks = source.tasks(since=since, limit=limit)
-    report.tasks_read = len(tasks)
-    if not tasks:
-        report.seconds = time.monotonic() - started
-        return report
-
-    task_ids = [t.task_id for t in tasks]
     chat_provider = chat_source or source
-    chat_by_task = chat_provider.chat_for_tasks(task_ids)
 
-    all_pieces = []
-    for task in tasks:
-        all_pieces.extend(pipeline.build_pieces_for_task(task, chat_by_task.get(task.task_id, [])))
+    offset = 0
+    while limit is None or report.tasks_read < limit:
+        want = batch_size if limit is None else min(batch_size, limit - report.tasks_read)
+        tasks = source.tasks(since=since, limit=want, offset=offset)
+        if not tasks:
+            break
 
-    report.pieces_built = len(all_pieces)
-    report.pieces_indexed = indexer.index_pieces(client, all_pieces, name)
+        chat_by_task = chat_provider.chat_for_tasks([t.task_id for t in tasks])
+
+        pieces = []
+        for task in tasks:
+            pieces.extend(pipeline.build_pieces_for_task(task, chat_by_task.get(task.task_id, [])))
+
+        report.tasks_read += len(tasks)
+        report.pieces_built += len(pieces)
+        report.pieces_indexed += indexer.index_pieces(client, pieces, name)
+        offset += len(tasks)
+
+        if progress:
+            rate = report.tasks_read / max(time.monotonic() - started, 1e-9)
+            print(
+                f"  {report.tasks_read} groups, {report.pieces_indexed} pieces, "
+                f"{rate:.1f} groups/s",
+                flush=True,
+            )
+
+        # A short final batch means the source is exhausted, so stop rather than
+        # asking for another empty page.
+        if len(tasks) < want:
+            break
+
     report.seconds = time.monotonic() - started
 
-    if record_state:
+    if record_state and report.tasks_read:
         state.record_run(report.pieces_indexed, report.tasks_read, report.seconds)
 
     return report
@@ -93,6 +123,13 @@ def _load_field_map(value: str | None) -> dict[str, str]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run the TaskedIn chatbot ingestion pipeline")
+    parser.add_argument("--taskedin-db", help="The loaded TaskedIn database, e.g. data/taskedin.db")
+    parser.add_argument(
+        "--include-reporters",
+        action="store_true",
+        help="Treat being a reporter on a task as granting read access. Off by default; "
+        "see docs/phase0-data-summary.md question 1",
+    )
     parser.add_argument("--tasks-file", help="Task export: JSON, JSONL, CSV, TSV, or Excel")
     parser.add_argument("--chat-file", help="Chat export, same formats")
     parser.add_argument(
@@ -112,20 +149,36 @@ def main() -> None:
         help="Delete and recreate the collection before loading",
     )
     parser.add_argument("--collection", help="Override the collection name")
+    parser.add_argument(
+        "--batch-size",
+        type=int,
+        default=DEFAULT_BATCH_SIZE,
+        help=f"Task groups per batch (default {DEFAULT_BATCH_SIZE}). Bounds memory: "
+        "a full run costs the same as a small one",
+    )
+    parser.add_argument(
+        "--progress", action="store_true", help="Report progress after every batch"
+    )
     args = parser.parse_args()
 
-    if not args.tasks_file:
+    if not args.taskedin_db and not args.tasks_file:
         parser.error(
-            "--tasks-file is required until the task database connection is configured; "
-            "see src/ingest/extract.py for the database and Firebase sources"
+            "give either --taskedin-db (the loaded TaskedIn database) or --tasks-file "
+            "(a flat export). Load a SQL Server dump first with "
+            "python -m scripts.load_sqlserver_dump"
         )
 
-    source = extract.FileSource(
-        args.tasks_file,
-        args.chat_file,
-        field_map=_load_field_map(args.field_map),
-        chat_field_map=_load_field_map(args.chat_field_map),
-    )
+    if args.taskedin_db:
+        from src.ingest.taskedin import TaskedInSource
+
+        source = TaskedInSource(args.taskedin_db, include_reporters=args.include_reporters)
+    else:
+        source = extract.FileSource(
+            args.tasks_file,
+            args.chat_file,
+            field_map=_load_field_map(args.field_map),
+            chat_field_map=_load_field_map(args.chat_field_map),
+        )
     since = datetime.fromisoformat(args.since) if args.since else None
 
     report = run_ingestion(
@@ -134,6 +187,8 @@ def main() -> None:
         limit=args.limit,
         full_rebuild=args.full_rebuild,
         collection_name=args.collection,
+        batch_size=args.batch_size,
+        progress=args.progress,
     )
     print(report.summary())
 

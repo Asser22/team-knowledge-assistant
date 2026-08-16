@@ -91,3 +91,59 @@ def test_can_see_task_follows_the_stated_rule():
     assert can_see_task("user_carla", "user_alice", ["user_carla"])
     assert not can_see_task("user_bassem", "user_alice", ["user_carla"])
     assert not can_see_task("", "user_alice", ["user_alice"])
+
+
+def test_deleted_task_groups_are_excluded_by_the_permission_condition_itself():
+    """Not left to the generated query.
+
+    The model is told to exclude soft-deleted rows and mostly does. "Mostly" is the
+    standard we refuse for the permission check, and for the same reason: a deleted
+    group counted is a wrong number and a disclosure of work that was withdrawn.
+    Measured on the real data, leaving it to the model let 15 deleted groups into
+    one identity's completed-task count.
+    """
+    condition = sql_permission_condition("4352")
+
+    assert "IsDeleted" in condition
+    assert "TaskGroups.IsDeleted = 0 OR TaskGroups.IsDeleted IS NULL" in condition
+
+
+def test_a_deleted_group_is_not_counted_even_when_the_query_forgets():
+    """End to end, against a database, with a query that omits the filter."""
+    from sqlalchemy import text as sql_text
+
+    from tests.fixtures.build_test_db import build_test_db
+
+    engine = build_test_db()
+    with engine.begin() as connection:
+        connection.execute(sql_text("UPDATE TaskGroups SET IsDeleted = 1 WHERE Id = 'T-1001'"))
+
+    from src.sql import counting
+
+    forgetful = "SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups"
+    result = counting.answer_counting_question(
+        engine, "how many tasks?", "user_alice", generated_sql=forgetful
+    )
+
+    with engine.connect() as connection:
+        still_there = connection.execute(
+            sql_text("SELECT COUNT(*) FROM TaskGroups WHERE IsDeleted = 1")
+        ).scalar()
+
+    assert still_there == 1, "the fixture should still hold the deleted row"
+    assert result.succeeded
+    visible_ids = {"T-1001"}
+    assert result.single_number is not None
+    # The deleted group must not be in the total, though the query never said so.
+    with engine.connect() as connection:
+        undeleted = connection.execute(
+            sql_text(
+                "SELECT COUNT(DISTINCT Id) FROM TaskGroups WHERE (IsDeleted = 0 OR "
+                "IsDeleted IS NULL) AND (TaskGroupCreatorId = 'user_alice' OR Id IN "
+                "(SELECT TaskGroupId FROM Tasks WHERE AssigneeId = 'user_alice'))"
+            )
+        ).scalar()
+    assert result.single_number == undeleted, (
+        f"counted {result.single_number}, expected {undeleted}; a deleted group "
+        f"leaked in through a query that omitted the filter ({visible_ids})"
+    )

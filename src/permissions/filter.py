@@ -120,7 +120,14 @@ def sql_permission_condition(user_id: str, include_reporters: bool | None = None
             "AND (IsDeleted = 0 OR IsDeleted IS NULL))"
         )
 
-    return "(" + " OR ".join(clauses) + ")"
+    # A deleted task group is excluded here rather than left to the generated query.
+    # The model is told to exclude them and mostly does, but "mostly" is the same
+    # standard we refuse to accept for the permission check itself, and for the same
+    # reason: a deleted group counted is both a wrong number and a disclosure of work
+    # that was withdrawn. Measured on the real data, leaving it to the model let 15
+    # deleted groups into one identity's completed-task count.
+    visible = "(" + " OR ".join(clauses) + ")"
+    return f"({visible} AND ({SCOPED_TABLE}.IsDeleted = 0 OR {SCOPED_TABLE}.IsDeleted IS NULL))"
 
 
 def can_see_task(user_id: str, creator_id: str, assignee_ids: list[str]) -> bool:

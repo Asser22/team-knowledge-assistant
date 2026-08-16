@@ -1,5 +1,6 @@
 .PHONY: help setup hooks check test test-all test-privacy test-safety lint format \
-        services services-stop ingest-fixtures serve demo eval compare-models summarise validate-testset clean
+        services services-stop ingest-fixtures serve demo eval compare-models summarise validate-testset clean \
+        load-data ingest-poc ingest-full check-index demo-poc
 
 PYTHON := .venv/bin/python
 PYTEST := .venv/bin/pytest
@@ -17,6 +18,14 @@ help:
 	@echo "lint             ruff check"
 	@echo "format           ruff format"
 	@echo "ingest-fixtures  load the synthetic fixtures into Qdrant"
+	@echo ""
+	@echo "  the real data:"
+	@echo "load-data        convert the SQL Server dump into data/taskedin.db"
+	@echo "ingest-poc       index the 400 group demonstration slice (about 2 minutes)"
+	@echo "ingest-full      index everything, with progress (about 6 hours)"
+	@echo "check-index      check the Phase 2 gate against what is actually indexed"
+	@echo "demo-poc         the demonstration on real data; ANSWERS=1 to generate answers"
+	@echo ""
 	@echo "serve            run the API on port 8000"
 	@echo "demo             end to end demonstration against the fixtures"
 	@echo "eval             run the evaluation, needs LABEL=\"what changed\""
@@ -80,6 +89,28 @@ serve:
 demo:
 	$(PYTHON) -m scripts.demo
 
+# The real data. DB and COLLECTION can be overridden; the defaults are what the
+# documentation refers to.
+DB ?= data/taskedin.db
+COLLECTION ?= taskedin_poc
+
+load-data:
+	$(PYTHON) -m scripts.load_sqlserver_dump
+
+ingest-poc:
+	$(PYTHON) -m src.ingest.run --taskedin-db $(DB) \
+		--limit 400 --collection $(COLLECTION) --full-rebuild
+
+ingest-full:
+	$(PYTHON) -m src.ingest.run --taskedin-db $(DB) \
+		--collection taskedin_full --full-rebuild --progress
+
+check-index:
+	$(PYTHON) -m scripts.check_index --collection $(COLLECTION)
+
+demo-poc:
+	$(PYTHON) -m scripts.demo_poc --collection $(COLLECTION) $(if $(ANSWERS),--with-answers,)
+
 eval:
 	@test -n "$(LABEL)" || (echo "usage: make eval LABEL=\"what changed\"" && exit 1)
 	$(PYTHON) eval/run_eval.py --label "$(LABEL)"
@@ -93,7 +124,7 @@ summarise:
 	$(PYTHON) eval/summarise.py --final "$(FINAL)" $(if $(BASELINE),--baseline "$(BASELINE)",)
 
 validate-testset:
-	$(PYTHON) eval/validate_testset.py
+	$(PYTHON) eval/validate_testset.py $(if $(wildcard $(DB)),--database $(DB),)
 
 clean:
 	find . -type d -name __pycache__ -prune -exec rm -rf {} +
