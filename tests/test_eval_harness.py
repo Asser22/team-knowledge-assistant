@@ -360,3 +360,36 @@ def test_a_consistent_test_set_passes_the_database_check(small_database):
     )
 
     assert problems == []
+
+
+# --- Routing accuracy ---
+# Added because a misroute is invisible in every other measure. One real question,
+# "did the 3D render finish", was answered with a count of 7,891 and a fragment of
+# SQL. It scored as a wrong answer, and nothing said routing was the cause.
+
+
+def test_a_counting_question_answered_by_counting_scores_one():
+    entry_ = entry(id="q100", category=QuestionCategory.COUNTING, expected_number=5,
+                   verification_query="SELECT 1", evidence_task_ids=[])
+    assert run_eval.expected_route_for(entry_) == "counting"
+
+
+def test_every_other_category_should_reach_search():
+    for category in (QuestionCategory.SEARCH, QuestionCategory.TIME,
+                     QuestionCategory.PRIVACY, QuestionCategory.UNANSWERABLE):
+        entry_ = entry(id="q101", category=category)
+        assert run_eval.expected_route_for(entry_) == "search"
+
+
+def test_routing_is_scored_correct_when_both_paths_ran():
+    """"both" reaches the right path along with another, which is not a misroute."""
+    assert run_eval.routing_score("both", "search") == 1.0
+    assert run_eval.routing_score("both", "counting") == 1.0
+
+
+def test_a_search_question_answered_by_counting_scores_zero():
+    assert run_eval.routing_score("counting", "search") == 0.0
+
+
+def test_a_counting_question_answered_by_search_scores_zero():
+    assert run_eval.routing_score("search", "counting") == 0.0

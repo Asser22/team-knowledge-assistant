@@ -108,7 +108,12 @@ def answer_counting_question(
 
         raise
 
-    result.criteria = describe_criteria(question, limited)
+    # Described from the query as written, not the scoped one. The scoped version
+    # carries the permission subquery, and taking its WHERE clause put the whole of
+    # it — ":permitted_user_id", the assignee subquery, the closing parentheses —
+    # into the sentence shown beside the number. The person asking gains nothing
+    # from reading our permission internals, and it is always applied anyway.
+    result.criteria = describe_criteria(question, checked)
     return result
 
 

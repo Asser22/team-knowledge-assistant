@@ -176,3 +176,32 @@ def test_a_query_naming_a_column_that_does_not_exist_is_a_rejection_not_a_crash(
 
     assert not result.succeeded
     assert result.single_number is None
+
+
+def test_the_criteria_shown_do_not_contain_the_permission_internals():
+    """The sentence beside the number is for the person asking, not for us.
+
+    Taken from the scoped query, it read: "Counted using:
+    (TaskGroups.TaskGroupCreatorId = :permitted_user_id OR TaskGroups.Id IN (SELECT
+    TaskGroupId FROM Tasks WHERE AssigneeId = :permitted_user_id ...". That is our
+    permission filter, which is always applied and which they cannot act on.
+    """
+    engine = build_test_db()
+
+    result = counting.answer_counting_question(
+        engine,
+        "how many tasks did we complete?",
+        "user_alice",
+        generated_sql=(
+            "SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups "
+            "JOIN Tasks t ON t.TaskGroupId = TaskGroups.Id "
+            "JOIN TaskStates s ON s.Id = t.TaskStateId WHERE s.Title = 'Completed'"
+        ),
+    )
+
+    assert result.succeeded
+    assert result.criteria
+    for internal in (":permitted_user_id", "TaskGroupCreatorId", "AssigneeId", "SELECT"):
+        assert internal not in result.criteria, f"{internal!r} leaked into what the user sees"
+    # It should still say what was counted.
+    assert "Completed" in result.criteria

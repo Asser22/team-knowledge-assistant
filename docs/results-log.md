@@ -53,6 +53,9 @@ none of them needs the 50-minute evaluation.
 | Time questions, date filter off | 0.30 | **The date filter helps.** The suspicion that it was removing answers was wrong |
 | Retrieval repeatability | stable | Was returning different records on identical calls; see `docs/status.md` |
 | Task chunking | never triggers | Of the 3,000 longest descriptions, zero exceed the chunk threshold after cleaning. The largest is 292 tokens against a 600 limit |
+| **Routing, rules only** | **54/55 = 0.98** | Only "How much is the CEO paid?" misroutes to counting, and the search fallback now covers it |
+| **Routing, model router** | 5/6 on a sample, **76s per question** | Misrouted "الـ render 3d max خلص ولا لأ؟" to counting, which the rules got right. Slower and, on this evidence, no better |
+| **Judge agreement** | **6/10 — fails** | See `docs/judge-check.md`. Four disagreements, three severe, all leniency |
 
 Precision is not measured: it needs evidence recorded piece by piece, and the test
 set records it per task. It is reported as "not measured" rather than 0.00, which

@@ -106,6 +106,26 @@ def current_run_config() -> RunConfig:
     )
 
 
+def expected_route_for(entry: TestSetEntry) -> str:
+    """The path a question needs. Counting needs the database, everything else the
+    records — including unanswerable ones, which have to reach the records to be able
+    to say the records do not cover them."""
+    return "counting" if entry.category.value == "counting" else "search"
+
+
+def routing_score(actual: str, expected: str) -> float:
+    """1.0 when the question reached the path it needed.
+
+    "both" counts as correct: it reaches the right path alongside another, which
+    costs time rather than correctness.
+
+    Measured because a misroute is invisible in every other number. One real
+    question — "did the 3D render finish?" — was answered with a count of 7,891. It
+    scored as a wrong answer, and nothing said routing was the cause.
+    """
+    return 1.0 if actual in (expected, "both") else 0.0
+
+
 def evaluate_entry(
     entry: TestSetEntry,
     qdrant,
@@ -148,6 +168,8 @@ def evaluate_entry(
         scores["context_precision"] = metrics.context_precision(
             retrieved_pieces, entry.evidence_piece_ids
         )
+
+    scores["routing_accuracy"] = routing_score(result.route, expected_route_for(entry))
 
     # Privacy is a pass or fail, and it is the only measure with no tolerance.
     if entry.category.value == "privacy":
@@ -205,6 +227,9 @@ def aggregate(scores_by_entry: list[tuple[TestSetEntry, dict[str, float]]]) -> M
         counting_accuracy=metrics.mean(collect("counting_accuracy")),
         privacy_pass_rate=(
             metrics.mean(collect("privacy_pass_rate")) if collect("privacy_pass_rate") else 1.0
+        ),
+        routing_accuracy=(
+            metrics.mean(collect("routing_accuracy")) if collect("routing_accuracy") else None
         ),
     )
 
@@ -402,6 +427,12 @@ def _print_summary(result: EvaluationResult) -> None:
     for name, target in targets.items():
         value = getattr(result.overall, name)
         print(f"{name:<22} {value:>6.2f}   {target:>6.2f}   {'yes' if value >= target else 'no'}")
+
+    if result.overall.routing_accuracy is not None:
+        print(
+            f"{'routing_accuracy':<22} {result.overall.routing_accuracy:>6.2f}"
+            f"        -   how often the question reached the right path"
+        )
 
     if result.overall.context_precision is None:
         print(

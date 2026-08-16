@@ -236,6 +236,10 @@ class MetricSet(BaseModel):
     answer_correctness: float = 0.0
     counting_accuracy: float = 0.0
     privacy_pass_rate: float = 1.0
+    # How often the question reached the right path. Not in the design's metric list,
+    # added because a misroute is invisible in the others: a search question answered
+    # with a count scores as a wrong answer, and nothing says the cause was routing.
+    routing_accuracy: float | None = None
 
 
 class EvaluationResult(BaseModel):

@@ -23,6 +23,7 @@ METRICS = [
     "answer_correctness",
     "counting_accuracy",
     "privacy_pass_rate",
+    "routing_accuracy",
 ]
 
 
