@@ -66,7 +66,15 @@ Rules that matter for counting:
   work stopped. When a question says closed, finished, or done, use 'Completed'.
 
   DATES. Use StartDate for when a task happened. There is a CreationDate column but
-  it is empty on a third of rows and must not be used.
+  it is empty on a third of rows and must not be used. Compare with a half-open
+  range, StartDate >= start AND StartDate < the day after the end. The stored values
+  look like '2019-04-08T23:20:00.0000000', so an equality test against a plain date
+  never matches anything.
+
+  ONLY FILTER BY STATE WHEN THE QUESTION ASKS. "How many tasks started in 2019" is
+  about every task in that period, whatever state it is in. Adding a state filter
+  the question did not ask for silently answers a narrower question, and the number
+  looks just as convincing.
 
   DELETED ROWS. Always exclude them: (IsDeleted = 0 OR IsDeleted IS NULL) on every
   table you read.
@@ -83,13 +91,13 @@ Question: كام تاسك خلصت؟
 SQL: SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups JOIN Tasks t ON t.TaskGroupId = TaskGroups.Id JOIN TaskStates s ON s.Id = t.TaskStateId WHERE s.Title = 'Completed' AND (t.IsDeleted = 0 OR t.IsDeleted IS NULL) AND (TaskGroups.IsDeleted = 0 OR TaskGroups.IsDeleted IS NULL)
 
 Question: How many tasks did we complete in 2025?
-SQL: SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups JOIN Tasks t ON t.TaskGroupId = TaskGroups.Id JOIN TaskStates s ON s.Id = t.TaskStateId WHERE s.Title = 'Completed' AND TaskGroups.StartDate >= '2025-01-01' AND TaskGroups.StartDate < '2026-01-01' AND (TaskGroups.IsDeleted = 0 OR TaskGroups.IsDeleted IS NULL)
+SQL: SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups JOIN Tasks t ON t.TaskGroupId = TaskGroups.Id JOIN TaskStates s ON s.Id = t.TaskStateId WHERE s.Title = 'Completed' AND (t.IsDeleted = 0 OR t.IsDeleted IS NULL) AND TaskGroups.StartDate >= '2025-01-01' AND TaskGroups.StartDate < '2026-01-01' AND (TaskGroups.IsDeleted = 0 OR TaskGroups.IsDeleted IS NULL)
 
 Question: List my tasks that are still new
-SQL: SELECT TaskGroups.Id, TaskGroups.Title, TaskGroups.StartDate FROM TaskGroups JOIN Tasks t ON t.TaskGroupId = TaskGroups.Id JOIN TaskStates s ON s.Id = t.TaskStateId WHERE s.Title = 'New' AND (TaskGroups.IsDeleted = 0 OR TaskGroups.IsDeleted IS NULL)
+SQL: SELECT TaskGroups.Id, TaskGroups.Title, TaskGroups.StartDate FROM TaskGroups JOIN Tasks t ON t.TaskGroupId = TaskGroups.Id JOIN TaskStates s ON s.Id = t.TaskStateId WHERE s.Title = 'New' AND (t.IsDeleted = 0 OR t.IsDeleted IS NULL) AND (TaskGroups.IsDeleted = 0 OR TaskGroups.IsDeleted IS NULL)
 
 Question: عندي كام تاسك متأخرة؟
-SQL: SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups JOIN Tasks t ON t.TaskGroupId = TaskGroups.Id JOIN TaskStates s ON s.Id = t.TaskStateId WHERE TaskGroups.EndDate < CURRENT_DATE AND s.Title NOT IN ('Completed','Ended','Cancelled') AND (TaskGroups.IsDeleted = 0 OR TaskGroups.IsDeleted IS NULL)
+SQL: SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups JOIN Tasks t ON t.TaskGroupId = TaskGroups.Id JOIN TaskStates s ON s.Id = t.TaskStateId WHERE (t.IsDeleted = 0 OR t.IsDeleted IS NULL) AND TaskGroups.EndDate < CURRENT_DATE AND s.Title NOT IN ('Completed','Ended','Cancelled') AND (TaskGroups.IsDeleted = 0 OR TaskGroups.IsDeleted IS NULL)
 
 Question: How many tasks is each person assigned?
 SQL: SELECT t.AssigneeId, COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups JOIN Tasks t ON t.TaskGroupId = TaskGroups.Id WHERE (t.IsDeleted = 0 OR t.IsDeleted IS NULL) AND (TaskGroups.IsDeleted = 0 OR TaskGroups.IsDeleted IS NULL) GROUP BY t.AssigneeId
@@ -99,6 +107,12 @@ SQL: SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups WHERE TaskGroups.TaskG
 
 Question: How many tasks are assigned to me?
 SQL: SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups JOIN Tasks t ON t.TaskGroupId = TaskGroups.Id WHERE t.AssigneeId = :permitted_user_id AND (t.IsDeleted = 0 OR t.IsDeleted IS NULL) AND (TaskGroups.IsDeleted = 0 OR TaskGroups.IsDeleted IS NULL)
+
+Question: كام تاسك ليا بدأت في 2019؟
+SQL: SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups WHERE TaskGroups.StartDate >= '2019-01-01' AND TaskGroups.StartDate < '2020-01-01' AND (TaskGroups.IsDeleted = 0 OR TaskGroups.IsDeleted IS NULL)
+
+Question: How many tasks started in March 2025?
+SQL: SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups WHERE TaskGroups.StartDate >= '2025-03-01' AND TaskGroups.StartDate < '2025-04-01' AND (TaskGroups.IsDeleted = 0 OR TaskGroups.IsDeleted IS NULL)
 """
 
 

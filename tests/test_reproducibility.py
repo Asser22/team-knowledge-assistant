@@ -146,3 +146,80 @@ def test_model_comparison_results_are_prefixed_and_also_never_overwrite(tmp_path
 
     assert "model-gemma3-12b" in first.name
     assert first != second
+
+
+# --- Fusion determinism ---
+# Dense and sparse search are each perfectly repeatable. Qdrant's own RRF was not:
+# most documents appear in only one of the two lists, so their fused scores are
+# equal, and the tie-break at the top-k boundary chose different documents on
+# different calls. The same question returned a matching record in three runs out of
+# five. Retrieval that is not repeatable makes every measurement noisy and an
+# improvement of a few points indistinguishable from the noise.
+
+
+def _point(point_id: str):
+    from types import SimpleNamespace
+
+    return SimpleNamespace(
+        id=point_id,
+        payload={
+            "text_for_search": f"text {point_id}",
+            "text_for_display": f"text {point_id}",
+            "source_type": "task",
+            "task_id": point_id,
+            "creator_id": "u1",
+            "assignee_ids": [],
+            "timestamp": "2019-01-01T00:00:00",
+            "author_id": None,
+            "task_status": "New",
+            "parent_ref": f"task:{point_id}",
+            "original_ref": f"task_db:{point_id}",
+            "message_ids": [],
+            "confidence": 1.0,
+        },
+        score=0.5,
+    )
+
+
+def test_fusion_is_repeatable_when_every_score_ties():
+    """The hard case: two lists sharing nothing, so every fused score is identical."""
+    from src.search.retrieve import _fuse_rrf
+
+    dense = [_point(p) for p in ("d1", "d2", "d3")]
+    sparse = [_point(p) for p in ("s1", "s2", "s3")]
+
+    orderings = {tuple(p.piece_id for p in _fuse_rrf(dense, sparse, limit=3)) for _ in range(20)}
+
+    assert len(orderings) == 1, f"fusion returned {len(orderings)} different orderings"
+
+
+def test_a_document_found_by_both_searches_outranks_one_found_by_either():
+    """The point of fusing at all."""
+    from src.search.retrieve import _fuse_rrf
+
+    both = _point("shared")
+    dense = [_point("d1"), both]
+    sparse = [_point("s1"), _point("shared")]
+
+    top = _fuse_rrf(dense, sparse, limit=3)
+
+    assert top[0].piece_id == "shared"
+
+
+def test_rank_order_within_a_list_is_respected():
+    from src.search.retrieve import _fuse_rrf
+
+    dense = [_point("first"), _point("second"), _point("third")]
+
+    fused = _fuse_rrf(dense, [], limit=3)
+
+    assert [p.piece_id for p in fused] == ["first", "second", "third"]
+
+
+def test_the_limit_is_honoured():
+    from src.search.retrieve import _fuse_rrf
+
+    dense = [_point(f"d{i}") for i in range(10)]
+    sparse = [_point(f"s{i}") for i in range(10)]
+
+    assert len(_fuse_rrf(dense, sparse, limit=5)) == 5

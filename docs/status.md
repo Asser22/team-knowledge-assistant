@@ -171,6 +171,34 @@ anticipate:
 Not yet measured, because the indexed slice is the oldest data and contains only 326
 repeated titles. It should be measured on a recent slice before anyone tunes it.
 
+## Retrieval was not repeatable, which made every measurement noisy
+
+Found by checking, not by anything failing. The same question, asked five times with
+everything else identical, returned a matching record in three runs and missed it in
+two.
+
+Not the embedding model: the same query embeds to a byte-identical vector every
+time. Not the index: dense search alone and sparse search alone are each perfectly
+repeatable. **It was the fusion.** Most documents are found by only one of the two
+searches, so their reciprocal-rank scores are exactly equal, and the tie-break at
+the top-k boundary chose different documents on different calls.
+
+The two halves are now fetched separately and fused in `src/search/retrieve.py`,
+where the tie-break is defined (by piece id — arbitrary but fixed) rather than
+incidental. Verified stable across repeated runs, with tests covering the case where
+every score ties.
+
+This matters more than it sounds. An improvement of a few points cannot be told
+apart from noise if the baseline moves on its own, and ground rule 1 is to measure
+before and after every change. **The earlier 0.70 → 0.75 improvement was measured
+under this noise and should be treated as approximate.**
+
+Measured after the fix: **retrieval recall 0.919** across the 37 search and time
+questions, against a target of 0.80. That is the retrieval layer alone. The
+evaluation's `context_recall` of 0.75 is measured through the answer's citations, so
+the gap between the two is content that was retrieved and then not cited — which is
+worth investigating on its own.
+
 ## The re-ranker is fine. This machine is not. Every re-ranking result measured here is void
 
 Measured 16 August 2026, and it changes how the earlier notes about re-ranking

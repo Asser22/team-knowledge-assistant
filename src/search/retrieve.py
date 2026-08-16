@@ -257,6 +257,16 @@ def _hybrid_search(
     sparse_limit = config.get("retrieval", "sparse_limit", default=40)
     candidate_limit = config.get("retrieval", "candidates_for_rerank", default=20)
 
+    # How hard the index looks before settling. Left to its default, the graph search
+    # explores a small neighbourhood, and with a restrictive permission filter the
+    # part it explores varies between calls: the same question returned a matching
+    # record in three runs out of five. Retrieval that is not repeatable makes every
+    # measurement noisy, and an improvement of a few points indistinguishable from
+    # the noise. Searching harder costs milliseconds at this scale and settles it.
+    search_params = models.SearchParams(
+        hnsw_ef=config.get("retrieval", "search_ef", default=256)
+    )
+
     if not use_hybrid:
         response = client.query_points(
             collection_name=collection_name,
@@ -264,30 +274,73 @@ def _hybrid_search(
             using="dense",
             query_filter=query_filter,
             limit=candidate_limit,
+            search_params=search_params,
             with_payload=True,
         )
         return [RetrievedPiece.from_point(point) for point in response.points]
 
-    response = client.query_points(
+    # The two halves are fetched separately and fused here rather than by Qdrant.
+    # Each half is perfectly repeatable on its own; Qdrant's own RRF was not. Most
+    # documents appear in only one of the two lists, so their fused scores are equal,
+    # and the tie-break at the top-k boundary decided different documents on
+    # different calls — the same question returned a matching record in three runs
+    # out of five. Fusing here lets the tie-break be defined instead of incidental.
+    dense_hits = client.query_points(
         collection_name=collection_name,
-        prefetch=[
-            models.Prefetch(query=embedding.dense, using="dense", limit=dense_limit),
-            models.Prefetch(
-                query=models.SparseVector(
-                    indices=list(embedding.sparse.keys()),
-                    values=list(embedding.sparse.values()),
-                ),
-                using="sparse",
-                limit=sparse_limit,
-            ),
-        ],
-        query=models.FusionQuery(fusion=models.Fusion.RRF),
+        query=embedding.dense,
+        using="dense",
         query_filter=query_filter,
-        limit=candidate_limit,
+        limit=dense_limit,
+        search_params=search_params,
         with_payload=True,
-    )
+    ).points
+    sparse_hits = client.query_points(
+        collection_name=collection_name,
+        query=models.SparseVector(
+            indices=list(embedding.sparse.keys()),
+            values=list(embedding.sparse.values()),
+        ),
+        using="sparse",
+        query_filter=query_filter,
+        limit=sparse_limit,
+        with_payload=True,
+    ).points
 
-    return [RetrievedPiece.from_point(point) for point in response.points]
+    return _fuse_rrf(dense_hits, sparse_hits, candidate_limit)
+
+
+# The constant from the reciprocal rank fusion paper, and what Qdrant uses. It damps
+# the difference between the top few ranks so one confident list cannot dominate.
+RRF_K = 60
+
+
+def _fuse_rrf(dense_hits, sparse_hits, limit: int) -> list[RetrievedPiece]:
+    """Reciprocal rank fusion with a defined tie-break.
+
+    Ties are the normal case, not the exception: a document found by only one of the
+    two searches scores 1/(k+rank) from that one alone, so any two documents at the
+    same rank in different lists score identically. Breaking those ties by piece id
+    is arbitrary but fixed, which is the property that matters — the same question
+    must return the same records every time, or no measurement can be compared with
+    another.
+    """
+    scores: dict[str, float] = {}
+    points: dict[str, object] = {}
+
+    for hits in (dense_hits, sparse_hits):
+        for rank, point in enumerate(hits):
+            key = str(point.id)
+            scores[key] = scores.get(key, 0.0) + 1.0 / (RRF_K + rank + 1)
+            points.setdefault(key, point)
+
+    ordered = sorted(scores, key=lambda key: (-scores[key], key))[:limit]
+
+    fused = []
+    for key in ordered:
+        piece = RetrievedPiece.from_point(points[key])
+        piece.score = scores[key]
+        fused.append(piece)
+    return fused
 
 
 def _expand_with_surrounding(

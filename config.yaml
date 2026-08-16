@@ -18,6 +18,10 @@ retrieval:
   sparse_limit: 40
   fusion: rrf
   candidates_for_rerank: 20
+  # How hard the vector index looks before settling. The default explores a small
+  # neighbourhood, and with a permission filter applied the part it explores varied
+  # between identical calls, making retrieval unrepeatable. See docs/status.md.
+  search_ef: 256
   final_pieces: 5
   parent_pieces_each_side: 1
   # One switch per Phase 5 technique. Turn exactly one off at a time to measure

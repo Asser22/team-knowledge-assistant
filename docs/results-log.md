@@ -37,6 +37,22 @@ regardless of how good the other numbers are.
 | Date | Change | Recall | Precision | Grounded | Correct | Counting | Privacy | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 2026-08-16 | Baseline on real data | 0.70 | – | 0.80 | 0.50 | 0.62 | **1.00** | 55 real questions, 6,668 task groups. 2 counting questions crashed on a `[user_id]` placeholder |
+| 2026-08-16 | SQL placeholder fix | 0.75 | – | 0.83 | 0.55 | 0.70 | **1.00** | Both crashes fixed. Measured before retrieval was made repeatable, so treat the change as approximate |
+
+### Measured directly, not through a full run
+
+Cheap targeted measurements taken after the run above. Each isolates one thing, and
+none of them needs the 50-minute evaluation.
+
+| What | Result | Note |
+| --- | --- | --- |
+| **Counting accuracy** | **10/10 = 1.00** | Up from 0.70. All ten counting questions, run through the SQL path directly against the database |
+| **Retrieval recall** | **0.919** | The 37 search and time questions, measured at the retrieval layer. Target 0.80 |
+| Judge on refusals | 3/3 correct | Was 0/3. Re-judged the stored answers with the corrected prompt, so the system was not involved |
+| Time questions, date filter on | 0.40 | |
+| Time questions, date filter off | 0.30 | **The date filter helps.** The suspicion that it was removing answers was wrong |
+| Retrieval repeatability | stable | Was returning different records on identical calls; see `docs/status.md` |
+| Task chunking | never triggers | Of the 3,000 longest descriptions, zero exceed the chunk threshold after cleaning. The largest is 292 tokens against a 600 limit |
 
 Precision is not measured: it needs evidence recorded piece by piece, and the test
 set records it per task. It is reported as "not measured" rather than 0.00, which
@@ -74,11 +90,12 @@ decided by what retrieval returned, not by what any model said about it.
 
 Two categories are worth reading properly rather than as scores:
 
-**Time questions, recall 0.30.** The worst category by a distance, and the most
-likely to be a real defect rather than a small model. Date filtering narrows the
-candidate set before ranking, so a date parsed slightly wrong removes the answer
-entirely rather than ranking it lower. Worth measuring with `--set
-retrieval.use_date_filter=false` before assuming anything.
+**Time questions, recall 0.30. Now measured, and the suspicion was wrong.** The
+theory was that date filtering removed answers before ranking. Measured directly:
+recall is **0.40 with the filter on and 0.30 with it off**, so the filter helps.
+What actually fails is two questions where the right records are never retrieved at
+all, filter or no filter. That is a retrieval problem in a small category, not a
+date problem, and it needs the re-ranker — which cannot be measured on this machine.
 
 **Unanswerable questions, correctness 0.00.** Every one of them refused, which is
 the behaviour we want. The judge scored the refusals as wrong answers. Before
