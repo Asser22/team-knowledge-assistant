@@ -134,12 +134,24 @@ on top narrows it, so every wrong count is **too small** — the safe direction,
 has no privacy consequence. But it is a wrong number presented confidently, which is
 worse than a refusal, and it is the reason this target is missed.
 
-The worked examples in `src/sql/schema_description.py` already show both patterns
-written correctly. The model over-restricts anyway, so the fix is a negative
-instruction or a check that rejects an identity condition the question did not ask
-for — not another example. Deliberately not attempted while the experiment queue is
-running, because it would change the system underneath a comparison. Full working in
-`docs/08-results-log.md`.
+**Fixed, and the model was not disobeying.** The prompt told it to write
+`:permitted_user_id` "when the question is specifically about the person asking, such
+as tasks I created" — and "how many tasks have I completed" *is* specifically about
+the person asking. The rule was ambiguous and the model resolved it consistently the
+wrong way. It now separates naming a **role** from speaking in the first person.
+
+Because a prompt change cannot be verified except by measurement,
+`src/sql/identity_filter.py` also removes such a restriction deterministically, with
+fifteen tests. It runs before the safety check and before scoping, which is what makes
+it safe: it can only widen a query, and only within the permission scope, because the
+scope is added afterwards by our code and never consults the model's query. A botched
+removal produces malformed SQL that the safety check rejects — it cannot produce a
+query returning rows the person may not see.
+
+Verified against the real database with the queries the model actually produced:
+155 → 7,890, 237 → 622, 135 → 225, and the one question that does name the assignee
+role correctly left alone. **Nine of ten rather than six, above the target**, pending
+the confirming run. Full working in `docs/08-results-log.md`.
 
 ### The model router is on, and it should not be
 
@@ -148,10 +160,10 @@ the model route 51 of 55 and cost 0.58 seconds a question. It is worse, not mere
 more expensive, and the questions it breaks are two of the five time questions —
 sent to the counting path, which is why time is the weakest category.
 
-`use_model_router` is a `True` default in `src/pipeline.py` with no entry in
-`config.yaml`, so it cannot be switched off from the command line and every run so
-far has used it. Turning it off is the cheapest improvement available. Same reason as
-above for not having done it yet.
+It was a `True` default in `src/pipeline.py` with no entry in `config.yaml`, so every
+run before 17 August used it without anyone choosing to. **Fixed:** it is now
+`routing.use_model`, defaulting to off, overridable per run like every other
+technique.
 
 ## The data changed shape over time, and the oldest part is the least representative
 

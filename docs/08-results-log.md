@@ -39,6 +39,10 @@ regardless of how good the other numbers are.
 | 2026-08-16 | Baseline on real data | 0.70 | – | 0.80 | 0.50 | 0.62 | **1.00** | 55 real questions, 6,668 task groups. 2 counting questions crashed on a `[user_id]` placeholder |
 | 2026-08-16 | SQL placeholder fix | 0.75 | – | 0.83 | 0.55 | 0.70 | **1.00** | Both crashes fixed. Measured before retrieval was made repeatable, so treat the change as approximate |
 | 2026-08-17 | **Mac mini baseline, gemma3:12b** | **0.91** | – | **0.90** | **0.85** | 0.60 | **1.00** | Step 9 of the overnight queue, 28 min. Four of five targets met. The first run on the configured model, 100% on GPU. Routing accuracy 0.95. Counting fell from the 1.00 measured directly on the laptop — see below |
+| 2026-08-17 | Query rewriting on | 0.89 | – | 0.91 | 0.79 | 0.60 | **1.00** | Step 11, 30 min. Worse on recall and correctness, and costs a model call per question. **Keep off** |
+| 2026-08-17 | Keyword search off, dense only | 0.95 | – | 0.89 | 0.83 | 0.60 | **1.00** | Step 12, 38 min. Recall up, correctness down. The design did not expect this — see below |
+| 2026-08-17 | Parent expansion off | 0.91 | – | 0.90 | 0.85 | 0.60 | **1.00** | Step 13, 30 min. **No change in any measure, in any category** |
+| 2026-08-17 | Recency weighting at 0.1 | 0.91 | – | 0.90 | 0.83 | 0.60 | **1.00** | Step 14, 31 min. Costs correctness, gains nothing. Keep off on this corpus |
 | 2026-08-17 | Re-ranking on | **0.95** | – | **0.93** | 0.84 | 0.60 | **1.00** | Step 10, 70 min. **The first valid re-ranking measurement in this project** — every earlier one was void, see `docs/01-status.md`. Retrieval clearly better; the correctness change is judge noise, worked below |
 
 The mini changes what these numbers mean. gemma3:12b runs entirely on the GPU here
@@ -204,18 +208,56 @@ one, turn it off, run the evaluation, and compare against the run with everythin
 on. Every switch is recorded in the results file, so a run can always be
 reproduced.
 
-| Technique | Switch | Recall change | Correctness change | Kept? |
-| --- | --- | --- | --- | --- |
-| Keyword search combined with meaning search | `use_hybrid` | | | |
-| Re-ranking | `use_reranking` | | | |
-| Question rewriting | `use_query_rewriting` | | | |
-| Surrounding conversation | `use_parent_expansion` | | | |
-| Date filtering | `use_date_filter` | | | |
-| Adjusted splitting | `chunking.*` | | | |
+**Complete, 17 August 2026.** Every row measured on the mini with `gemma3:12b`,
+against the same 55 questions and the same 6,668 group index, changing one setting at
+a time from the baseline. Runs 28 to 38 minutes each.
 
-Date filtering should be judged on the time period category alone, and question
-rewriting on the Arabic categories, since that is where each is expected to help.
-The overall average will hide both.
+| Technique | Switch | Recall | Grounded | Correct | Verdict |
+| --- | --- | --- | --- | --- | --- |
+| Re-ranking **on** | `use_reranking` | **+0.04** | **+0.03** | −0.01 | **Keep on.** The clearest win in the set |
+| Keyword search **off**, dense only | `use_hybrid` | **+0.04** | −0.01 | −0.02 | **Undecided.** See below — it is the most surprising result here |
+| Question rewriting **on** | `use_query_rewriting` | −0.02 | +0.01 | **−0.05** | **Keep off.** It costs a model call per question and makes answers worse |
+| Surrounding conversation **off** | `use_parent_expansion` | 0.00 | −0.01 | 0.00 | **No measurable effect either way** |
+| Recency weighting at 0.1 | `recency_weight` | 0.00 | 0.00 | −0.02 | **Keep off**, on this corpus |
+| Date filtering **on** | `use_date_filter` | +0.10 on time questions | | | **Keep on.** Measured separately, 0.40 against 0.30 |
+| Adjusted splitting | `chunking.*` | not measured | | | Task chunking never triggers: the longest of 3,000 descriptions is 292 tokens against a 600 limit |
+
+### Turning off keyword search improves recall, which the design did not expect
+
+Design section 9 treats hybrid search as necessary for Arabic, on the reasoning that
+dense vectors miss exact rare strings. Dense-only retrieval scored **+0.04 recall**
+against the hybrid baseline — the same gain re-ranking produced — while costing 0.02
+of correctness and 0.01 of groundedness.
+
+The per-category numbers say where it came from, and they are the interesting part:
+
+| Category | Hybrid (baseline) | Dense only | Re-ranking on |
+| --- | --- | --- | --- |
+| search, Arabic | 1.00 | 1.00 | 1.00 |
+| search, English | 0.88 | **1.00** | **1.00** |
+| search, mixed | 0.88 | 0.88 | 0.88 |
+| time | 0.40 | **0.60** | **0.60** |
+
+**Dense-only and re-ranking improve exactly the same two categories by exactly the
+same amounts.** That is unlikely to be coincidence. The most plausible reading is that
+sparse retrieval is promoting weak lexical matches into the top five, and that
+re-ranking already removes them — in which case the two are one fix found twice, and
+combining them gains nothing over re-ranking alone. Re-ranking would then be the one
+to keep, because it costs recall nothing elsewhere and does not throw away exact
+matching that a larger or noisier corpus may need.
+
+That is a hypothesis, not a result. Step 6 of the second queue measures dense-only
+*with re-ranking on* and settles it. Nothing should be turned off in `config.yaml`
+until it has.
+
+### Parent expansion changed nothing at all
+
+Not a small effect: zero, in recall, groundedness and correctness, overall and in
+every category. On this corpus that is explicable — 1.11 pieces are produced per task
+group, so most pieces have no neighbours to expand into. It will matter when the chat
+export arrives, which is exactly the content it was built for. Left on, because the
+question worth asking is whether it can be dropped for the compute it costs, and step
+7 of the second queue asks it.
 
 ## Things that surprised us
 
