@@ -235,6 +235,20 @@ Two consequences, both now handled but neither yet measured at scale:
 
 The next measurement should be taken on a recent slice, not a larger old one.
 
+**A recent test set now exists.** `eval/testset-recent.json` holds 26 questions written
+against 2025 and 2026 records — the markup years — with two identities whose access is
+disjoint by query: 4362, whose work is product and marketing in Egyptian dialect, and
+11199, whose work is HR and KPI reporting in English. Every count is computed from the
+database rather than typed, every privacy question was confirmed unreadable by the
+asking identity, and every search question was confirmed readable. It does not meet the
+Phase 1 gate and is not meant to: that gate needs 50 questions and this is a supplement
+to the main set, aimed at one specific doubt. It is ignored by git for the same reason
+the main set is.
+
+Running it needs the full index, which queue one is building. The cleaner was
+confirmed on these records while writing them: descriptions that arrive as HTML with
+Arabic numeric character references come out as readable prose.
+
 ## Most of the corpus is the same handful of recurring tasks
 
 165,838 live task groups share only 14,394 distinct titles. 154,648 of them — 93% —

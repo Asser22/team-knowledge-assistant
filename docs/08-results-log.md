@@ -308,6 +308,46 @@ export arrives, which is exactly the content it was built for. Left on, because 
 question worth asking is whether it can be dropped for the compute it costs, and step
 7 of the second queue asks it.
 
+## A defect class with no name until now: metadata answered as content
+
+Found by the judge check on 17 August, on q026. It is worth separating from
+"the model got it wrong", because the fix is different.
+
+Asked "what is the last update on the mismon landing page?", where the records contain
+a task *asking* for that update and not the update itself, the system answered:
+
+> The last update for the mismon landing page was completed on 2019-07-10 [task_db:3308]
+
+That date is real. It is the **task's completion date**, presented as though it were
+the update the question asked about. Nothing was invented, the citation is genuine, and
+the sentence is confident. It is the record's metadata offered as an answer to a
+question the record does not answer.
+
+Why it is worth its own entry:
+
+- **Groundedness cannot catch it.** Every statement is supported by the cited record.
+  The verification pass removes statements the records do not support, and this one is
+  supported — it is just not an answer.
+- **The coverage heuristic cannot catch it.** `detect_coverage` reads the answer for
+  phrases like "does not contain". This answer contains no hedge, because the model was
+  not hedging. It would be classified `full`, correctly, and still be wrong.
+- **Only the judge caught it**, and only because a person was reading. It is exactly
+  the failure the judge check exists for.
+
+It is already covered as a regression case: q026 is in the test set with the correct
+answer recorded as "the records do not contain the reply itself", and every run scores
+it 0. So the measurement is honest. What did not exist until now is the diagnosis.
+
+**Not fixed, deliberately.** Three prompt changes are already queued for measurement in
+the second queue — the counting rule, the language rule, and the router — and a fourth
+simultaneous change would leave none of them attributable. A candidate fix is a rule
+distinguishing a record's dates and status from its content, but it should be written
+after the queued changes are measured, and it needs its own run.
+
+No unit test is possible for it without a language model, which is worth stating
+plainly: the assertion would have to be about generated text. The regression case in
+the test set and the judge check are the coverage.
+
 ## Things that surprised us
 
 Ground rule 6: when the data or the results are not what you expected, record it.

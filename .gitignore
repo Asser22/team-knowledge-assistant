@@ -41,6 +41,7 @@ logs/
 # working test set against the synthetic fixtures, so the harness can still be run by
 # anyone. See the README.
 eval/testset.json
+eval/testset-recent.json
 
 # Notes tied to one particular machine: moving the project, the overnight queue.
 # Operational rather than about the system, so they stay out of the repository.
