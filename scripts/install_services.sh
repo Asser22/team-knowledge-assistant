@@ -20,9 +20,15 @@
 #   com.taskedin.overnight-resume RunAtLoad — runs `overnight.sh --resume` once, which
 #                                 continues from logs/last-completed-step.txt and does
 #                                 nothing at all once the queue has finished
+#   com.taskedin.phase2           RunAtLoad — runs `phase2.sh`, which sleeps until
+#                                 queue one writes logs/queue-finished.txt and then
+#                                 applies the fixes and runs the second set of
+#                                 experiments. Armed early on purpose: the handover
+#                                 costs a minute rather than however long it takes
+#                                 somebody to notice the first queue ended.
 #
-# The queue is deliberately NOT KeepAlive. A step that fails for a real reason must
-# not be restarted in a loop, which would spend the night repeating it.
+# Neither queue is KeepAlive. A step that fails for a real reason must not be restarted
+# in a loop, which would spend the night repeating it.
 
 set -u
 cd "$(dirname "$0")/.." || exit 1
@@ -31,6 +37,7 @@ PROJECT=$PWD
 AGENTS="$HOME/Library/LaunchAgents"
 QDRANT_LABEL=com.taskedin.qdrant
 QUEUE_LABEL=com.taskedin.overnight-resume
+PHASE2_LABEL=com.taskedin.phase2
 QDRANT_BINARY="${QDRANT_BINARY:-$HOME/qdrant-native/qdrant}"
 
 # launchd cannot write into ~/Desktop: it is TCC protected, and an agent whose
@@ -41,7 +48,7 @@ LAUNCHD_LOGS="$HOME/Library/Logs"
 
 case "${1:-install}" in
   remove)
-    for label in "$QDRANT_LABEL" "$QUEUE_LABEL"; do
+    for label in "$QDRANT_LABEL" "$QUEUE_LABEL" "$PHASE2_LABEL"; do
       launchctl unload "$AGENTS/$label.plist" 2>/dev/null
       rm -f "$AGENTS/$label.plist"
       echo "removed $label"
@@ -122,6 +129,34 @@ printf 'qdrant: '; curl -sf -m 5 http://localhost:6333/readyz >/dev/null && echo
 launchctl unload "$AGENTS/$QUEUE_LABEL.plist" 2>/dev/null
 launchctl load "$AGENTS/$QUEUE_LABEL.plist"
 echo "queue:  loaded, resuming from step $(( $(cat logs/last-completed-step.txt 2>/dev/null || echo 0) + 1 ))"
+
+# ---------------------------------------------------------------- phase 2
+cat >"$AGENTS/$PHASE2_LABEL.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
+  "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>$PHASE2_LABEL</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/usr/bin/caffeinate</string>
+    <string>-dimsu</string>
+    <string>/bin/bash</string>
+    <string>$PROJECT/scripts/phase2.sh</string>
+  </array>
+  <key>WorkingDirectory</key><string>$PROJECT</string>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><false/>
+  <key>StandardOutPath</key><string>$LAUNCHD_LOGS/taskedin-phase2.log</string>
+  <key>StandardErrorPath</key><string>$LAUNCHD_LOGS/taskedin-phase2.err</string>
+</dict>
+</plist>
+PLIST
+
+launchctl unload "$AGENTS/$PHASE2_LABEL.plist" 2>/dev/null
+launchctl load "$AGENTS/$PHASE2_LABEL.plist"
+echo "phase2: loaded, waiting for queue one to write logs/queue-finished.txt"
 
 echo
 echo "Both now survive this shell, this editor, and a reboot."

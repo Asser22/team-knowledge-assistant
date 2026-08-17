@@ -26,6 +26,15 @@ EXPERIMENTS=(
   "parent-expansion-off|parent expansion turned off"
   "recency-weight|recency weighting at 0.1"
   "full-volume|all 165,838 groups instead of 6,668"
+  # Phase 2. Each of these carries the two fixes, so it is compared against the
+  # queue-one baseline the same way: the difference includes the fixes, which is the
+  # point. fixed-baseline isolates them on their own.
+  "fixed-baseline|the counting and router fixes, retrieval unchanged"
+  "fixed-model-router-on|the fixes, with the model router forced back on"
+  "best-config|the chosen configuration: re-ranking on, rewriting off, both fixes"
+  "best-config-dense-only|the chosen configuration without sparse retrieval"
+  "best-config-no-parents|the chosen configuration without parent expansion"
+  "full-volume-best|the chosen configuration on all 165,838 groups"
 )
 
 # The newest results file for a label. The date prefix is the day the run finished,
