@@ -149,9 +149,58 @@ none of them needs the 50-minute evaluation.
 | **Routing, model router** | 5/6 on a sample, **76s per question** | Misrouted a mixed-language "is X finished or not?" question to counting, which the rules got right. Slower and, on this evidence, no better |
 | **Judge agreement** | **6/10 — fails** | See `docs/09-judge-check.md`. Four disagreements, three severe, all leniency |
 
-Precision is not measured: it needs evidence recorded piece by piece, and the test
-set records it per task. It is reported as "not measured" rather than 0.00, which
-would be indistinguishable from retrieving nothing but noise.
+### context_precision, measured at last — and it needs its ceiling quoted beside it
+
+Measured 17 August 2026, and **it never needed a run**. The test set records evidence
+per task group, which is what a person can reasonably write down; precision needs it
+per piece. But piece identifiers are derived from the task group at ingestion and every
+piece carries its `task_id`, so the mapping is a query, not a judgement.
+`scripts/resolve_evidence_pieces.py` resolves it for all 37 questions that have task
+evidence, and every results file already stored `retrieved_piece_ids`. So precision was
+computed **retroactively, offline, on all six completed runs, with no GPU**.
+
+| Run | Precision | Ceiling | Share of ceiling |
+| --- | --- | --- | --- |
+| **re-ranking on** | **0.24** | 0.24 | **100%** |
+| hybrid off | 0.23 | 0.24 | 96% |
+| baseline | 0.23 | 0.24 | 95% |
+| parent expansion off | 0.23 | 0.24 | 95% |
+| recency weight | 0.23 | 0.24 | 95% |
+| query rewriting on | 0.22 | 0.24 | 92% |
+
+**A perfect system scores 0.24 here, not 1.00**, and the raw figure must never be
+quoted without that. Precision is relevant-retrieved over total-retrieved; retrieval
+always returns `final_pieces` — five — however many are actually relevant, and only
+1.22 pieces per question are. A question with one evidence piece therefore has a
+ceiling of 0.20 and a flawless system scores 0.20 on it.
+
+Read as a share of what is achievable, retrieval is at 95% and **re-ranking reaches
+100%**. That is an independent confirmation of the re-ranking result from a metric that
+had never been computed, and it did not come from the judge.
+
+### No evidence piece lands below rank 3, so two of the five slots are noise
+
+The rank distribution is where this becomes actionable.
+
+| Rank | Baseline, cumulative | Re-ranking on, cumulative |
+| --- | --- | --- |
+| 1 | 56% | **73%** |
+| 2 | 76% | **89%** |
+| 3 | 80% | **91%** |
+| 4 | 80% | 91% |
+| 5 | 87% | 91% |
+
+**With re-ranking on, every evidence piece that is retrieved at all is at rank 1, 2 or
+3.** None at 4, none at 5, across all 34 questions carrying piece evidence. The
+remaining 9% is not retrieved at all, which is a recall problem and not a ranking one.
+
+So two of the five pieces handed to the model are noise by construction. Cutting
+`final_pieces` to 3 should raise the ceiling from 0.24 to about 0.39, cost nothing in
+recall, and may help groundedness by giving the model less irrelevant content to wander
+into. That is step 10 of the second queue.
+
+Without re-ranking, three evidence pieces do land at rank 5, so the two findings are
+connected: it is re-ranking that makes the shorter list safe.
 
 ### What the baseline run was
 

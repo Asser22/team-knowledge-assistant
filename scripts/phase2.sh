@@ -212,9 +212,26 @@ step 9 eval-best-dense-only needs:tests-after-language -- evaluate "best-config-
     --set retrieval.use_reranking=true --set retrieval.use_query_rewriting=false \
     --set retrieval.use_hybrid=false
 
+# ---------------------------------------------------------------- fewer pieces
+# context_precision was measured for the first time on 17 August, offline, from the
+# piece evidence scripts/resolve_evidence_pieces.py resolves and the retrieved ids
+# every results file already stored. It is 0.23 against a **ceiling of 0.24**, because
+# retrieval always returns final_pieces of them and only 1.22 are relevant per
+# question. So precision is at 95% of what is achievable, and 100% with re-ranking on.
+#
+# The rank distribution is what makes this actionable. With re-ranking on, every
+# evidence piece that is retrieved at all lands at rank 1, 2 or 3 — none at 4 or 5,
+# across all 34 questions with piece evidence. Two of the five slots handed to the
+# model are therefore noise by construction, and this measures cutting them: it should
+# raise the precision ceiling from 0.24 to about 0.39, cost nothing in recall, and may
+# help groundedness, since the model is given less irrelevant content to wander into.
+step 10 eval-three-pieces needs:tests-after-language -- evaluate "three-pieces" \
+    --set retrieval.use_reranking=true --set retrieval.use_query_rewriting=false \
+    --set retrieval.final_pieces=3
+
 # Parent expansion changed nothing measurable, so this asks the only question left
 # about it: whether it can be dropped for the compute it costs.
-step 10 eval-best-no-parents needs:tests-after-language -- evaluate "best-config-no-parents" \
+step 11 eval-best-no-parents needs:tests-after-language -- evaluate "best-config-no-parents" \
     --set retrieval.use_reranking=true --set retrieval.use_query_rewriting=false \
     --set retrieval.use_parent_expansion=false
 
@@ -223,7 +240,7 @@ step 10 eval-best-no-parents needs:tests-after-language -- evaluate "best-config
 # This measures the configuration actually chosen, on everything, which is the number
 # that describes the system as it would be deployed.
 
-step 11 eval-full-best -- $PY -u eval/run_eval.py --label "full-volume-best" \
+step 12 eval-full-best -- $PY -u eval/run_eval.py --label "full-volume-best" \
     --collection "$FULL" --db-url "sqlite:///$DB" \
     --model "$MODEL" --judge-model "$MODEL" --today "$TODAY" \
     --set retrieval.use_reranking=true --set retrieval.use_query_rewriting=false
@@ -231,11 +248,11 @@ step 11 eval-full-best -- $PY -u eval/run_eval.py --label "full-volume-best" \
 # Phase 9 requires privacy re-verified on full data. It is verified in every run
 # above, but this one asks the question on its own terms and against the whole corpus,
 # because it is the measure with no tolerance.
-step 12 privacy-full -- $PY -m pytest -q tests/test_privacy.py tests/test_permission_filter.py
+step 13 privacy-full -- $PY -m pytest -q tests/test_privacy.py tests/test_permission_filter.py
 
 # ---------------------------------------------------------------- the record
-step 13 comparisons -- bash scripts/compare_runs.sh
-step 14 summary -- bash scripts/build_summary.sh
+step 14 comparisons -- bash scripts/compare_runs.sh
+step 15 summary -- bash scripts/build_summary.sh
 
 date '+%Y-%m-%d %H:%M:%S' >"$DONE_MARKER"
 say "=== phase 2 finished ==="

@@ -35,6 +35,7 @@ EXPERIMENTS=(
   "best-config|the chosen configuration: re-ranking on, rewriting off, both fixes"
   "best-config-dense-only|the chosen configuration without sparse retrieval"
   "best-config-no-parents|the chosen configuration without parent expansion"
+  "three-pieces|final_pieces cut from 5 to 3, since no evidence lands below rank 3"
   "full-volume-best|the chosen configuration on all 165,838 groups"
 )
 
