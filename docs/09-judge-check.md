@@ -1,21 +1,64 @@
 # The judge check, Phase 3 Step 4
 
-> **Status, 17 August 2026: this result is from a 4B judge on the laptop and has not
-> been re-run.** Every run since has judged with `gemma3:12b`, which is the model the
-> design specifies, so the failure below may already be fixed — or may not. Nobody
-> knows, and that is the problem. **Re-running this is the single highest-value
-> attended task left**, ahead of any further experiment:
->
-> ```bash
-> python eval/check_judge.py --results eval/results/2026-08-17-mini-baseline.json
-> ```
->
-> Two things sharpen it since this was written. Re-ranking moved `answer_correctness`
-> by −0.01, and reading the two questions behind that shows both were judge errors,
-> not system errors — on one, two near-identical correct refusals scored 1.0 and 0.0.
-> **So the judge currently moves the headline number by more than the experiments
-> do.** And `routing_accuracy` has since been added as a metric, which was the third
-> recommendation at the bottom of this file.
+## The 12B judge passes. Run 17 August 2026 — this supersedes everything below
+
+Against `eval/results/2026-08-17-mini-baseline.json`, ten answers sampled with seed 0,
+judged by `gemma3:12b`. One was skipped, so nine were scored.
+
+**Agreement: 9 of 9.** The session printed 8 of 9 because one keystroke was corrected
+immediately afterwards — on q026 the scorer entered 1 and meant 0, which is the score
+the judge gave. Recorded honestly here because it is the difference between "passes"
+and "passes with one disagreement", and the raw session output says the latter.
+
+| | 4B judge, 16 August | **12B judge, 17 August** |
+| --- | --- | --- |
+| Agreement | 6 of 10 | **9 of 9** |
+| Disagreements | 4, three of them severe | **none** |
+| Direction | every one too lenient | – |
+| Verdict | **fails** | **passes** |
+
+The plan's threshold is that disagreement on more than two or three of ten means the
+numbers cannot be trusted. Zero disagreements clears it.
+
+### What this releases
+
+`answer_correctness` **0.85** and `groundedness` **0.90** can now be quoted without
+the caveat that has sat beside them since the first run. Both are above target. The
+caveat was never decoration: with a 4B judge the real correctness was known to be
+*lower* than recorded, and by an unknown amount.
+
+Two limits on how far to carry it. Nine answers is a small sample, and it checks the
+judge against **one** run — if a later configuration changes the answers materially,
+the check is worth repeating on the run being quoted. And a judge that agrees on nine
+straightforward cases has not been shown to agree on hard ones.
+
+### The judge caught two real defects, and was right both times
+
+Worth recording, because on 16 August the failures ran the other way — the judge
+scoring wrong answers as correct.
+
+- **q026**, "what is the last update on the mismon landing page?" The records do not
+  contain the answer. The system replied "The last update for the mismon landing page
+  was completed on 2019-07-10", which is the **task's completion date presented as
+  though it were the update**. The judge scored it 0. That is a distinct failure from
+  inventing content: reading a record's metadata as an answer to a question the record
+  does not answer. It is not covered by any test.
+- **q027**, "is the 3d max render finished or not?" — a search question that came back
+  as `7890` with a SQL criteria line attached. Scored 0. This is the model router
+  misrouting to the counting path, which is now measured at 51/55 against the rules'
+  54/55 and switched off in `config.yaml`. The same question appeared in the 16 August
+  check, where it was scored **1.0** by the 4B judge.
+
+### What is still true from the 16 August run
+
+The two bugs it found are still the two bugs it found, and the note on the refusal
+rule still applies: a rule a larger model applies correctly does not need rewriting
+for a smaller one that will not be used in production. The 12B judge handled the
+refusal case correctly here.
+
+---
+
+## The earlier run, kept for the record: the 4B judge failed
 
 Run 16 August 2026 against `eval/results/2026-08-16-sql-placeholder-fix.json`, on ten
 answers sampled with seed 0, re-judged with the current prompt.

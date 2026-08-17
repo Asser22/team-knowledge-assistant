@@ -115,12 +115,13 @@ Two things must be said beside these numbers every time they are quoted:
 1. **The corpus is 6,668 of 165,838 task groups**, and they are the oldest ones —
    2019 to 2021, the only years with no HTML markup. See the section on shape below.
    Retrieval quality at full volume is being measured now and is expected to fall.
-2. **Correctness and groundedness come from a model judging a model.** That check
-   failed once, at 6 of 10 agreement with a 4B judge, every disagreement too
-   generous. It has not yet been re-run with the 12B judge. Until it is, treat those
-   two figures as optimistic. See `docs/09-judge-check.md`. Recall, counting accuracy
-   and the privacy rate are computed from evidence identifiers, exact numbers and
-   retrieval output, so none of them depends on the judge.
+2. **Correctness and groundedness come from a model judging a model — and that judge
+   has now been checked and passes.** 9 of 9 agreement with the 12B judge on
+   17 August, against 6 of 10 with the 4B one, where every disagreement had been the
+   judge being too generous. So 0.85 and 0.90 can be quoted without the caveat that
+   sat beside them until today. `docs/09-judge-check.md` has the working, including
+   the two real defects the judge caught. Nine answers is a small sample and it checks
+   the judge against one run; repeat it on whichever run you end up quoting.
 
 ### Counting is the one target missed, and all four failures are the same mistake
 
@@ -152,6 +153,40 @@ Verified against the real database with the queries the model actually produced:
 155 → 7,890, 237 → 622, 135 → 225, and the one question that does name the assignee
 role correctly left alone. **Nine of ten rather than six, above the target**, pending
 the confirming run. Full working in `docs/08-results-log.md`.
+
+### Answers came back in the wrong language 40% of the time
+
+Found by reading the judge check output, not by any test. Measured across both
+completed runs: **18 of 45 answers were in a different language from the question, and
+every one was an Arabic question answered in English.** Never the reverse.
+
+The distribution is the finding, not the rate:
+
+| Category | Mismatched |
+| --- | --- |
+| privacy | **4 of 4** |
+| unanswerable | **2 of 2** |
+| time | **3 of 3** |
+| search | 9 of 32 |
+
+What the first three have in common is that the system has to report an absence — no
+records you may see, no answer in the data, nothing in that month. **Whenever it
+explains that something is missing, it reverts to English**, which is the language the
+prompt rule explaining absences was written in. The privacy comparison is the
+demonstration's whole point and it was answering Egyptian dialect in English on every
+single question.
+
+The prompt already carried the rule, third of six, phrased as something for the model
+to infer from the question. Inferring was the part that failed, and it is not a hard
+problem: `src/logging/audit.py` already detects the script by character ratio for the
+request log. **Fixed:** the language is decided by our code and handed to the model as
+rule one, naming the language outright and stating that it binds when reporting what
+the records do not contain. Applied at both call sites, including the verification
+pass, which rebuilds the same prompt and would otherwise have undone the fix on
+exactly the answers it rewrites.
+
+Measured separately as its own step, because it changes what every answer looks like
+and can therefore move correctness and groundedness.
 
 ### The model router is on, and it should not be
 
