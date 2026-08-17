@@ -20,7 +20,7 @@ from src.sql import schema_description
 
 # Every template, with the placeholders the calling code actually fills.
 TEMPLATES = {
-    "ANSWER_GENERATION": {"context", "question"},
+    "ANSWER_GENERATION": {"context", "question", "language_rule"},
     "QUESTION_REWRITING": {"history", "question"},
     "ROUTER": {"question"},
     "CONTEXT_DESCRIPTION": {"task_title", "source_type", "date", "participants"},
@@ -88,8 +88,41 @@ def test_the_answer_prompt_states_the_rules_the_design_depends_on():
 
     assert "only the provided records" in text or "only the information provided" in text
     assert "cite" in text, "citations are required by R5"
-    assert "same language" in text, "answering in the language asked is R3"
+    assert "{language_rule}" in text, "answering in the language asked is R3"
     assert "never guess a number" in text, "the counting rule protects against invented figures"
+
+
+def test_every_language_gets_a_rule_naming_that_language():
+    """R3 is filled in by our code rather than inferred by the model, so the detector's
+    every output has to map to something. A missing key would silently fall back to
+    English, which is the bug this replaced."""
+    from src.logging.audit import detect_language
+
+    for text, expected in [
+        ("ايه موضوع التسليم؟", "ar"),
+        ("What was requested?", "en"),
+        ("الـ landing page بتاعة الشركة fully اتعملت ولا لسه؟", "mixed"),
+    ]:
+        assert detect_language(text) == expected
+        rule = prompts.language_rule(expected)
+        assert rule and rule in prompts.LANGUAGE_RULES.values()
+
+    assert "arabic" in prompts.language_rule("ar").lower()
+    assert "english" in prompts.language_rule("en").lower()
+
+
+def test_an_unknown_language_still_produces_a_rule():
+    """The detector returns three values today. If it ever returns a fourth, the
+    prompt must still be formattable rather than raising inside a request."""
+    assert prompts.language_rule("xx") == prompts.LANGUAGE_RULES["en"]
+
+
+def test_the_language_rule_binds_on_refusals():
+    """Where it actually broke. Every refusal to an Arabic question came back in
+    English, so the rule says in words that it covers them."""
+    text = prompts.ANSWER_GENERATION.lower()
+    assert "do not contain" in text and "no direct" in text
+    assert "wrong language" in text, "the rule has to name the failure it prevents"
 
 
 def test_the_sql_prompt_forbids_writes_and_tells_the_model_not_to_add_permissions():

@@ -10,13 +10,15 @@ ANSWER_GENERATION = """You are an assistant for TaskedIn employees. Answer using
 information provided below. Do not use any outside knowledge.
 
 Rules:
-1. Use only the provided records. If they do not contain the answer,
+1. {language_rule}
+   This applies to every word you write, including when you are saying
+   that the records do not contain something, that there is no direct
+   answer, or that a figure is unavailable. Saying "there is nothing
+   here" in the wrong language is still the wrong language.
+2. Use only the provided records. If they do not contain the answer,
    say so clearly.
-2. After each statement, cite the source in square brackets using the
+3. After each statement, cite the source in square brackets using the
    record reference given.
-3. Answer in the same language the question was asked in. If the
-   question mixes Arabic and English, answer in the language that
-   dominates the question.
 4. If the records answer part of the question but not all of it, give
    the part you can support and state clearly what is missing.
 5. If the records do not answer the question but contain related
@@ -25,12 +27,36 @@ Rules:
 6. Never guess a number. If asked for a count and no exact figure is
    provided, say that the figure is not available.
 
+The records below may be in a different language from the question.
+That does not change rule 1: answer in the question's language whatever
+language the records happen to be written in.
+
 Records:
 {context}
 
 Question: {question}
 
 Answer:"""
+
+
+# What rule 1 becomes, per language. The language is detected by our own code rather
+# than left to the model to infer from the question, because inferring it is exactly
+# what it was failing at: 40% of answers to Arabic questions came back in English, and
+# every refusal did. Detection is a script-ratio count and is not a hard problem; the
+# model's judgement was never needed for it.
+LANGUAGE_RULES = {
+    "ar": "Write your entire answer in Egyptian Arabic, the language of the question.",
+    "en": "Write your entire answer in English, the language of the question.",
+    "mixed": (
+        "The question mixes Arabic and English. Write your entire answer in Arabic, "
+        "keeping English technical terms and product names in English as the question "
+        "does."
+    ),
+}
+
+
+def language_rule(language: str) -> str:
+    return LANGUAGE_RULES.get(language, LANGUAGE_RULES["en"])
 
 
 QUESTION_REWRITING = """Rewrite the following question into three search queries:

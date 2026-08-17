@@ -11,6 +11,7 @@ from typing import Literal
 
 from src import config
 from src.generate import llm, prompts
+from src.logging.audit import detect_language
 from src.models import Citation
 from src.search.retrieve import RetrievedPiece
 
@@ -80,8 +81,14 @@ def generate_answer(
         verification_pass = config.get("generation", "verification_pass", default=True)
 
     context = format_context(pieces)
+    # The language is decided here, by the same script-ratio detector the request log
+    # uses, and handed to the model as an instruction. It used to be left to the model
+    # to infer from the question, which it got wrong 40% of the time and wrong on
+    # every single refusal.
+    rule = prompts.language_rule(detect_language(question))
     draft = llm.generate(
-        prompts.ANSWER_GENERATION.format(context=context, question=question), model=model
+        prompts.ANSWER_GENERATION.format(context=context, question=question, language_rule=rule),
+        model=model,
     )
 
     result = GeneratedAnswer(
@@ -131,8 +138,13 @@ def regenerate_without_unsupported(
         "records do support, keep the citations, and state clearly what the records "
         "do not cover."
     )
+    # The correction pass rebuilds the same prompt, so it needs the same rule. Without
+    # it the rewrite would drop back to inferring the language, and the verification
+    # pass would quietly undo the fix on exactly the answers it touches — which are
+    # the ones that state what the records do not support, the worst affected kind.
+    rule = prompts.language_rule(detect_language(question))
     return llm.generate(
-        prompts.ANSWER_GENERATION.format(context=context, question=question)
+        prompts.ANSWER_GENERATION.format(context=context, question=question, language_rule=rule)
         + f"\n\nPrevious answer:\n{draft}\n\n{instruction}\n\nCorrected answer:",
         model=model,
     )
