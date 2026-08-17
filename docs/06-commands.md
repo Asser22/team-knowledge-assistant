@@ -382,7 +382,7 @@ TASKEDIN_MODEL=gemma3:4b \
 
 curl -s localhost:8000/health
 curl -s localhost:8000/ask -H 'x-taskedin-dev-user: 4352' \
-  -H 'content-type: application/json' -d '{"question": "ايه موضوع لمبات دبى؟"}'
+  -H 'content-type: application/json' -d '{"question": "ايه موضوع جرد المخزن؟"}'
 ```
 
 The identity header is `x-taskedin-dev-user` and only works with `TASKEDIN_DEV_AUTH`

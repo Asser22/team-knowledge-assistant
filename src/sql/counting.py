@@ -97,7 +97,7 @@ def answer_counting_question(
             return result
 
         # A model writing invalid SQL is an ordinary event, not an exceptional one.
-        # Gemma wrote "AND LIKE '%البنوك%'" with no column in front of it, and the
+        # Gemma wrote "AND LIKE '%...%'" with no column in front of it, and the
         # request failed outright rather than falling back to search. Treated as a
         # rejection, the count is simply unavailable and the question is answered
         # from the records instead. The full error goes to the log.

@@ -8,8 +8,10 @@ mix of both, from real task and chat records. Two rules shape everything:
 2. **Everything runs on our own servers.** No company data is sent to any outside
    service, and no model is trained on company data.
 
-Built from `TaskedIn-Chatbot-Design.pdf` (why each decision was made) and
-`TaskedIn-Chatbot-POC-Plan.pdf` (how to build it, phase by phase).
+Built to a written design document (why each decision was made) and an
+implementation plan (how to build it, phase by phase). Those two documents are not
+in this repository; the section numbers referenced throughout the code and the docs
+are theirs.
 
 ## How it works
 

@@ -176,7 +176,7 @@ interruption, and skips any step whose dependency failed. Steps 1–10 are done.
 | 5.1 | **The judge check with the 12B judge** | **40 min** | Gates correctness and groundedness. Cannot be automated: it shows you ten answers and asks for your score |
 | 5.2 | Read the comparisons and write the conclusions into `docs/08-results-log.md` | **45 min** | Ground rule 3. The script pairs the runs; deciding what they mean is the work |
 | 5.3 | Run the demonstration once and watch it | **10 min** | Item 2.1. Never run since its questions changed |
-| 5.4 | Refresh `docs/01-status.md` and read `docs/14-results-summary.md` | **20 min** | The page the CTO sees |
+| 5.4 | Refresh `docs/01-status.md` and read `docs/14-results-summary.md` | **20 min** | The summary page anyone reviewing this will read first |
 
 ### Tier 3 — the two known fixes, and re-measuring them. ≈ 2 hours 15 min
 
@@ -239,14 +239,14 @@ This needs a decision, not just a parameter:
   recurring title plus a count. Not implemented. **1–2 days** (estimated).
 - **Option C — treat these as counting questions.** The router already sends "how
   many times did we do X" to SQL, which is exactly right for this data shape. Costs
-  nothing; worth saying out loud to the CTO as a design strength.
+  nothing; worth stating explicitly as a design strength.
 
-My recommendation: measure A (5.8), state C as already working, and put B to the CTO
-as a scoping question rather than building it speculatively.
+Recommendation: measure A (step 14 of the queue), state C as already working, and
+raise B as a scoping question rather than building it speculatively.
 
 ---
 
-## 7. Decisions only the CTO can make
+## 7. Decisions the data cannot make
 
 These block nothing technically but change what the system should do. All six are in
 `docs/03-phase0-data-summary.md`; these three matter most.

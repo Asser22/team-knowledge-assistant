@@ -15,7 +15,7 @@ is not a contradiction and not a mistake.
 
 Somebody asks a question in Egyptian Arabic, English, or both mixed together:
 
-> ايه موضوع لمبات دبى؟
+> ايه موضوع جرد المخزن؟
 
 The system finds the company task records that answer it, and writes an answer
 citing them. It never invents an answer, it never shows a person records they are not
@@ -64,12 +64,12 @@ pieces per task group.
 sentences that mean the same thing get similar numbers, even in different languages.
 
 **Dense vector.** One list of 1,024 numbers representing *meaning*. Finds
-"التأمين خلص؟" when the record says "insurance renewal completed", with no shared
+"التسليم خلص؟" when the record says "delivery completed", with no shared
 words. Bad at exact rare strings — it has no idea what "task 2800" is.
 
 **Sparse vector.** A weighted list of the *actual words* present, like a smarter
-keyword search. Finds `لمبات دبى`, `odoo`, a person's name, a task number exactly.
-Bad at paraphrase.
+keyword search. Finds `odoo`, a product name, a person's name, a task number
+exactly. Bad at paraphrase.
 
 **Hybrid.** Doing both and merging the results. Your questions need both: they are
 conversational (needs dense) and full of specific Arabic task names (needs sparse).
@@ -210,7 +210,7 @@ rewritten with a defined tie-break. Retrieval is now repeatable.
 **Query rewriting** means: before searching, ask the model to rephrase the question —
 into formal Arabic, into English — and search with all versions. The theory is that
 people ask casually while records are written formally. On the laptop it produced
-nonsense like *"لمبات دبى in the sense of modern standard Arabic"* and cost a correct
+nonsense like *"<the task name> in the sense of modern standard Arabic"* and cost a correct
 answer. Tonight re-tests it with a 12B model, which may do it properly.
 
 ### `generation` — writing the answer
@@ -246,7 +246,7 @@ query, with the permission condition verified present on the executed statement.
 read access. Creators and assignees only.
 
 This is a deliberate, reversible choice, and it is the single most important open
-question for the CTO: **showing somebody less than they are entitled to is an
+question for the business: **showing somebody less than they are entitled to is an
 annoyance; showing them more is a data breach.** So the default is the safe one until
 a human decides. `--include-reporters` flips it.
 
@@ -336,7 +336,7 @@ system for the whole company differs in ways that are mostly *not* about the AI.
 requirement, the refusal behaviour, and the rule that no data leaves our machines.
 Those are the parts being proven now.
 
-### The honest limits, for the CTO conversation
+### The honest limits
 
 1. **`answer_correctness` and `groundedness` depend on a model grading another
    model.** That judge failed its own check on the laptop — it agreed with a human 6

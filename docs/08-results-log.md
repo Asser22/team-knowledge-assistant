@@ -81,10 +81,10 @@ the question did not ask for.
 
 | Question | Expected | Got | Generated scope |
 | --- | --- | --- | --- |
-| q033 "أنا خلصت كام تاسك؟" | 7,890 | 155 | added `t.AssigneeId = :permitted_user_id` |
+| q033 "how many tasks have I completed?" | 7,890 | 155 | added `t.AssigneeId = :permitted_user_id` |
 | q037 same question, other identity | 622 | 237 | added `t.AssigneeId = :permitted_user_id` |
-| q042 "كام تاسك ليا بدأت في 2020؟" | 225 | 135 | added `t.AssigneeId = :permitted_user_id` |
-| q041 "كام تاسك ليا بدأت في 2019؟" | 714 | refused | query rejected, fell back to search |
+| q042 "how many of my tasks started in 2020?" | 225 | 135 | added `t.AssigneeId = :permitted_user_id` |
+| q041 "how many of my tasks started in 2019?" | 714 | refused | query rejected, fell back to search |
 
 The permission scope is creator **or** assignee and is added by our own code. Adding
 `AssigneeId` on top narrows it, so every wrong answer is **too small** — the safe
@@ -142,7 +142,7 @@ none of them needs the 50-minute evaluation.
 | Retrieval repeatability | stable | Was returning different records on identical calls; see `docs/01-status.md` |
 | Task chunking | never triggers | Of the 3,000 longest descriptions, zero exceed the chunk threshold after cleaning. The largest is 292 tokens against a 600 limit |
 | **Routing, rules only** | **54/55 = 0.98** | Only "How much is the CEO paid?" misroutes to counting, and the search fallback now covers it |
-| **Routing, model router** | 5/6 on a sample, **76s per question** | Misrouted "الـ render 3d max خلص ولا لأ؟" to counting, which the rules got right. Slower and, on this evidence, no better |
+| **Routing, model router** | 5/6 on a sample, **76s per question** | Misrouted a mixed-language "is X finished or not?" question to counting, which the rules got right. Slower and, on this evidence, no better |
 | **Judge agreement** | **6/10 — fails** | See `docs/09-judge-check.md`. Four disagreements, three severe, all leniency |
 
 Precision is not measured: it needs evidence recorded piece by piece, and the test

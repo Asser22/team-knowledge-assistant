@@ -55,8 +55,11 @@ the whole test suite.
 
 ## The test set
 
-`eval/testset.json` holds 55 questions written against the real records and passing
-every Phase 1 gate criterion:
+The test set holds 55 questions written against the real records and passing every
+Phase 1 gate criterion. It is **not in this repository** — its questions and answers
+quote real task records, so `eval/testset.json` is ignored for the same reason
+`data/` is. `eval/testset.fixtures.json` is committed in its place and exercises the
+whole harness against the synthetic fixtures.
 
 | Category | Count | Share | Target |
 | --- | --- | --- | --- |
@@ -131,7 +134,7 @@ on top narrows it, so every wrong count is **too small** — the safe direction,
 has no privacy consequence. But it is a wrong number presented confidently, which is
 worse than a refusal, and it is the reason this target is missed.
 
-`WORKED_EXAMPLES` in `src/sql/schema_description.py` already shows both patterns
+The worked examples in `src/sql/schema_description.py` already show both patterns
 written correctly. The model over-restricts anyway, so the fix is a negative
 instruction or a check that rejects an identity condition the question did not ask
 for — not another example. Deliberately not attempted while the experiment queue is
@@ -191,13 +194,16 @@ The next measurement should be taken on a recent slice, not a larger old one.
 have a title that appears more than once, and 132,095 have a title that appears at
 least fifty times.
 
-| Title | Times it appears |
+| Kind of task, translated and generalised | Times it appears |
 | --- | --- |
-| اوراق التوقيع | 7,321 |
-| إرسال التجارب | 5,925 |
-| Media Buying Action Plan | 5,767 |
-| حصر باعداد موظفين القسم لأصدار فواتير الشهر | 4,944 |
-| ايميل | 4,892 |
+| A routine document-signing step | 7,321 |
+| Sending samples out | 5,925 |
+| A recurring marketing action plan | 5,767 |
+| A monthly headcount return for invoicing | 4,944 |
+| "email", used as a whole task title | 4,892 |
+
+The titles themselves are not reproduced here. They are real, and this file is
+shared; the shape is the finding, not the wording.
 
 These are recurring operational tasks: the same work raised again every day, week or
 month. It is not a data quality problem, it is what the company's work looks like.
@@ -412,7 +418,8 @@ answer is a config change rather than new work, but nothing calls it yet.
 only, and the data cannot settle whether reporters were meant to have read access.
 Showing somebody less than they are entitled to is an annoyance; showing them more
 is a disclosure. `--include-reporters` turns it on once someone decides. This is
-question 1 of six in `docs/03-phase0-data-summary.md` that need answers from the CTO.
+question 1 of six in `docs/03-phase0-data-summary.md` that need a decision from the
+business rather than from the data.
 
 ## Known limits
 
@@ -450,7 +457,8 @@ In order, and the first two are hours rather than days.
 3. **Turn the model router off and re-measure.** The cheapest improvement available.
 4. **Fix the counting scope.** The one missed target, cause understood.
 5. **Get answers to the six questions in `docs/03-phase0-data-summary.md`**,
-   especially whether reporters may read. Only the CTO can settle them.
+   especially whether reporters may read. These are business decisions; the data
+   cannot settle them.
 6. **Wire in the Firebase chat export when it arrives.** It is a new source through
    an existing door, not a pipeline change.
 
