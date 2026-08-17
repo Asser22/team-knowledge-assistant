@@ -16,7 +16,7 @@ Updated 17 August 2026, with the overnight queue at step 11 of 19.
 | 7. Grounding | Groundedness 0.90 or above. Citations on every answer | **Target met: 0.90, and 0.93 with re-ranking.** Carries the judge caveat below |
 | 8. Model comparison | Two or more models compared identically. Decision recorded with numbers | **Step 15 of the queue.** `eval/compare_models.py` enforces identical conditions; `gemma3:12b` against Fanar-1-9B-Instruct at the same quantisation, both pulled |
 | 9. Full data | All targets met on full data. Privacy re-verified | **Steps 16 and 17 of the queue**, ~4 h 20 of the remaining time. The Step 3 remedies are ready as config levers: more candidates before re-ranking, and `recency_weight` for preferring recent content |
-| 10. Demonstration | Demonstration prepared. Results summary written. Limits stated | **Demonstration runs on real data:** `scripts/demo_poc.py`, documented in `docs/07-poc-demo.md`, covering dialect, mixed language, counting, an unanswerable question and the privacy comparison, with limits stated on screen. **It has not been run since its questions changed** — do that before presenting. `docs/16-results-summary.md` is written by step 19 |
+| 10. Demonstration | Demonstration prepared. Results summary written. Limits stated | **Demonstration runs on real data:** `scripts/demo_poc.py`, documented in `docs/07-poc-demo.md`, covering dialect, mixed language, counting, an unanswerable question and the privacy comparison, with limits stated on screen. **It has not been run since its questions changed** — do that before presenting. `docs/14-results-summary.md` is written by step 19 |
 
 ## The one thing that gates two of these
 

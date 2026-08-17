@@ -144,12 +144,15 @@ Everything after 09 is reference — read it when you need it.
 | 11 | [what is left](docs/11-plan-to-ready.md) | The remaining work, each item costed in hours, and what is blocked on whom | 20 min |
 | 12 | [operations](docs/12-operations.md) | Scheduled updates, backups, monitoring, log retention, and the security controls still needed before real employees use it | 15 min |
 | 13 | [troubleshooting](docs/13-troubleshooting.md) | Every symptom mapped to the file or switch that owns it | reference |
-| 14 | [Mac mini handoff](docs/14-mac-mini-handoff.md) | Moving the project between machines, and what the hardware changes about the results | reference |
-| 15 | [the overnight queue](docs/15-mac-mini-overnight.md) | The unattended run: what it does, in what order, and why | reference |
-| 16 | [results summary](docs/16-results-summary.md) | The Phase 10 one-page summary: every metric against its target, by category, with the limits stated. **Generated** by `make summarise` (or `bash scripts/build_summary.sh`), not written by hand — so edit the results log, not this page. Two spots are marked for a human to fill in | 5 min |
+| 14 | [results summary](docs/14-results-summary.md) | The Phase 10 one-page summary: every metric against its target, by category, with the limits stated. **Generated** by `make summarise` (or `bash scripts/build_summary.sh`), not written by hand — so edit the results log, not this page. Two spots are marked for a human to fill in | 5 min |
 
 If you only have twenty minutes before meeting somebody about this, read 01, then
 the results table in 08.
+
+`docs/local/` holds notes tied to one particular machine — moving the project
+between them, and the overnight experiment queue. They are excluded from source
+control because they are operational notes about a laptop and a Mac mini rather than
+anything about the system, and a reader would spend time on them for nothing.
 
 ## Handling data
 
@@ -157,3 +160,23 @@ Sample data is provided under a signed non disclosure agreement. Keep it inside
 `data/`, which is excluded from source control. Never upload it to any external
 service, and never paste it into any online tool. This applies to logs too: they
 contain company content and are written to `data/logs/`.
+
+**`eval/testset.json` is excluded for the same reason.** The 55 questions and their
+verified answers are written directly from real task records and quote them, so the
+file is company data wearing a test set's clothes. It lives on the machine and is
+never committed. Two committed files stand in for it:
+
+| File | What it is | Questions |
+| --- | --- | --- |
+| `eval/testset.example.json` | The shape, with invented content. Shows what an entry has to contain | 8 |
+| `eval/testset.fixtures.json` | Runs the whole evaluation harness end to end against the synthetic fixtures, so anyone can exercise it with no access to company data | 18 |
+
+Neither meets the Phase 1 gate, and neither is meant to: that gate requires 50 or
+more questions whose answers were read out of real records, which is exactly the part
+that cannot be committed. `python eval/validate_testset.py <file>` will say so, and
+that is the check working rather than failing.
+
+What *is* in the repository is the whole method: the gate criteria and the script
+that enforces them, `scripts/build_testset_skeleton.py` to generate a fresh skeleton
+from a database, and the harness that consumes any of them. Point it at a real
+database and it produces a real test set.

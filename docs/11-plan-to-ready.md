@@ -176,7 +176,7 @@ interruption, and skips any step whose dependency failed. Steps 1–10 are done.
 | 5.1 | **The judge check with the 12B judge** | **40 min** | Gates correctness and groundedness. Cannot be automated: it shows you ten answers and asks for your score |
 | 5.2 | Read the comparisons and write the conclusions into `docs/08-results-log.md` | **45 min** | Ground rule 3. The script pairs the runs; deciding what they mean is the work |
 | 5.3 | Run the demonstration once and watch it | **10 min** | Item 2.1. Never run since its questions changed |
-| 5.4 | Refresh `docs/01-status.md` and read `docs/16-results-summary.md` | **20 min** | The page the CTO sees |
+| 5.4 | Refresh `docs/01-status.md` and read `docs/14-results-summary.md` | **20 min** | The page the CTO sees |
 
 ### Tier 3 — the two known fixes, and re-measuring them. ≈ 2 hours 15 min
 

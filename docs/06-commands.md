@@ -289,7 +289,7 @@ comparison is not valid.
 python eval/summarise.py --baseline 2026-08-20-baseline.json --final 2026-09-01-final.json
 ```
 
-Writes `docs/16-results-summary.md`: every metric against its target, the improvement
+Writes `docs/14-results-summary.md`: every metric against its target, the improvement
 from baseline to final, what was chosen, what each Phase 5 technique contributed, and
 the statement of limits. Two places need a human: the reason for the model choice and
 the per technique figures from the results log.
@@ -329,7 +329,7 @@ python eval/run_eval.py --label "baseline" --today 2026-08-12
 ## The overnight queue
 
 Every experiment still open, in the order that loses the least if the night runs out.
-See `docs/15-mac-mini-overnight.md`; this is only the commands.
+See `docs/local/mac-mini-overnight.md`; this is only the commands.
 
 ```bash
 bash scripts/smoke_test.sh                              # first, and it takes minutes
@@ -346,7 +346,7 @@ In the morning:
 ```bash
 cat logs/summary.txt        # one line per step: ok, FAILED, or SKIPPED and why
 cat logs/comparisons.txt    # every experiment against the baseline, already paired
-cat docs/16-results-summary.md # the Phase 10 page
+cat docs/14-results-summary.md # the Phase 10 page
 ```
 
 The queue builds those last two itself, at the end. It pairs the runs and reports
