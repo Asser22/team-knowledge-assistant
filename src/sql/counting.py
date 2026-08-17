@@ -15,7 +15,7 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.exc import DatabaseError
 
 from src import config
-from src.sql import safety, schema_description, scope, timeout
+from src.sql import identity_filter, safety, schema_description, scope, timeout
 
 
 @dataclass
@@ -25,6 +25,10 @@ class CountingResult:
     rows: list[dict[str, Any]] = field(default_factory=list)
     criteria: str = ""
     rejected_reason: str | None = None
+    # Anything our code changed about the model's query, or decided not to. Recorded
+    # so the request log shows it, since a silently rewritten query is worse than a
+    # wrong one: nobody can tell later which of the two ran.
+    notes: list[str] = field(default_factory=list)
 
     @property
     def succeeded(self) -> bool:
@@ -70,6 +74,15 @@ def answer_counting_question(
     """
     sql = generated_sql if generated_sql is not None else generate_sql(question)
     result = CountingResult(sql_generated=sql)
+
+    # Before anything else, and before scoping. The model adds identity restrictions
+    # the question did not ask for, which narrows a scope our own code already applies
+    # and produces a count that is too small. This can only widen, and only within the
+    # permission scope, because the scope is added below regardless. See
+    # src/sql/identity_filter.py for why that makes it safe.
+    sql, dropped_note = identity_filter.drop_unrequested_identity_filter(sql, question)
+    if dropped_note:
+        result.notes.append(dropped_note)
 
     try:
         checked = safety.check_query(sql)

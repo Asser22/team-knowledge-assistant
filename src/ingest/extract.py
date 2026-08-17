@@ -94,30 +94,6 @@ def _apply_map(record: dict, field_map: dict[str, str]) -> dict:
     return {field_map.get(key, key): value for key, value in record.items()}
 
 
-class TaskDatabaseSource:
-    """Reads task records from the TaskedIn task database over a read-only connection.
-
-    Column names are confirmed in Phase 0 against the real schema; the mapping
-    below is the single place to correct them.
-    """
-
-    def __init__(self, engine, table: str = "tasks", assignee_table: str = "task_assignees"):
-        self.engine = engine
-        self.table = table
-        self.assignee_table = assignee_table
-
-    def tasks(
-        self, since: datetime | None = None, limit: int | None = None, offset: int = 0
-    ) -> list[ExtractedTask]:
-        raise NotImplementedError(
-            "Confirm the real column names in Phase 0 (data exploration) before enabling "
-            "this source. Field mapping goes here, not in the pipeline."
-        )
-
-    def chat_for_tasks(self, task_ids: list[str]) -> dict[str, list[ExtractedChatMessage]]:
-        return {}
-
-
 class FirebaseChatSource:
     """Reads chat messages linked to tasks from Firebase."""
 

@@ -100,10 +100,16 @@ Rules:
 - Do not add permission filtering. Restricting the results to what the
   person may see is added automatically afterwards, so write the query
   as though it were about everything.
-- When the question is specifically about the person asking, such as
-  "tasks I created" or "tasks assigned to me", write :permitted_user_id
-  where their identity belongs. It is filled in safely when the query
-  runs. Note the leading colon.
+- Write :permitted_user_id ONLY when the question names which role the
+  person had: "tasks I created" needs TaskGroupCreatorId, and "tasks
+  assigned to me" needs AssigneeId. It is filled in safely when the
+  query runs. Note the leading colon.
+- Otherwise write NO identity condition at all, even when the question is
+  in the first person. "How many tasks have I completed", "how many tasks
+  do I have" and "how many of my tasks started in 2020" all mean every
+  task the person can see, which is already handled for you. Adding
+  AssigneeId there makes the count too small, and it is the single most
+  common mistake made on this schema.
 - Never invent any other placeholder. [user_id], {{user_id}} and
   <user_id> are all rejected; :permitted_user_id is the only one.
 - Use only the tables and columns listed above.

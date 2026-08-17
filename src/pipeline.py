@@ -14,6 +14,7 @@ from datetime import date
 from qdrant_client import QdrantClient
 from sqlalchemy.engine import Engine
 
+from src import config
 from src.generate import answer as answer_module
 from src.logging.audit import RequestLog, detect_language
 from src.models import Citation
@@ -42,7 +43,7 @@ def ask(
     engine: Engine | None = None,
     history: str = "",
     conversation_id: str | None = None,
-    use_model_router: bool = True,
+    use_model_router: bool | None = None,
     today: date | None = None,
     collection_name: str | None = None,
     write_log: bool = True,
@@ -55,6 +56,12 @@ def ask(
     """
     started = time.monotonic()
     conversation_id = conversation_id or str(uuid.uuid4())
+
+    # None means "whatever config says", so the switch is a config value like every
+    # other technique and can be overridden per run with --set routing.use_model=...
+    # An explicit argument still wins, which is what the tests use.
+    if use_model_router is None:
+        use_model_router = bool(config.get("routing", "use_model", default=False))
 
     log = RequestLog(
         user_id=user_id,

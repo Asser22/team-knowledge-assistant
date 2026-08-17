@@ -77,9 +77,3 @@ def rerank(query: str, passages: list[str]) -> list[float]:
         return []
     scores = _reranker().predict([(query, passage) for passage in passages])
     return [float(score) for score in scores]
-
-
-def warm_up() -> None:
-    """Force both models to load, used by setup verification."""
-    embed_one("warm up")
-    rerank("warm up", ["warm up"])
