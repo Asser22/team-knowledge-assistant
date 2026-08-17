@@ -143,9 +143,11 @@ say "=== phase 2 starting, from step $FROM, model $MODEL ==="
 # The gate. Nothing below is worth running against a tree whose tests do not pass, and
 # a merge conflict must stop the queue rather than be measured.
 
+# The branch holds only the source changes. This queue's own scripts are already on
+# main, because they had to exist before it could run.
 step 1 merge-fixes -- bash -c '
-  git rev-parse --verify fixes >/dev/null 2>&1 || { echo "no fixes branch to merge"; exit 1; }
-  git merge --no-edit fixes
+  git rev-parse --verify code-fixes >/dev/null 2>&1 || { echo "no code-fixes branch to merge"; exit 1; }
+  git merge --no-edit code-fixes
 '
 step 2 tests-after-merge needs:merge-fixes -- $PY -m pytest -q -m "not integration"
 
