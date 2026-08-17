@@ -186,16 +186,35 @@ step 4 eval-fixed-model-router needs:tests-after-merge -- evaluate "fixed-model-
 # fixes. Step 6 tests whether dropping sparse retrieval on top of re-ranking adds
 # anything or whether the two were fixing the same questions.
 
-step 5 eval-best needs:tests-after-merge -- evaluate "best-config" \
+# ---------------------------------------------------------------- the language fix
+# Measured on the two completed runs: 40% of answers came back in a different language
+# from the question, and every one was an Arabic question answered in English. Privacy,
+# unanswerable and time questions mismatched 100% of the time — whenever the system has
+# to explain an absence it reverts to English. The language is now decided by our own
+# detector and handed to the model rather than inferred by it.
+#
+# Merged separately and measured on its own, because it changes what every answer looks
+# like and therefore can move correctness and groundedness. Folding it in with the
+# counting and router fixes would make step 3 differ from the baseline in three ways.
+step 5 merge-language-fix needs:tests-after-merge -- bash -c '
+  git rev-parse --verify language-fix >/dev/null 2>&1 || { echo "no language-fix branch"; exit 1; }
+  git merge --no-edit language-fix
+'
+step 6 tests-after-language needs:merge-language-fix -- $PY -m pytest -q -m "not integration"
+step 7 eval-language needs:tests-after-language -- evaluate "language-fix" \
+    --set retrieval.use_reranking=false --set retrieval.use_query_rewriting=false
+
+# ---------------------------------------------------------------- the best configuration
+step 8 eval-best needs:tests-after-language -- evaluate "best-config" \
     --set retrieval.use_reranking=true --set retrieval.use_query_rewriting=false
 
-step 6 eval-best-dense-only needs:tests-after-merge -- evaluate "best-config-dense-only" \
+step 9 eval-best-dense-only needs:tests-after-language -- evaluate "best-config-dense-only" \
     --set retrieval.use_reranking=true --set retrieval.use_query_rewriting=false \
     --set retrieval.use_hybrid=false
 
 # Parent expansion changed nothing measurable, so this asks the only question left
 # about it: whether it can be dropped for the compute it costs.
-step 7 eval-best-no-parents needs:tests-after-merge -- evaluate "best-config-no-parents" \
+step 10 eval-best-no-parents needs:tests-after-language -- evaluate "best-config-no-parents" \
     --set retrieval.use_reranking=true --set retrieval.use_query_rewriting=false \
     --set retrieval.use_parent_expansion=false
 
@@ -204,7 +223,7 @@ step 7 eval-best-no-parents needs:tests-after-merge -- evaluate "best-config-no-
 # This measures the configuration actually chosen, on everything, which is the number
 # that describes the system as it would be deployed.
 
-step 8 eval-full-best -- $PY -u eval/run_eval.py --label "full-volume-best" \
+step 11 eval-full-best -- $PY -u eval/run_eval.py --label "full-volume-best" \
     --collection "$FULL" --db-url "sqlite:///$DB" \
     --model "$MODEL" --judge-model "$MODEL" --today "$TODAY" \
     --set retrieval.use_reranking=true --set retrieval.use_query_rewriting=false
@@ -212,11 +231,11 @@ step 8 eval-full-best -- $PY -u eval/run_eval.py --label "full-volume-best" \
 # Phase 9 requires privacy re-verified on full data. It is verified in every run
 # above, but this one asks the question on its own terms and against the whole corpus,
 # because it is the measure with no tolerance.
-step 9 privacy-full -- $PY -m pytest -q tests/test_privacy.py tests/test_permission_filter.py
+step 12 privacy-full -- $PY -m pytest -q tests/test_privacy.py tests/test_permission_filter.py
 
 # ---------------------------------------------------------------- the record
-step 10 comparisons -- bash scripts/compare_runs.sh
-step 11 summary -- bash scripts/build_summary.sh
+step 13 comparisons -- bash scripts/compare_runs.sh
+step 14 summary -- bash scripts/build_summary.sh
 
 date '+%Y-%m-%d %H:%M:%S' >"$DONE_MARKER"
 say "=== phase 2 finished ==="

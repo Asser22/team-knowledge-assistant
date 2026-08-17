@@ -31,6 +31,7 @@ EXPERIMENTS=(
   # point. fixed-baseline isolates them on their own.
   "fixed-baseline|the counting and router fixes, retrieval unchanged"
   "fixed-model-router-on|the fixes, with the model router forced back on"
+  "language-fix|the answer's language decided in code rather than inferred"
   "best-config|the chosen configuration: re-ranking on, rewriting off, both fixes"
   "best-config-dense-only|the chosen configuration without sparse retrieval"
   "best-config-no-parents|the chosen configuration without parent expansion"
