@@ -9,14 +9,6 @@ hides which one it is.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-
-
-@dataclass
-class SearchScore:
-    recall: float
-    precision: float
-
 
 def context_recall(retrieved_piece_ids: list[str], evidence_piece_ids: list[str]) -> float:
     """Of the records that contain the answer, how many did the search find.

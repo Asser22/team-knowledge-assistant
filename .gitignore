@@ -10,6 +10,10 @@ data/*
 __pycache__/
 *.pyc
 .venv/
+# ...and as a symlink, which a trailing slash does not match. A worktree pointing at
+# the main checkout's environment is convenient and must never be committed: it
+# records an absolute path that exists on exactly one machine.
+.venv
 venv/
 *.egg-info/
 .pytest_cache/

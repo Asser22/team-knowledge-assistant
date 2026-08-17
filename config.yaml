@@ -41,6 +41,17 @@ retrieval:
   # questions about what was agreed years ago.
   recency_weight: 0.0
 
+routing:
+  # Whether to ask the model when the rules cannot decide, rather than defaulting to
+  # search. Measured over all 55 questions by scripts/check_routing.py: the rules
+  # alone route 54 correctly at no cost, the rules plus the model route 51 at 0.58
+  # seconds each. It is worse, not merely more expensive — and the questions it breaks
+  # are two of the five time questions, which it sends to the counting path.
+  #
+  # Off, therefore. It was a True default in src/pipeline.py with no switch here,
+  # which is why every run before 17 August used it without anyone choosing to.
+  use_model: false
+
 generation:
   temperature: 0.1
   max_tokens: 800

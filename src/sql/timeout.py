@@ -26,10 +26,6 @@ from sqlalchemy.engine import Connection
 _SQLITE_INSTRUCTIONS_PER_CHECK = 1000
 
 
-class QueryTimeout(RuntimeError):
-    """Raised when a query is cancelled for exceeding its time limit."""
-
-
 @contextmanager
 def query_timeout(connection: Connection, seconds: float):
     """Apply a time limit to queries run on this connection inside the block."""
