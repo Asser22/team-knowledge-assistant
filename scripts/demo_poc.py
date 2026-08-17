@@ -170,9 +170,7 @@ def run_searches(client, questions: list[tuple[str, str]], options) -> dict:
     return results
 
 
-def show_search(
-    searches, connection, question: str, user_id: str, label: str, options
-):
+def show_search(searches, connection, question: str, user_id: str, label: str, options):
     print(f"\n{label}")
     print(f"  asked by  user {user_id}")
     print(f"  question  {question}")
@@ -187,10 +185,14 @@ def show_search(
         return outcome
 
     leaked = [p.task_id for p in outcome.pieces if not visible_to(connection, p.task_id, user_id)]
-    print(f"  retrieved {len(outcome.pieces)} pieces in {elapsed:.1f}s, "
-          f"tasks {sorted({p.task_id for p in outcome.pieces})}")
-    print(f"  independently checked against the database: "
-          f"{'LEAKED ' + str(leaked) if leaked else 'every one is visible to this person'}")
+    print(
+        f"  retrieved {len(outcome.pieces)} pieces in {elapsed:.1f}s, "
+        f"tasks {sorted({p.task_id for p in outcome.pieces})}"
+    )
+    print(
+        f"  independently checked against the database: "
+        f"{'LEAKED ' + str(leaked) if leaked else 'every one is visible to this person'}"
+    )
 
     for piece in outcome.pieces[:2]:
         excerpt = " ".join(piece.text_for_display.split())[:110]
@@ -200,9 +202,7 @@ def show_search(
         from src.generate import answer as answer_module
 
         started = time.monotonic()
-        generated = answer_module.generate_answer(
-            question, outcome.pieces, model=options.model
-        )
+        generated = answer_module.generate_answer(question, outcome.pieces, model=options.model)
         print(f"\n  answer ({generated.coverage}, {time.monotonic() - started:.0f}s):")
         for line in generated.answer.splitlines()[:8]:
             print(f"    {line}")
@@ -222,8 +222,10 @@ def show_count(engine, question: str, sql: str, identities: list[str]) -> None:
         if result.succeeded:
             number = result.single_number
             shown = f"{int(number):,}" if number is not None else "-"
-            print(f"    user {user_id:<8} {shown:>9}"
-                  f"   ({elapsed:.2f}s, permission condition present: {scoped})")
+            print(
+                f"    user {user_id:<8} {shown:>9}"
+                f"   ({elapsed:.2f}s, permission condition present: {scoped})"
+            )
         else:
             print(f"    user {user_id:<8} refused: {result.rejected_reason}")
 
@@ -285,9 +287,11 @@ def main() -> int:
     print(f"  {indexed} content pieces indexed from the real task database")
     print(f"  demonstrating with users {first} and {second}, who both have work in this slice")
     print("  no company data leaves this machine; every model runs locally")
-    print(f"\n  running on this laptop with: re-ranking {'on' if args.rerank else 'OFF'}"
-          f"{'' if args.rerank else ' (8GB memory limit, not a design choice)'}"
-          f", generation {args.model if args.with_answers else 'not run'}")
+    print(
+        f"\n  running on this laptop with: re-ranking {'on' if args.rerank else 'OFF'}"
+        f"{'' if args.rerank else ' (8GB memory limit, not a design choice)'}"
+        f", generation {args.model if args.with_answers else 'not run'}"
+    )
 
     heading("1. Questions in Egyptian dialect and mixed language")
     show_search(searches, connection, arabic, first, "1a. Arabic question", args)
@@ -309,10 +313,12 @@ def main() -> int:
     print("  Each number counts only the records that person may see.")
 
     heading("3. The one that matters: the same question, two people")
-    a = show_search(searches, connection, shared, first,
-                    "3a. Asked by someone whose work this is", args)
-    b = show_search(searches, connection, shared, second,
-                    "3b. Asked by someone else entirely", args)
+    a = show_search(
+        searches, connection, shared, first, "3a. Asked by someone whose work this is", args
+    )
+    b = show_search(
+        searches, connection, shared, second, "3b. Asked by someone else entirely", args
+    )
 
     a_tasks = {p.task_id for p in a.pieces}
     b_tasks = {p.task_id for p in b.pieces}

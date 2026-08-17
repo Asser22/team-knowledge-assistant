@@ -60,7 +60,12 @@ Two structural rules from the plan:
 
 ## Getting started
 
+**Python 3.11 or later is required** — the code uses `datetime.UTC`, which does not
+exist before it. On a Mac, `python3` is often still 3.9, and the failure is an
+`ImportError` on an unrelated-looking line rather than anything about the version.
+
 ```bash
+python3 --version               # 3.11 or later; 3.13 is what this was built against
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 

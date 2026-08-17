@@ -68,18 +68,22 @@ def main() -> int:
                 missing[field] += 1
     if missing:
         failures.append(f"pieces missing labels: {dict(missing)}")
-    print(f"labels           {'FAIL' if missing else 'ok'}  "
-          f"{len(REQUIRED)} required fields present on every piece")
+    print(
+        f"labels           {'FAIL' if missing else 'ok'}  "
+        f"{len(REQUIRED)} required fields present on every piece"
+    )
 
     # 2. Sizes.
     lengths = [len(p.payload["text_for_search"]) for p in points]
     words = [len(p.payload["text_for_search"].split()) for p in points]
     tiny = [p for p, w in zip(points, words, strict=True) if w <= TINY_WORDS]
     huge = [ln for ln in lengths if ln > HUGE_CHARS]
-    print(f"sizes            {'WARN' if tiny or huge else 'ok'}  "
-          f"median {sorted(lengths)[len(lengths) // 2]} chars, "
-          f"longest {max(lengths)}, {len(tiny)} of {TINY_WORDS} words or fewer, "
-          f"{len(huge)} over {HUGE_CHARS} chars")
+    print(
+        f"sizes            {'WARN' if tiny or huge else 'ok'}  "
+        f"median {sorted(lengths)[len(lengths) // 2]} chars, "
+        f"longest {max(lengths)}, {len(tiny)} of {TINY_WORDS} words or fewer, "
+        f"{len(huge)} over {HUGE_CHARS} chars"
+    )
 
     # 3. Both representations. A missing sparse vector silently halves hybrid search
     # into dense-only, which looks like a quality problem rather than a wiring one.
@@ -91,8 +95,10 @@ def main() -> int:
     ]
     if without:
         failures.append(f"{len(without)} of {len(sampled)} sampled pieces lack a vector")
-    print(f"vectors          {'FAIL' if without else 'ok'}  "
-          f"dense and sparse present on {len(sampled) - len(without)}/{len(sampled)} sampled")
+    print(
+        f"vectors          {'FAIL' if without else 'ok'}  "
+        f"dense and sparse present on {len(sampled) - len(without)}/{len(sampled)} sampled"
+    )
 
     # 4. Payload indexes. Without them the permission filter still applies, but as a
     # scan, so it gets slower as the index grows rather than failing outright.
@@ -105,8 +111,10 @@ def main() -> int:
     # 5. Duplicates. Ids are deterministic, so a re-run overwrites rather than adds;
     # this confirms the id really is stable across runs.
     task_counts = Counter(p.payload["task_id"] for p in points)
-    print(f"duplicates       ok  {len(task_counts)} task groups, "
-          f"{total / max(len(task_counts), 1):.2f} pieces each on average")
+    print(
+        f"duplicates       ok  {len(task_counts)} task groups, "
+        f"{total / max(len(task_counts), 1):.2f} pieces each on average"
+    )
 
     by_source = Counter(p.payload["source_type"] for p in points)
     by_ref = Counter(p.payload["original_ref"].split(":")[0] for p in points)

@@ -263,9 +263,7 @@ def _hybrid_search(
     # record in three runs out of five. Retrieval that is not repeatable makes every
     # measurement noisy, and an improvement of a few points indistinguishable from
     # the noise. Searching harder costs milliseconds at this scale and settles it.
-    search_params = models.SearchParams(
-        hnsw_ef=config.get("retrieval", "search_ef", default=256)
-    )
+    search_params = models.SearchParams(hnsw_ef=config.get("retrieval", "search_ef", default=256))
 
     if not use_hybrid:
         response = client.query_points(

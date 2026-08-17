@@ -314,9 +314,7 @@ def main() -> int:
     parser.add_argument(
         "--model", help="Generation model for this run, overriding models.generation"
     )
-    parser.add_argument(
-        "--judge-model", help="Judge model for this run, overriding models.judge"
-    )
+    parser.add_argument("--judge-model", help="Judge model for this run, overriding models.judge")
     parser.add_argument(
         "--set",
         action="append",

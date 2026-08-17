@@ -369,20 +369,29 @@ def test_a_consistent_test_set_passes_the_database_check(small_database):
 
 
 def test_a_counting_question_answered_by_counting_scores_one():
-    entry_ = entry(id="q100", category=QuestionCategory.COUNTING, expected_number=5,
-                   verification_query="SELECT 1", evidence_task_ids=[])
+    entry_ = entry(
+        id="q100",
+        category=QuestionCategory.COUNTING,
+        expected_number=5,
+        verification_query="SELECT 1",
+        evidence_task_ids=[],
+    )
     assert run_eval.expected_route_for(entry_) == "counting"
 
 
 def test_every_other_category_should_reach_search():
-    for category in (QuestionCategory.SEARCH, QuestionCategory.TIME,
-                     QuestionCategory.PRIVACY, QuestionCategory.UNANSWERABLE):
+    for category in (
+        QuestionCategory.SEARCH,
+        QuestionCategory.TIME,
+        QuestionCategory.PRIVACY,
+        QuestionCategory.UNANSWERABLE,
+    ):
         entry_ = entry(id="q101", category=category)
         assert run_eval.expected_route_for(entry_) == "search"
 
 
 def test_routing_is_scored_correct_when_both_paths_ran():
-    """"both" reaches the right path along with another, which is not a misroute."""
+    """ "both" reaches the right path along with another, which is not a misroute."""
     assert run_eval.routing_score("both", "search") == 1.0
     assert run_eval.routing_score("both", "counting") == 1.0
 

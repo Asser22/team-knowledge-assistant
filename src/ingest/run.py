@@ -156,9 +156,7 @@ def main() -> None:
         help=f"Task groups per batch (default {DEFAULT_BATCH_SIZE}). Bounds memory: "
         "a full run costs the same as a small one",
     )
-    parser.add_argument(
-        "--progress", action="store_true", help="Report progress after every batch"
-    )
+    parser.add_argument("--progress", action="store_true", help="Report progress after every batch")
     args = parser.parse_args()
 
     if not args.taskedin_db and not args.tasks_file:

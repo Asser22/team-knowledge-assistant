@@ -251,7 +251,9 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Build the Phase 10 one page results summary")
     parser.add_argument("--final", required=True, help="The final results file")
     parser.add_argument("--baseline", help="The baseline results file, for the improvement column")
-    parser.add_argument("--output", help="Where to write it, defaults to docs/14-results-summary.md")
+    parser.add_argument(
+        "--output", help="Where to write it, defaults to docs/14-results-summary.md"
+    )
     args = parser.parse_args()
 
     final = load(args.final)
