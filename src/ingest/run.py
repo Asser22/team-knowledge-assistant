@@ -128,7 +128,7 @@ def main() -> None:
         "--include-reporters",
         action="store_true",
         help="Treat being a reporter on a task as granting read access. Off by default; "
-        "see docs/phase0-data-summary.md question 1",
+        "see docs/03-phase0-data-summary.md question 1",
     )
     parser.add_argument("--tasks-file", help="Task export: JSON, JSONL, CSV, TSV, or Excel")
     parser.add_argument("--chat-file", help="Chat export, same formats")

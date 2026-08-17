@@ -70,18 +70,30 @@ python -m scripts.check_setup # verifies the section 4.4 gate
 make test                     # unit, privacy, and safety tests
 ```
 
-`docs/setup.md` has the full walkthrough, including what to do when Docker Desktop
+`docs/05-setup.md` has the full walkthrough, including what to do when Docker Desktop
 is not installed.
 
 ## Current state
 
-The pipeline is complete and tested against synthetic fixtures, including against
-the real embedding, re-ranking, and language models. It has never seen real data.
-`docs/status.md` records exactly what is proven, what is only assumed, the three
-deviations from the plan and why, and the first steps to take when the sample data
-arrives.
+Measured on real company data, 17 August 2026, on the Mac mini with the model the
+design specifies. **Four of the five targets are met.**
 
-To see it work:
+| Measure | Result | Target | Met |
+| --- | --- | --- | --- |
+| Context recall | 0.91, and 0.95 with re-ranking on | 0.80 | **yes** |
+| Groundedness | 0.90, and 0.93 with re-ranking on | 0.90 | **yes** |
+| Answer correctness | 0.85 | 0.80 | **yes** |
+| Privacy pass rate | **1.00** | 1.00 | **yes** |
+| Counting accuracy | 0.60 | 0.85 | no |
+
+Two caveats belong beside those numbers every time they are quoted. The corpus is
+6,668 of 165,838 task groups — the oldest, and the only ones with no HTML markup.
+And correctness and groundedness come from a model judging another model, a check
+that failed once already, so `docs/09-judge-check.md` gates how far they can be
+trusted. Recall, counting accuracy and the privacy rate do not depend on the judge.
+
+`docs/01-status.md` is the full picture: what is proven, what is assumed, every
+deviation from the plan and why. To see it work:
 
 ```bash
 make demo
@@ -95,7 +107,7 @@ removed before any model saw it.
 
 ## Commands
 
-See the `Makefile`, or `docs/commands.md` for the full list.
+See the `Makefile`, or `docs/06-commands.md` for the full list.
 
 ```bash
 make check             # verify the environment gate from section 4.4
@@ -107,18 +119,37 @@ make serve             # run the API on 8000
 make lint
 ```
 
-## Documentation
+## Documentation, in reading order
 
-| File | What it is for |
-| --- | --- |
-| [docs/how-it-works.md](docs/how-it-works.md) | **Start here to understand the system.** What happens to a question, what happens to a record, where the privacy boundary is, and which file to open for what. About half an hour. |
-| [docs/status.md](docs/status.md) | What is proven, what is only assumed, and the numbered first steps when the data arrives |
-| [docs/setup.md](docs/setup.md) | Full environment setup, including when Docker Desktop is missing |
-| [docs/commands.md](docs/commands.md) | Every command, by phase |
-| [docs/troubleshooting.md](docs/troubleshooting.md) | When a number is wrong or a service will not start, mapped to the file or switch that applies |
-| [docs/operations.md](docs/operations.md) | Running it: scheduled updates, backups, monitoring, log retention, and the security controls still needed before real employees use it |
-| [docs/results-log.md](docs/results-log.md) | Every measurement, from baseline onwards, and what surprised us |
-| [docs/phase-checklist.md](docs/phase-checklist.md) | Every phase gate and its state |
+The files in `docs/` are numbered in the order they are meant to be read. Read them
+top to bottom and the system arrives in the order it was built: what it is, how it
+works, what data it works on, how it is configured, how to run it, what it measures,
+and what is left.
+
+**The first four are the ones that make the system make sense.** About two hours.
+Everything after 09 is reference — read it when you need it.
+
+| | File | What it is for | Time |
+| --- | --- | --- | --- |
+| 01 | [status](docs/01-status.md) | **Start here.** Where the project actually stands: what is proven on real data, what is assumed, every deviation from the plan and why | 30 min |
+| 02 | [how it works](docs/02-how-it-works.md) | The system itself. What happens to a question, what happens to a record, where the privacy boundary sits, and which file to open for what | 30 min |
+| 03 | [the data](docs/03-phase0-data-summary.md) | What the sample actually contains, every figure verified against the dump. The schema was not what the design assumed, and that shaped everything downstream | 25 min |
+| 04 | [configuration](docs/04-configuration-explained.md) | Every setting in `config.yaml`, what it does, and what happens when you change it | 20 min |
+| 05 | [setup](docs/05-setup.md) | Getting a machine from nothing to a passing environment gate | as needed |
+| 06 | [commands](docs/06-commands.md) | Every command, by phase | reference |
+| 07 | [the demonstration](docs/07-poc-demo.md) | How to run and present the POC demo | 15 min |
+| 08 | [results log](docs/08-results-log.md) | Every measurement from the first baseline onwards, what changed between runs, and what surprised us. Ground rule 3 | 25 min |
+| 09 | [the judge check](docs/09-judge-check.md) | Why two of the five numbers carry a caveat, and how far the judge can be trusted | 10 min |
+| 10 | [phase checklist](docs/10-phase-checklist.md) | Every phase gate from the plan and its current state | reference |
+| 11 | [what is left](docs/11-plan-to-ready.md) | The remaining work, each item costed in hours, and what is blocked on whom | 20 min |
+| 12 | [operations](docs/12-operations.md) | Scheduled updates, backups, monitoring, log retention, and the security controls still needed before real employees use it | 15 min |
+| 13 | [troubleshooting](docs/13-troubleshooting.md) | Every symptom mapped to the file or switch that owns it | reference |
+| 14 | [Mac mini handoff](docs/14-mac-mini-handoff.md) | Moving the project between machines, and what the hardware changes about the results | reference |
+| 15 | [the overnight queue](docs/15-mac-mini-overnight.md) | The unattended run: what it does, in what order, and why | reference |
+| 16 | [results summary](docs/16-results-summary.md) | The Phase 10 one-page summary: every metric against its target, by category, with the limits stated. **Generated** by `make summarise` (or `bash scripts/build_summary.sh`), not written by hand — so edit the results log, not this page. Two spots are marked for a human to fill in | 5 min |
+
+If you only have twenty minutes before meeting somebody about this, read 01, then
+the results table in 08.
 
 ## Handling data
 

@@ -3,7 +3,7 @@
     python -m scripts.explore_data --tasks data/tasks.json --chat data/chat.json
     python -m scripts.explore_data --db-url "$TASKEDIN_DB_URL"
 
-Produces the written summary required by section 6.2 into docs/phase0-data-summary.md.
+Produces the written summary required by section 6.2 into docs/03-phase0-data-summary.md.
 
 This script deliberately reads the raw export rather than the internal format, so
 it can report what the data actually looks like instead of what we assumed. The

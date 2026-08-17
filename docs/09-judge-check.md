@@ -1,5 +1,22 @@
 # The judge check, Phase 3 Step 4
 
+> **Status, 17 August 2026: this result is from a 4B judge on the laptop and has not
+> been re-run.** Every run since has judged with `gemma3:12b`, which is the model the
+> design specifies, so the failure below may already be fixed — or may not. Nobody
+> knows, and that is the problem. **Re-running this is the single highest-value
+> attended task left**, ahead of any further experiment:
+>
+> ```bash
+> python eval/check_judge.py --results eval/results/2026-08-17-mini-baseline.json
+> ```
+>
+> Two things sharpen it since this was written. Re-ranking moved `answer_correctness`
+> by −0.01, and reading the two questions behind that shows both were judge errors,
+> not system errors — on one, two near-identical correct refusals scored 1.0 and 0.0.
+> **So the judge currently moves the headline number by more than the experiments
+> do.** And `routing_accuracy` has since been added as a metric, which was the third
+> recommendation at the bottom of this file.
+
 Run 16 August 2026 against `eval/results/2026-08-16-sql-placeholder-fix.json`, on ten
 answers sampled with seed 0, re-judged with the current prompt.
 
@@ -62,16 +79,25 @@ the answers.
 
 2. **A search question was answered with a count.** q027 asks whether a 3D render
    finished, and got `7891` and a fragment of SQL. The router sent it to counting.
-   Not fixed: the router's behaviour needs measuring across the whole test set rather
-   than patching from one example, and routing accuracy is not currently measured at
-   all. **This is a gap in the metrics, not just a bug.**
+   Not fixed at the time: the router's behaviour needed measuring across the whole
+   test set rather than patching from one example, and routing accuracy was not
+   measured at all. **This was a gap in the metrics, not just a bug.**
+
+   **Both halves are now closed.** `routing_accuracy` is a reported metric, and
+   `scripts/check_routing.py` measures the router over all 55 questions in seconds
+   rather than through hour-long pipeline runs. It found that the model router is
+   worse than the rules alone — 51/55 against 54/55 — and that **q027 is one of the
+   questions it breaks and the rules get right.** So this bug had a general cause, and
+   the one-example patch would have been the wrong fix.
 
 ## What to do next
 
-1. **Re-run this check on the Mac mini with `gemma3:12b` as the judge.** This is the
-   first thing to do after the re-ranker sanity check, and before trusting any
-   correctness number from any run. `python eval/check_judge.py --results <file>`.
+1. **Re-run this check with `gemma3:12b` as the judge**, before trusting any
+   correctness number from any run.
+   `python eval/check_judge.py --results eval/results/2026-08-17-mini-baseline.json`.
 2. If a 12B judge also disagrees more than three times in ten, the judge prompt needs
-   work — start with the refusal rule and q032.
-3. Add routing accuracy to the metrics. Every test set entry implies its correct
-   route, so this is measurable and currently is not measured.
+   work — start with the refusal rule and q032. Add q055 to the list to check: two
+   near-identical correct refusals scored 1.0 and 0.0 across the two mini runs, and
+   the one that scored 0.0 was the one carrying citations.
+3. ~~Add routing accuracy to the metrics.~~ **Done.** Reported in every results file
+   and measurable on its own with `python -m scripts.check_routing`.

@@ -327,7 +327,7 @@ helped.
 **One change at a time.** Change three things, see the score improve, and you know
 nothing — including which one to undo.
 
-**Write down what surprises you.** `docs/results-log.md` has a section for this. It
+**Write down what surprises you.** `docs/08-results-log.md` has a section for this. It
 already contains the most valuable notes in the project, and every one came from
 running something rather than from thinking about it.
 

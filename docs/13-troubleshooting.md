@@ -183,13 +183,26 @@ must come from the server described in section 16 of the design document.
 ### Qdrant does not respond
 
 ```bash
-make services        # starts the Docker runtime if needed, waits for Qdrant
+make services                    # native binary if present, Docker otherwise
+bash scripts/qdrant.sh status
 curl http://localhost:6333/
+tail -30 logs/qdrant.log         # why it stopped, when it was the native one
 ```
 
 If `docker compose` reports `docker-credential-desktop: executable file not found`,
 a leftover Docker Desktop setting is pointing at a credential helper that is not
 installed. Remove the `credsStore` line from `~/.docker/config.json`.
+
+If Docker itself will not start — the daemon answering `500 Internal Server Error`,
+or the log repeating `still dialing 192.168.65.x:2376: no route to host` — the
+virtual machine is failing to boot, and that is worth an hour of nobody's evening.
+Use the native binary instead: `bash scripts/qdrant.sh start`. It is the same Qdrant
+on the same port against the same storage folder, without the VM.
+
+If Qdrant starts and then exits immediately, read `logs/qdrant.log` for a storage
+version complaint. A `qdrant_storage/` folder written by a newer Qdrant will not open
+under an older one, which is why a copied storage folder is worse than no storage
+folder. Move it aside and rebuild the index.
 
 ### The model does not answer
 
@@ -239,7 +252,40 @@ are retried three times with backoff before that happens. If questions are faili
 read the reasons printed in the summary rather than the overall score — a zero from
 a crash and a zero from a wrong answer mean very different things.
 
+### Re-ranking makes retrieval worse
+
+Before concluding that, check whether the re-ranker is ranking at all. Under memory
+pressure it returns plausible numbers that are wrong, with no exception raised — see
+`docs/01-status.md`. Every re-ranking measurement taken on the 8GB laptop was void for
+this reason, including the conclusion that re-ranking "hurt retrieval". **On the Mac
+mini it passes both checks and measurably helps** — recall 0.91 to 0.95, time
+questions 0.40 to 0.60 — so if you see it hurting, suspect the machine first.
+
+```bash
+python -m scripts.check_reranker                            # on an idle machine
+python -m scripts.check_reranker --with-model gemma3:12b    # under the real load
+```
+
+The second is the one that matters. An evaluation run holds the language model,
+BGE-M3 and the re-ranker at once, and that is the pressure that causes the failure,
+so a check on an idle machine answers a question nobody asked. If it passes idle and
+fails loaded, either free memory or run on a smaller generation model and say which
+in the results label.
+
+### Every entry point in .venv/bin says "no such file or directory"
+
+The virtual environment was copied from another machine. It records absolute paths
+to the interpreter that built it, and on a machine where that path does not exist
+every script in `.venv/bin` fails this way — which reads as a broken project rather
+than a broken symlink.
+
+```bash
+cat .venv/pyvenv.cfg   # if "command = ..." names a path that is not here, that is it
+rm -rf .venv && make setup
+```
+
 ### Anything else
 
 `python -m scripts.check_setup` verifies every item in the section 4.4 gate and says
-which one failed.
+which one failed. Before an unattended run, `python -m scripts.check_services` is the
+faster and more relevant one.

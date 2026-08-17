@@ -23,7 +23,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 RESULTS_DIR = Path(__file__).resolve().parent / "results"
-OUTPUT_PATH = Path(__file__).resolve().parent.parent / "docs" / "results-summary.md"
+OUTPUT_PATH = Path(__file__).resolve().parent.parent / "docs" / "16-results-summary.md"
 
 TARGETS = [
     ("context_recall", "Context recall, finding the right content", 0.80),
@@ -158,12 +158,12 @@ def technique_table(final: dict) -> list[str]:
     lines = ["| Technique | In the final system | Contribution |", "| --- | --- | --- |"]
     for key, label in switches:
         enabled = "yes" if config.get(key, False) else "no"
-        lines.append(f"| {label} | {enabled} | see docs/results-log.md |")
+        lines.append(f"| {label} | {enabled} | see docs/08-results-log.md |")
 
     lines.append("")
     lines.append(
         "Each contribution is the change measured when that technique alone was turned "
-        "off, recorded in `docs/results-log.md`. Copy the figures across once Phase 5 is "
+        "off, recorded in `docs/08-results-log.md`. Copy the figures across once Phase 5 is "
         "complete."
     )
     return lines
@@ -239,9 +239,9 @@ def build(final: dict, baseline: dict | None) -> str:
         "",
         "## Evidence behind this page",
         "",
-        "- `docs/results-log.md` — every run from baseline to final, with what changed",
+        "- `docs/08-results-log.md` — every run from baseline to final, with what changed",
         "- `eval/results/` — the recorded result of each run, including this one",
-        "- `docs/phase-checklist.md` — every phase gate and its state",
+        "- `docs/10-phase-checklist.md` — every phase gate and its state",
         "",
     ]
     return "\n".join(sections)
@@ -251,7 +251,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Build the Phase 10 one page results summary")
     parser.add_argument("--final", required=True, help="The final results file")
     parser.add_argument("--baseline", help="The baseline results file, for the improvement column")
-    parser.add_argument("--output", help="Where to write it, defaults to docs/results-summary.md")
+    parser.add_argument("--output", help="Where to write it, defaults to docs/16-results-summary.md")
     args = parser.parse_args()
 
     final = load(args.final)

@@ -38,6 +38,94 @@ regardless of how good the other numbers are.
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 2026-08-16 | Baseline on real data | 0.70 | – | 0.80 | 0.50 | 0.62 | **1.00** | 55 real questions, 6,668 task groups. 2 counting questions crashed on a `[user_id]` placeholder |
 | 2026-08-16 | SQL placeholder fix | 0.75 | – | 0.83 | 0.55 | 0.70 | **1.00** | Both crashes fixed. Measured before retrieval was made repeatable, so treat the change as approximate |
+| 2026-08-17 | **Mac mini baseline, gemma3:12b** | **0.91** | – | **0.90** | **0.85** | 0.60 | **1.00** | Step 9 of the overnight queue, 28 min. Four of five targets met. The first run on the configured model, 100% on GPU. Routing accuracy 0.95. Counting fell from the 1.00 measured directly on the laptop — see below |
+| 2026-08-17 | Re-ranking on | **0.95** | – | **0.93** | 0.84 | 0.60 | **1.00** | Step 10, 70 min. **The first valid re-ranking measurement in this project** — every earlier one was void, see `docs/01-status.md`. Retrieval clearly better; the correctness change is judge noise, worked below |
+
+The mini changes what these numbers mean. gemma3:12b runs entirely on the GPU here
+and answers 55 questions in 28 minutes, so the generation model, the judge and
+re-ranking are all the ones the design specifies for the first time. The remaining
+caveat is the corpus: still the oldest 6,668 groups, still no markup.
+
+#### Re-ranking is worth keeping, and the correctness figure is not the reason
+
+| Measure | Baseline | Re-ranking on | Change |
+| --- | --- | --- | --- |
+| Context recall | 0.91 | **0.95** | +0.04 |
+| Groundedness | 0.90 | **0.93** | +0.03 |
+| Answer correctness | 0.85 | 0.84 | −0.01 |
+| Time questions, recall | 0.40 | **0.60** | +0.20 |
+| search_ar / search_en recall | 1.00 / 0.88 | 1.00 / **1.00** | +0.12 on English |
+| Runtime | 28 min | 70 min | 2.5× |
+
+The −0.01 on correctness is two questions, and reading both says it is the judge
+rather than the system:
+
+- **q055**, unanswerable, refused correctly in both runs. Baseline: "The records do
+  not contain information about the next official holiday." → 1.0. Re-ranking: "The
+  records do not cover information about the next official holiday," with citations
+  attached → 0.0. The same refusal, scored oppositely.
+- **q031** gave a strictly more complete answer with re-ranking on — the two English
+  task titles plus a third Arabic one — and scored 0.5 instead of 1.0.
+
+This is the fourth instance of the judge misjudging a correct refusal, and it is why
+the judge check gates everything: a ±0.03 movement in `answer_correctness` cannot
+currently be told apart from judge noise. Recall, counting accuracy and the privacy
+rate do not depend on the judge and should carry the argument.
+
+#### Counting: 0.60, and all four failures are one mistake
+
+Every expected number in the test set was re-derived from the database on 17 August
+and all ten verification queries agree, so the test set is not at fault. Four
+questions fail, and three fail identically: the model adds an identity restriction
+the question did not ask for.
+
+| Question | Expected | Got | Generated scope |
+| --- | --- | --- | --- |
+| q033 "أنا خلصت كام تاسك؟" | 7,890 | 155 | added `t.AssigneeId = :permitted_user_id` |
+| q037 same question, other identity | 622 | 237 | added `t.AssigneeId = :permitted_user_id` |
+| q042 "كام تاسك ليا بدأت في 2020؟" | 225 | 135 | added `t.AssigneeId = :permitted_user_id` |
+| q041 "كام تاسك ليا بدأت في 2019؟" | 714 | refused | query rejected, fell back to search |
+
+The permission scope is creator **or** assignee and is added by our own code. Adding
+`AssigneeId` on top narrows it, so every wrong answer is **too small** — the safe
+direction, and no privacy consequence. But it is still a wrong number presented
+confidently, and it is the one target missed.
+
+Two things make this more interesting than a missing instruction:
+
+- `WORKED_EXAMPLES` in `src/sql/schema_description.py` already contains both patterns
+  written correctly, with no `AssigneeId`. The model over-restricts anyway. So the fix
+  is a negative instruction ("never restrict by identity unless the question says
+  'assigned to me' or 'I created'; the scope is added for you") or a check that
+  rejects a generated query which adds an identity condition the question did not ask
+  for — not another example.
+- **q041 is in the prompt verbatim.** Line 111 of `schema_description.py` is the same
+  string as the test set question. It therefore measures nothing about
+  generalisation, and it failed regardless. One of the two should change.
+
+#### The model router is on, it is worse than the rules, and there is no switch for it
+
+`scripts/check_routing.py` (step 8) measured both over all 55 questions:
+
+| Router | Correct | Cost |
+| --- | --- | --- |
+| Rules only | **54/55 (0.98)** | 0.00s per question |
+| Rules then the model | 51/55 (0.93) | 0.58s per question |
+
+The pipeline scored 0.95 routing accuracy, and the misrouted questions are the model
+router's, not the rules': q027 (mixed) and q043, q046 — two of the five time
+questions, sent to the SQL counting path. That is a direct cause of the time
+category being the weakest one.
+
+`use_model_router` is a `True` default in `src/pipeline.py:45` with no entry in
+`config.yaml`, so it cannot be turned off with `--set` and every run so far has used
+it. This answers priority 7 of `docs/14-mac-mini-handoff.md`, whose own criterion was
+"if it does not clearly beat 54/55, turn it off".
+
+**Deliberately not changed yet.** Steps 11 to 17 are still running and each differs
+from the step 9 baseline in exactly one setting. Changing the router now would make
+every remaining result differ in two, which is ground rule 2. Do it when the queue
+finishes, then re-measure.
 
 ### Measured directly, not through a full run
 
@@ -51,11 +139,11 @@ none of them needs the 50-minute evaluation.
 | Judge on refusals | 3/3 correct | Was 0/3. Re-judged the stored answers with the corrected prompt, so the system was not involved |
 | Time questions, date filter on | 0.40 | |
 | Time questions, date filter off | 0.30 | **The date filter helps.** The suspicion that it was removing answers was wrong |
-| Retrieval repeatability | stable | Was returning different records on identical calls; see `docs/status.md` |
+| Retrieval repeatability | stable | Was returning different records on identical calls; see `docs/01-status.md` |
 | Task chunking | never triggers | Of the 3,000 longest descriptions, zero exceed the chunk threshold after cleaning. The largest is 292 tokens against a 600 limit |
 | **Routing, rules only** | **54/55 = 0.98** | Only "How much is the CEO paid?" misroutes to counting, and the search fallback now covers it |
 | **Routing, model router** | 5/6 on a sample, **76s per question** | Misrouted "الـ render 3d max خلص ولا لأ؟" to counting, which the rules got right. Slower and, on this evidence, no better |
-| **Judge agreement** | **6/10 — fails** | See `docs/judge-check.md`. Four disagreements, three severe, all leniency |
+| **Judge agreement** | **6/10 — fails** | See `docs/09-judge-check.md`. Four disagreements, three severe, all leniency |
 
 Precision is not measured: it needs evidence recorded piece by piece, and the test
 set records it per task. It is reported as "not measured" rather than 0.00, which
@@ -142,3 +230,5 @@ These notes become the most valuable part of the final report.
 | 2026-08-12 | SQLite optimises `COUNT(*)` over a cross join without materialising rows, so a "runaway query" of 16 million rows returns in 0.13 seconds. Testing a timeout needs a query that forces per-row work, not just a large row count. |
 | 2026-08-12 | Gemma-3-12B on an 8 GB machine runs 68 percent on CPU and takes minutes per answer, and one request monopolises the API worker. Correctness work is fine here; every timing number must come from the server in section 16. |
 | 2026-08-12 | Relevance scores from the cross-encoder are around 0.08, not the 0.8 that reads naturally. A recency weight of 0.1 added to a raw score of 0.08 does not nudge the ranking, it replaces it. The tests had used convenient scores near 0.8 and so passed while the behaviour was wrong. Any weight combined with a model's score must be relative to the observed spread, and any test of it must use the magnitudes the model actually produces. |
+| 2026-08-16 | `ollama list` listed `gemma3:12b`, and it was unusable. `ollama show` said "model not found" and every call returned `does not support generate`: a manifest left stale by an older Ollama. Listing a model and being able to call it are different facts, and only the first was ever checked. The probe treats an erroring model as "too slow" and moves on, so the night would have silently run on `gemma3:4b` — the exact caveat the move to the mini was meant to remove — and the Phase 8 comparison, ten hours in, would have refused to start. Preflight now asks every required model to answer a prompt. Same lesson as the re-ranker: a component nobody called is not a working component. |
+| 2026-08-16 | The virtual environment was copied from the laptop with the project folder. It records the absolute path of the interpreter that built it, so on the mini every entry point under `.venv/bin` failed with "no such file or directory" — which reads as a broken project rather than a broken symlink. Copying a project is not moving it; `.venv` has to be rebuilt. |

@@ -18,7 +18,7 @@ from sqlalchemy.engine import Engine
 FIXTURE_DIR = Path(__file__).resolve().parent
 
 # Mirrors the real TaskedIn schema, so the SQL safety and scoping tests exercise the
-# shape the system actually meets. See docs/phase0-data-summary.md.
+# shape the system actually meets. See docs/03-phase0-data-summary.md.
 SCHEMA = [
     """
     CREATE TABLE TaskGroups (

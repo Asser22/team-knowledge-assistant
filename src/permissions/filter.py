@@ -74,7 +74,7 @@ def permission_filter_with_dates(
 
 # The scoped table and the roles that grant access, against the real TaskedIn
 # schema. TaskGroups holds the task; Tasks holds one row per assigned person;
-# TaskGroupReporters attaches further people. See docs/phase0-data-summary.md.
+# TaskGroupReporters attaches further people. See docs/03-phase0-data-summary.md.
 SCOPED_TABLE = "TaskGroups"
 
 

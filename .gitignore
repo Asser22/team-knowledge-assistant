@@ -15,8 +15,12 @@ venv/
 .pytest_cache/
 .ruff_cache/
 
-# Qdrant local storage
-qdrant_storage/
+# Qdrant local storage. An index built from the sample data contains the sample
+# data, so the pattern has to cover anything derived from it and not just the one
+# folder the compose file happens to mount — a storage folder moved aside during an
+# upgrade is exactly as confidential as the one in use.
+qdrant_storage*/
+.qdrant-initialized
 
 # Eval results are useful history, but not model/system artifacts
 eval/results/*.json
@@ -29,5 +33,4 @@ eval/results/*.json
 
 # Logs
 *.log
-logs/
 logs/

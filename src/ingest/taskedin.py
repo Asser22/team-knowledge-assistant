@@ -2,7 +2,7 @@
 
 The sample data is a SQL Server export of `TaskedInLiveV2`, loaded into SQLite by
 `scripts/load_sqlserver_dump.py`. Its shape differs from the internal format of
-Appendix A in ways `docs/phase0-data-summary.md` sets out; this module is where the
+Appendix A in ways `docs/03-phase0-data-summary.md` sets out; this module is where the
 two are reconciled, so nothing downstream has to know about either.
 
 Three decisions are made here, each because the data forced it:
@@ -35,7 +35,7 @@ from src.models import Attachment, ExtractedChatMessage, ExtractedTask
 # person less than they are entitled to is an annoyance, showing them more is a
 # disclosure. Design document section 13.1 names only creators and assignees, and the
 # data cannot settle whether reporters were meant to be included. See
-# docs/phase0-data-summary.md, question 1.
+# docs/03-phase0-data-summary.md, question 1.
 INCLUDE_REPORTERS_DEFAULT = False
 
 

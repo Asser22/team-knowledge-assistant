@@ -6,27 +6,59 @@ shortcut; see the `Makefile`.
 ## Services
 
 ```bash
-docker compose up -d          # Qdrant on 6333 and 6334
-docker compose down
-colima start                  # only if Docker Desktop is not installed
+make services                 # Qdrant on 6333, natively if it can, in Docker otherwise
+make services-stop
 ollama serve                  # usually already running
 ```
 
-`make services` starts the Docker runtime if needed, brings up Qdrant, and waits
-until it responds.
+Qdrant runs either way and nothing in the project can tell them apart.
+
+```bash
+bash scripts/qdrant.sh start  # the release binary, no virtual machine
+bash scripts/qdrant.sh status
+bash scripts/qdrant.sh stop
+
+docker compose up -d          # the same Qdrant on 6333 and 6334, in Docker
+docker compose down
+colima start                  # only if Docker Desktop is not installed
+```
+
+The native binary is preferred on a development machine: Docker Desktop puts Qdrant
+in a virtual machine that claims several gigabytes, which on a 16GB machine is memory
+the language model and the re-ranker need. `docker-compose.yml` stays because the
+TaskedIn server will use it. Storage is `qdrant_storage/` in both cases — a folder
+written by one Qdrant version may refuse to open under an older one, so rebuild the
+index rather than copying the folder between machines.
 
 ## Models
 
 ```bash
 ollama pull gemma3:12b
+ollama pull gemma3:4b                # the fallback on a machine 12b is too slow for
 ollama pull gemma3:27b               # only if the hardware allows
+ollama pull hf.co/mradermacher/Fanar-1-9B-Instruct-GGUF:Q4_K_M   # Phase 8
 python -m scripts.download_models    # BGE-M3 and BGE-reranker-v2-m3
 ```
 
 ## Verify the environment
 
 ```bash
-python -m scripts.check_setup        # the section 4.4 gate
+python -m scripts.check_setup        # the section 4.4 gate; loads both models, minutes
+python -m scripts.check_services     # is this machine ready to be left running? seconds
+bash scripts/smoke_test.sh           # one question of every kind, end to end
+```
+
+`check_setup` is the gate before a phase. `check_services` is the gate before an
+unattended run: services up, models on disk, data present, disk space, and whether
+the machine is going to fall asleep. `smoke_test.sh` is the one that catches a
+package version changing underneath the project — it indexes 400 groups into a
+scratch collection, runs a search, counting, privacy, unanswerable and time question
+through the whole pipeline, and deletes everything it made.
+
+```bash
+python -m scripts.check_reranker                       # is it ranking, or out of memory?
+python -m scripts.check_reranker --with-model gemma3:12b   # the same, under real load
+python -m scripts.check_routing                        # does the model router earn its cost?
 ```
 
 ## Phase 0, exploring the data
@@ -35,7 +67,7 @@ python -m scripts.check_setup        # the section 4.4 gate
 python -m scripts.explore_data --tasks data/tasks.json --chat data/chat.json
 ```
 
-Writes `docs/phase0-data-summary.md`, covering the six points in section 6.2. Field
+Writes `docs/03-phase0-data-summary.md`, covering the six points in section 6.2. Field
 names differ between exports, so the flags let you point it at the real ones:
 
 ```bash
@@ -74,8 +106,8 @@ python -m scripts.load_sqlserver_dump        # scriptAI.sql -> data/taskedin.db
 python -m src.ingest.run --taskedin-db data/taskedin.db \
   --limit 400 --collection taskedin_poc --full-rebuild
 
-# everything, with progress. About 7.6 task groups a second on an 8GB laptop,
-# so roughly six hours for all 165,838. Batched, so memory stays flat.
+# everything, with progress. Measured at 13.6 task groups a second on the Mac mini,
+# so roughly four hours for all 165,838. Batched, so memory stays flat.
 python -m src.ingest.run --taskedin-db data/taskedin.db \
   --collection taskedin_full --full-rebuild --progress
 ```
@@ -85,7 +117,7 @@ a time. It bounds memory, so a full run costs no more than a small one. It does 
 change what ends up indexed.
 
 `--include-reporters` treats being a reporter as granting read access. Off by
-default; see question 1 in `docs/phase0-data-summary.md`.
+default; see question 1 in `docs/03-phase0-data-summary.md`.
 
 Then check the Phase 2 gate against what was actually indexed:
 
@@ -179,7 +211,7 @@ python -m scripts.demo_poc --collection taskedin_full --first 5075 --second 4352
 The questions are curated for identities 4352 and 4371, so `--first` and `--second`
 matter when pointing it at a different collection. It checks that both identities
 actually have content there and says so if it has to fall back. Read
-`docs/poc-demo.md` before presenting it.
+`docs/07-poc-demo.md` before presenting it.
 
 Against the synthetic fixtures, which needs no data:
 
@@ -222,16 +254,30 @@ the test set format for Phase 1.
 ### Phase 8, comparing models
 
 ```bash
-python eval/compare_models.py --models gemma3:12b fanar-1-9b --today 2026-08-12
+python eval/compare_models.py --today 2026-08-16 \
+  --models gemma3:12b hf.co/mradermacher/Fanar-1-9B-Instruct-GGUF:Q4_K_M \
+  --collection taskedin_full --db-url "sqlite:///data/taskedin.db"
 ```
 
 Runs the same test set through each model with retrieval, prompts, chunking, and the
 date all held fixed, and prints correctness per language category. The script
 enforces "only the model changes" rather than trusting you to remember it, and it
-does not swap the judge, so every candidate is marked by the same yardstick.
+does not swap the judge between candidates, so every candidate is marked by the same
+yardstick.
+
+Fanar is QCRI's Arabic-first model, which is the point of the comparison. It is not
+in the Ollama library, so it comes from the Hugging Face GGUF build at Q4_K_M — the
+same quantisation class as `gemma3:12b`, so what is compared is the models rather
+than the quantisations.
+
+**Pass `--collection` and `--db-url`.** Without them the comparison searches whatever
+`config.yaml` names, which is not the collection the rest of the measurements used,
+and every counting question scores zero for want of a database. Two models compared
+on the wrong corpus is not a model comparison.
 
 `--sql-model` tests Phase 8 Step 5: using a different model for query generation when
-the one best at Arabic writes weaker SQL.
+the one best at Arabic writes weaker SQL. `--judge-model` names one judge for the
+whole comparison, for a machine that cannot finish with the configured one.
 
 Recall should come out near identical across models. Retrieval does not depend on the
 generation model, so a large difference means something else changed and the
@@ -243,7 +289,7 @@ comparison is not valid.
 python eval/summarise.py --baseline 2026-08-20-baseline.json --final 2026-09-01-final.json
 ```
 
-Writes `docs/results-summary.md`: every metric against its target, the improvement
+Writes `docs/16-results-summary.md`: every metric against its target, the improvement
 from baseline to final, what was chosen, what each Phase 5 technique contributed, and
 the statement of limits. Two places need a human: the reason for the model choice and
 the per technique figures from the results log.
@@ -278,6 +324,37 @@ To make date questions reproducible across runs, fix the date:
 
 ```bash
 python eval/run_eval.py --label "baseline" --today 2026-08-12
+```
+
+## The overnight queue
+
+Every experiment still open, in the order that loses the least if the night runs out.
+See `docs/15-mac-mini-overnight.md`; this is only the commands.
+
+```bash
+bash scripts/smoke_test.sh                              # first, and it takes minutes
+caffeinate -dimsu bash scripts/overnight.sh             # then leave it
+bash scripts/overnight.sh --from 10                     # resume one step
+```
+
+`caffeinate` is not optional. A machine that sleeps after an hour turns a twelve hour
+queue into a one hour one, and the only symptom in the morning is a summary that
+stops mid-step with nothing in any log.
+
+In the morning:
+
+```bash
+cat logs/summary.txt        # one line per step: ok, FAILED, or SKIPPED and why
+cat logs/comparisons.txt    # every experiment against the baseline, already paired
+cat docs/16-results-summary.md # the Phase 10 page
+```
+
+The queue builds those last two itself, at the end. It pairs the runs and reports
+them; it does not interpret them, and the judge check still needs a person.
+
+```bash
+bash scripts/compare_runs.sh   # rebuild the comparisons on their own
+bash scripts/build_summary.sh  # rebuild the summary on its own
 ```
 
 ## Environment variables

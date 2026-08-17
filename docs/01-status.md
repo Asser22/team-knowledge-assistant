@@ -1,11 +1,20 @@
 # Status
 
-Updated 16 August 2026, after the real data arrived. The previous version of this
-file was written before it, and its central caveat — that every field name was a
-guess — no longer applies. What replaced it is recorded below.
+Updated 17 August 2026, on the Mac mini, with the overnight queue still running.
 
-For running the demonstration, see `docs/poc-demo.md`. For what the data actually
-contains, `docs/phase0-data-summary.md`.
+This file has now been overtaken twice. The first version was written before the
+real data arrived, and its central caveat — that every field name was a guess — died
+with the dump. The second was written on an 8GB laptop, and its central caveat — that
+every number came from a model four times smaller than the design specifies, with
+two of the six retrieval techniques switched off — died with the move to the mini.
+
+**Where it stands: four of the five targets are met on real data, on the specified
+model, and privacy is 1.00 across every run ever taken.** The one target missed is
+counting accuracy, and the cause is understood and written down in section
+"Counting" below.
+
+For running the demonstration, see `docs/07-poc-demo.md`. For what the data actually
+contains, `docs/03-phase0-data-summary.md`.
 
 ## What changed when the data arrived
 
@@ -38,10 +47,11 @@ the whole test suite.
 - **Counting is scoped and exact.** The same counting question returns a different
   correct number per identity, from SQL executed against the database, with the
   permission condition verified present on the executed statement.
-- **Ingestion handles the real volume.** 400 task groups produce 417 content pieces
-  in 80 seconds to three minutes, depending on memory pressure. Re-running does not
-  duplicate.
-- 420 tests pass: 388 without services, 32 against real Qdrant and the real models.
+- **Ingestion handles the real volume.** 6,700 task groups produce 7,471 content
+  pieces in 8 minutes on the mini, a measured 13.6 groups per second. Re-running does
+  not duplicate.
+- **489 tests pass**: 455 without services, 34 against real Qdrant and the real
+  models.
 
 ## The test set
 
@@ -74,34 +84,71 @@ from the harness and the numbers below.
 
 ## Measured, on real data
 
-First real baseline, 16 August 2026. 55 questions against 6,668 task groups.
+17 August 2026, on the Mac mini. 55 questions against 6,668 task groups, generating
+and judging with `gemma3:12b` — the model the design specifies, running entirely on
+the GPU, 28 minutes for the whole run.
 
-| Measure | Result | Target | Met |
-| --- | --- | --- | --- |
-| Privacy pass rate | **1.00** | 1.00 | **yes** |
-| Context recall | 0.70 | 0.80 | no |
-| Groundedness | 0.80 | 0.90 | no |
-| Answer correctness | 0.50 | 0.80 | no |
-| Counting accuracy | 0.62 | 0.85 | no |
+| Measure | Result | With re-ranking | Target | Met |
+| --- | --- | --- | --- | --- |
+| Privacy pass rate | **1.00** | **1.00** | 1.00 | **yes** |
+| Context recall | 0.91 | **0.95** | 0.80 | **yes** |
+| Groundedness | 0.90 | **0.93** | 0.90 | **yes** |
+| Answer correctness | 0.85 | 0.84 | 0.80 | **yes** |
+| Counting accuracy | 0.60 | 0.60 | 0.85 | no |
+| Routing accuracy | 0.95 | 0.95 | – | – |
 
-**Privacy is the one that had to pass, and it did.** Five questions, each asked by
-somebody with no access to the records named, each returning none of them. It is
-also the only number here that does not depend on which language model was loaded,
-because it is decided by what retrieval returned rather than by what a model said
-about it.
+The laptop's figures, for the size of the move: recall 0.75, groundedness 0.83,
+correctness 0.55, counting 0.70. Nothing about the system changed between them. The
+model did, and re-ranking became measurable at all.
 
-Everything else is below target, and the run was not the configuration the design
-specifies: a 4B model generating, a 4B model judging, re-ranking off, query
-rewriting off, and the oldest and least representative 4% of the corpus. Three of
-those depress the numbers and the fourth makes them noisier in both directions.
-Read them as "the system works end to end and here is the first honest measurement",
-not as a verdict on the design. `docs/results-log.md` has the per-category detail
-and what to investigate first.
+**Privacy is the one that had to pass, and it has passed in every run ever taken.**
+Five questions, each asked by somebody with no access to the records named, each
+returning none of them. It is also the only number here that does not depend on
+which language model was loaded, because it is decided by what retrieval returned
+rather than by what a model said about it.
 
-The two most useful things it found are not the scores. Two counting questions
-crashed on a `[user_id]` placeholder the model invented; and every unanswerable
-question was refused correctly and then scored wrong by the judge. Both are fixed
-or under investigation, and neither would have been visible without running it.
+Two things must be said beside these numbers every time they are quoted:
+
+1. **The corpus is 6,668 of 165,838 task groups**, and they are the oldest ones —
+   2019 to 2021, the only years with no HTML markup. See the section on shape below.
+   Retrieval quality at full volume is being measured now and is expected to fall.
+2. **Correctness and groundedness come from a model judging a model.** That check
+   failed once, at 6 of 10 agreement with a 4B judge, every disagreement too
+   generous. It has not yet been re-run with the 12B judge. Until it is, treat those
+   two figures as optimistic. See `docs/09-judge-check.md`. Recall, counting accuracy
+   and the privacy rate are computed from evidence identifiers, exact numbers and
+   retrieval output, so none of them depends on the judge.
+
+### Counting is the one target missed, and all four failures are the same mistake
+
+Every expected number in the test set was re-derived from the database on 17 August;
+all ten verification queries agree, so the test set is sound. Four counting questions
+fail, and three fail identically: the model adds `AssigneeId = :permitted_user_id`
+to a query that the permission scope already covers.
+
+The scope our code applies is creator **or** assignee. Adding an assignee condition
+on top narrows it, so every wrong count is **too small** — the safe direction, and it
+has no privacy consequence. But it is a wrong number presented confidently, which is
+worse than a refusal, and it is the reason this target is missed.
+
+`WORKED_EXAMPLES` in `src/sql/schema_description.py` already shows both patterns
+written correctly. The model over-restricts anyway, so the fix is a negative
+instruction or a check that rejects an identity condition the question did not ask
+for — not another example. Deliberately not attempted while the experiment queue is
+running, because it would change the system underneath a comparison. Full working in
+`docs/08-results-log.md`.
+
+### The model router is on, and it should not be
+
+The rules alone route 54 of 55 questions correctly and cost nothing. The rules plus
+the model route 51 of 55 and cost 0.58 seconds a question. It is worse, not merely
+more expensive, and the questions it breaks are two of the five time questions —
+sent to the counting path, which is why time is the weakest category.
+
+`use_model_router` is a `True` default in `src/pipeline.py` with no entry in
+`config.yaml`, so it cannot be switched off from the command line and every run so
+far has used it. Turning it off is the cheapest improvement available. Same reason as
+above for not having done it yet.
 
 ## The data changed shape over time, and the oldest part is the least representative
 
@@ -199,10 +246,43 @@ evaluation's `context_recall` of 0.75 is measured through the answer's citations
 the gap between the two is content that was retrieved and then not cited — which is
 worth investigating on its own.
 
-## The re-ranker is fine. This machine is not. Every re-ranking result measured here is void
+## Re-ranking: measured properly at last, and it works
 
-Measured 16 August 2026, and it changes how the earlier notes about re-ranking
-should be read.
+**Resolved 17 August 2026 on the Mac mini.** Read the section below it for what the
+problem was; this is the answer.
+
+The re-ranker passed both gates on the mini — sane with nothing else loaded, and
+still sane with `gemma3:12b` resident, which is the load an evaluation actually
+applies. So for the first time in this project a re-ranking result means something:
+
+| Measure | Off | On | Change |
+| --- | --- | --- | --- |
+| Context recall | 0.91 | **0.95** | +0.04 |
+| Groundedness | 0.90 | **0.93** | +0.03 |
+| Time questions, recall | 0.40 | **0.60** | +0.20 |
+| English search, recall | 0.88 | **1.00** | +0.12 |
+| Answer correctness | 0.85 | 0.84 | −0.01 |
+| Runtime, 55 questions | 28 min | 70 min | 2.5× |
+
+**Keep it.** It does exactly what it was chosen to do: it fixes the category that was
+worst, by rescuing time questions whose records were being retrieved and then ranked
+away.
+
+The −0.01 on correctness is two questions, and reading them says judge rather than
+system. On one, both runs refused an unanswerable question correctly and in nearly
+the same words; the judge scored one 1.0 and the other 0.0. On the other, the
+re-ranking answer was strictly more complete and scored lower. This is the fourth
+time the judge has misjudged a refusal, and it is why the judge check gates
+everything: a movement of ±0.03 in correctness currently cannot be told apart from
+judge noise.
+
+The cost is real — 2.5× the runtime — and it is a question for the server sizing in
+design section 16, not a reason to turn it off.
+
+## The re-ranker was fine. The laptop was not. Every re-ranking result measured there was void
+
+Kept because it explains why nothing about re-ranking was known until 17 August, and
+because the failure mode is one to watch for again on any machine short of memory.
 
 Asked to rank five passages against an Arabic query, with memory free, the
 re-ranker is exact and stable across runs:
@@ -238,12 +318,20 @@ abandoned.
 
 Two consequences, and the first is the important one:
 
-1. **Any measurement of re-ranking taken on this laptop is worthless**, including
-   anything implied by earlier notes here. It has to be redone where the model fits.
+1. **Any measurement of re-ranking taken on the laptop is worthless**, including
+   anything implied by earlier notes here. Redone on the mini; see the section above.
 2. Under memory pressure the failure is silent, so it could degrade results without
    anybody noticing. There is no useful guard: the corrupt scores are not identical
    or obviously invalid, just wrong, so nothing in the numbers distinguishes them
    from a genuine ranking.
+
+The lasting answer to point 2 is `scripts/check_reranker.py`, which scores five
+passages of known relevance and fails if the ordering is wrong, if relevant and
+irrelevant are barely separated, or if two runs disagree. It was written against the
+corrupt scores above and rejects them. The overnight queue runs it twice — once idle,
+once with the night's model resident — and refuses to record a re-ranking result if
+the second one fails. **A component nobody called is not a working component**, and
+this is the check that turns that into something a machine can enforce.
 
 ## Three bugs found only by running against reality
 
@@ -267,20 +355,39 @@ This is the second time that has happened. See the note under known limits.
 
 ## Running on this machine
 
-The design specifies a 24-48GB GPU server. This is an 8GB laptop, and the gap shows
-up as memory rather than compute:
+The design specifies a 24–48GB GPU server. Everything measured so far has been on one
+of two smaller machines, and the difference between them is most of the difference
+between the two sets of numbers in this file.
 
-- The embedding model and the re-ranker are ~2.2GB each and cannot both stay
-  resident. Interleaving them turns a 0.1s retrieval into 30-55s of swapping. The
-  demonstration therefore runs with re-ranking off by default and does all its
-  retrieval before loading any generation model.
-- `gemma3:12b`, the configured model, needs over ten minutes per answer here.
-  `gemma3:4b` answers in 5-30 seconds and is what the demonstration uses, via the
-  `model` override rather than a config change.
+| | The laptop | **The Mac mini M4** | The design |
+| --- | --- | --- | --- |
+| Memory | 8GB | **16GB** | 24–48GB |
+| `gemma3:12b` | over 10 min per answer, 68% on CPU | **fully on GPU, 28 min for 55 questions** | as specified |
+| Re-ranking | silently wrong under load; unmeasurable | **passes both gates, measured** | as specified |
+| Which model ran | `gemma3:4b` | **`gemma3:12b`, the configured one** | as specified |
 
-`config.yaml` still names the server's models. Nothing about the design was changed
-to fit this machine; only the demonstration overrides, and it prints what it
+So the mini removed the caveat that mattered most. What it does not remove:
+
+- **The corpus.** Every measurement so far is on 6,668 of 165,838 groups. The full
+  ingestion is step 16 of the queue and is running.
+- **Phase 8, the model comparison.** Two full runs against an Arabic-first model
+  (Fanar-1-9B), which the laptop could not attempt at all. It is step 15.
+- **Any statement about latency for real users.** These are batch measurements on a
+  desktop machine, not a served system under concurrent load.
+
+`config.yaml` names the server's models and always has. Nothing about the design was
+changed to fit either machine; only run-time overrides, and every run records what it
 overrode.
+
+### Both services now survive the shell that started them
+
+Twice in one night, Qdrant stopped mid-run with nothing in its log, because the
+session that spawned it went away — `nohup` ignores a hangup but does not survive the
+process group being killed. `scripts/install_services.sh` hands both to launchd:
+Qdrant with `KeepAlive`, so it comes back whenever it stops including at boot, and
+the queue with `RunAtLoad` so an interrupted night resumes itself from
+`logs/last-completed-step.txt`. The queue is deliberately **not** `KeepAlive`: a step
+that fails for a real reason must not be restarted in a loop.
 
 ## Deviations from the plan, and why
 
@@ -305,7 +412,7 @@ answer is a config change rather than new work, but nothing calls it yet.
 only, and the data cannot settle whether reporters were meant to have read access.
 Showing somebody less than they are entitled to is an annoyance; showing them more
 is a disclosure. `--include-reporters` turns it on once someone decides. This is
-question 1 of six in `docs/phase0-data-summary.md` that need answers from the CTO.
+question 1 of six in `docs/03-phase0-data-summary.md` that need answers from the CTO.
 
 ## Known limits
 
@@ -318,33 +425,46 @@ question 1 of six in `docs/phase0-data-summary.md` that need answers from the CT
   add new phrasings with a test.
 - The router decides unambiguous counting questions in code and asks the model for
   the rest. Search is the fallback when the model is unavailable, because a misroute
-  to search gives a less direct answer rather than a wrong number.
+  to search gives a less direct answer rather than a wrong number. **The model half
+  of it is now measured and is worse than the rules alone** — see above.
+- Counting narrows the scope on first-person questions, so some counts come back too
+  small. Understood, not yet fixed — see above.
 - `estimate_tokens` is word based, not a real tokeniser, so chunk sizes are
-  approximate.
-- The demonstration indexes 400 of 172,062 task groups. Retrieval quality at full
-  volume is untested, and is exactly the kind of thing that changes with scale.
+  approximate. On real data this barely matters: only 1.11 pieces are produced per
+  task group and the longest of 3,000 descriptions is 292 tokens against a 600 limit.
+  It will matter when chat arrives.
+- Retrieval quality at full volume is being measured for the first time now, and is
+  exactly the kind of thing that changes with scale. Expect recall to fall: 25× more
+  content is 25× more chances to rank the right record second.
+- No number here says anything about latency for concurrent real users.
 
 ## Next
 
-1. Write a real test set: questions in Egyptian dialect, English, and mixed, against
-   the indexed slice, with answers verified by reading the records.
-2. Run the evaluation and record a baseline in `docs/results-log.md`.
-3. Get answers to the six questions in `docs/phase0-data-summary.md`, especially
-   whether reporters may read.
-4. Ingest at full volume and re-measure.
-5. Wire in the Firebase chat export when it arrives. It is a new source through the
-   existing door, not a pipeline change.
+In order, and the first two are hours rather than days.
+
+1. **Finish the overnight queue** — query rewriting, hybrid off, parent expansion
+   off, recency weighting, the Phase 8 model comparison, then full ingestion and a
+   full-volume run. Each writes a row into `docs/08-results-log.md`.
+2. **Re-run the judge check with the 12B judge.** It gates two of the five numbers
+   and it needs a person, not a machine. `python eval/check_judge.py --results <file>`.
+3. **Turn the model router off and re-measure.** The cheapest improvement available.
+4. **Fix the counting scope.** The one missed target, cause understood.
+5. **Get answers to the six questions in `docs/03-phase0-data-summary.md`**,
+   especially whether reporters may read. Only the CTO can settle them.
+6. **Wire in the Firebase chat export when it arrives.** It is a new source through
+   an existing door, not a pipeline change.
+
+Items 3 and 4 are deliberately held until the queue finishes, so that every
+experiment in it differs from the baseline in exactly one setting. That is ground
+rule 2, and breaking it would cost more than the fixes are worth.
 
 ## Where things live
 
-`docs/poc-demo.md` is how to run and present the demonstration.
-`docs/phase0-data-summary.md` is what the data contains, with every figure verified.
-`docs/how-it-works.md` explains the system and is the place to start if you have not
-read the code. `docs/operations.md` lists the security and operational controls
-still needed before real employees use this. `docs/phase-checklist.md` tracks every
-phase gate. `docs/results-log.md` is the record required by ground rule 3.
-`docs/commands.md` lists every command, and `docs/troubleshooting.md` maps each
-symptom in section 18 of the plan to the file or switch that applies here.
+The files in `docs/` are numbered in reading order; the README has the full table
+with what each is for. The four that matter most: `01-status.md` is this file,
+`02-how-it-works.md` explains the system and is where to start if you have not read
+the code, `03-phase0-data-summary.md` is what the data contains with every figure
+verified, and `08-results-log.md` is the measurement record required by ground rule 3.
 
 ## The data does not leave the machine
 

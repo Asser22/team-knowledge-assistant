@@ -44,17 +44,27 @@ hooks:
 	chmod +x .githooks/pre-commit
 	@echo "pre-commit hook installed: lint, privacy, safety, and unit tests run on every commit"
 
+# Qdrant, natively if the binary is there and in Docker otherwise. Both are the same
+# Qdrant on the same port, and nothing in the project can tell them apart. The native
+# one is preferred on a development machine because Docker Desktop puts it inside a
+# virtual machine that claims several gigabytes, which on a 16GB machine is memory the
+# language model and the re-ranker need; on this mini the VM would not boot at all.
+# The server will run the Docker one, which is why docker-compose.yml stays.
 services:
-	@docker info >/dev/null 2>&1 || colima start
-	docker compose up -d
-	@echo "waiting for Qdrant"
-	@for i in $$(seq 1 30); do \
-		curl -sf http://localhost:6333/ >/dev/null && echo "Qdrant is up" && exit 0; \
-		sleep 1; \
-	done; echo "Qdrant did not come up" && exit 1
+	@if [ -x "$${QDRANT_BINARY:-$$HOME/qdrant-native/qdrant}" ]; then \
+		bash scripts/qdrant.sh start; \
+	else \
+		docker info >/dev/null 2>&1 || colima start; \
+		docker compose up -d; \
+		echo "waiting for Qdrant"; \
+		for i in $$(seq 1 30); do \
+			curl -sf http://localhost:6333/ >/dev/null && echo "Qdrant is up" && exit 0; \
+			sleep 1; \
+		done; echo "Qdrant did not come up" && exit 1; \
+	fi
 
 services-stop:
-	docker compose down
+	@if [ -f logs/qdrant.pid ]; then bash scripts/qdrant.sh stop; else docker compose down; fi
 
 check:
 	$(PYTHON) -m scripts.check_setup

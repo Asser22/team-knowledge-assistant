@@ -11,9 +11,11 @@ test set, and the date are all held fixed, and only models.generation is swapped
 Comparing models before the search is working measures the wrong thing, so run this
 after Phase 5, not before.
 
-The judge model is deliberately NOT swapped. A judge that changes with the
-candidate is not a common yardstick, and each model would in effect be marking its
-own work.
+The judge model is deliberately NOT swapped between candidates. A judge that changes
+with the candidate is not a common yardstick, and each model would in effect be
+marking its own work. It can be named with --judge-model, which sets it once for the
+whole comparison: on a machine that cannot finish with the configured judge, the
+choice is between one yardstick that is smaller and no comparison at all.
 """
 
 from __future__ import annotations
@@ -39,7 +41,9 @@ CATEGORY_COLUMNS = [
 ]
 
 
-def _snapshot_with_swapped_models(model: str, sql_model: str | None) -> dict:
+def _snapshot_with_swapped_models(
+    model: str, sql_model: str | None, judge_model: str | None
+) -> dict:
     """The config as this run actually used it.
 
     load_config returns the file as written, which still names the configured model.
@@ -50,6 +54,8 @@ def _snapshot_with_swapped_models(model: str, sql_model: str | None) -> dict:
     snapshot["models"]["generation"] = model
     if sql_model:
         snapshot["models"]["sql_generation"] = sql_model
+    if judge_model:
+        snapshot["models"]["judge"] = judge_model
     return snapshot
 
 
@@ -77,6 +83,8 @@ def run_for_model(model: str, args) -> dict:
             return model
         if keys == ("models", "sql_generation") and args.sql_model:
             return args.sql_model
+        if keys == ("models", "judge") and args.judge_model:
+            return args.judge_model
         return real_get(*keys, default=default)
 
     config.get = fixed_get  # type: ignore[assignment]
@@ -97,7 +105,7 @@ def run_for_model(model: str, args) -> dict:
             run_id=model.replace(":", "-"),
             change_description=f"Phase 8 model comparison: {model}",
             config=run_eval.current_run_config(),
-            config_snapshot=_snapshot_with_swapped_models(model, args.sql_model),
+            config_snapshot=_snapshot_with_swapped_models(model, args.sql_model, args.judge_model),
             overall=run_eval.aggregate(scored),
             by_category={k: run_eval.aggregate(v) for k, v in by_category.items()},
             per_question=per_question,
@@ -180,6 +188,12 @@ def main() -> int:
         help="Ollama model names, for example gemma3:12b fanar-1-9b",
     )
     parser.add_argument("--sql-model", help="Use a different model for query generation")
+    parser.add_argument(
+        "--judge-model",
+        help="Judge every candidate with this model instead of the configured one. "
+        "The same judge for all of them, which is what makes the comparison a "
+        "comparison; this only changes which one",
+    )
     parser.add_argument("--testset", help="Path to the test set, defaults to eval/testset.json")
     parser.add_argument("--collection", help="Qdrant collection to search")
     parser.add_argument(
@@ -210,7 +224,7 @@ def main() -> int:
     print_comparison(results)
 
     print(
-        "\nRecord the decision and the numbers behind it in docs/results-log.md. "
+        "\nRecord the decision and the numbers behind it in docs/08-results-log.md. "
         "Phase 8\nis not complete until the choice is written down with its reasons."
     )
     return 0

@@ -1,10 +1,17 @@
 # The proof of concept demonstration
 
-How to run it, what it proves, and what it does not. Written 16 August 2026, on the
-real TaskedIn data from `scriptAI.sql`.
+How to run it, what it proves, and what it does not. Written 16 August 2026 on the
+laptop, updated 17 August on the Mac mini, on the real TaskedIn data from
+`scriptAI.sql`.
 
-Everything here runs on one laptop with no network access to anything. That is the
+Everything here runs on one machine with no network access to anything. That is the
 first claim the demonstration makes and the easiest one to check: unplug it.
+
+> **Run it once before you present it.** Its questions and its identity selection
+> were both changed after the last time it ran, and they have not been exercised on
+> the mini. If a curated question no longer lands on that person's records, the demo
+> shows an empty result and looks like a broken system rather than a working one.
+> Ten minutes, and it is the cheapest insurance in this project.
 
 ## Before you start
 
@@ -27,10 +34,10 @@ python -m src.ingest.run --taskedin-db data/taskedin.db \
     --limit 400 --collection taskedin_poc --full-rebuild
 ```
 
-Ingesting 400 task groups produces 417 content pieces and takes 80 seconds to about
-three minutes on this machine, depending on what else is holding memory. The whole
-database is 172,062 task groups; see "What is a slice and what is not" below for why
-the demonstration uses part of it.
+Ingesting 400 task groups produces 417 content pieces and takes well under a minute
+on the mini; the 6,700 group index the measurements use takes 8 minutes, at a measured
+13.6 groups a second. The whole database is 172,062 task groups; see "What is a slice
+and what is not" below for why the demonstration uses part of it.
 
 ## Running it
 
@@ -84,17 +91,18 @@ every call evicts the other and pages it back from swap. That turns a 0.1s
 retrieval into 30-55 seconds. Pass `--rerank` to include it and watch the clock.
 The design document specifies a 24-48GB GPU server, where both stay resident.
 
-**Generation uses `gemma3:4b`, not the configured `gemma3:12b`.** The 12B model
-needs over ten minutes per answer here. `config.yaml` still names the 12B model,
-because that is what the server runs; the demonstration overrides it for this
-machine only, via `--model`.
+**On the mini, use the configured `gemma3:12b`.** It runs entirely on the GPU there
+and answers in seconds, so the `--model gemma3:4b` override the laptop needed is no
+longer necessary and should not be used: it makes the answers visibly plainer than
+the system's real output for no gain. On an 8GB machine the override is still
+required, because the 12B model needs over ten minutes per answer.
 
-This matters for how the demonstration should be read. Retrieval and privacy are
-being shown at close to their real quality: the same models, the same filter, the
-same index. Answer *wording* is not. Wording is the part most sensitive to model
-size, and a 4B model writes visibly plainer answers than a 12B one. Any judgement
-about answer quality belongs to the evaluation on server hardware described in
-section 16 of the design document, not to this laptop.
+This matters for how the demonstration should be read. On the mini, retrieval,
+privacy *and* wording are all being shown at close to their real quality. On the
+laptop, wording was not — it is the part most sensitive to model size. Whichever
+machine you are on, the demonstration prints what it overrode, and any final
+judgement about answer quality belongs to the evaluation on the server hardware
+described in section 16 of the design document.
 
 For the same reason, the demonstration retrieves for all questions first and only
 then generates. Interleaving them makes each step page the other out of memory.
@@ -107,8 +115,8 @@ then generates. Interleaving them makes each step page the other out of memory.
 | Task titles, descriptions, state reasons, checklist items | The same, plus Firebase chat |
 | Two identities | ~1,900 users |
 
-Ingestion runs at about 7.6 task groups a second on this machine, so the full set is
-roughly a six hour run. It is batched, so memory stays flat and the run can be
+Ingestion runs at a measured 13.6 task groups a second on the mini, so the full set is
+roughly a four hour run. It is batched, so memory stays flat and the run can be
 stopped and resumed rather than having to finish in one sitting. Nothing about it is
 untested — it is time, not capability.
 
@@ -151,7 +159,7 @@ snapshot, not live.
 needs a decision rather than a guess. Reporters are currently excluded, because
 showing somebody less than they are entitled to is an annoyance and showing them
 more is a disclosure. `--include-reporters` turns it on. This is question 1 in
-`docs/phase0-data-summary.md`, along with five others the data cannot settle.
+`docs/03-phase0-data-summary.md`, along with five others the data cannot settle.
 
 ## The data does not leave the machine
 
