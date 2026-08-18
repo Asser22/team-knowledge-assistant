@@ -1,7 +1,8 @@
 # Phase checklist
 
 Appendix I of the implementation plan, with the current state of each phase.
-Updated 17 August 2026, with the overnight queue at step 11 of 19.
+Updated 17 August 2026, after both experiment queues finished. **34 steps, no
+failures.**
 
 | Phase | Complete when | State |
 | --- | --- | --- |
@@ -11,19 +12,25 @@ Updated 17 August 2026, with the overnight queue at step 11 of 19.
 | 2. Ingestion | Pieces correctly labelled. Payload indexes created. Re-run causes no duplicates | **Done on real data.** 6,700 task groups to 7,471 pieces in 8 minutes, re-run causes no duplicates, citations name the real source. Full-volume ingestion is step 16 of the queue |
 | 3. First answers | End to end path works. Baseline recorded | **Done.** Path works end to end on real data in Arabic, English and mixed; four baselines recorded in `docs/08-results-log.md`, the latest on the configured model |
 | 4. Privacy | All privacy tests pass. Filter in one place. Search cannot run unfiltered | **Verified on real data.** Privacy pass rate **1.00 in every run ever taken**; every retrieved piece in the demonstration checked back against the database independently; two identities return disjoint results. Re-verification at full volume is step 17 |
-| 5. Search accuracy | Context recall 0.80 or above. Each technique measured separately | **Target met: 0.91, and 0.95 with re-ranking.** Re-ranking, rewriting, hybrid, parent expansion and recency are steps 10–14 of the queue; date filtering is already measured (it helps, 0.40 against 0.30) |
-| 6. Counting | Counting accuracy 0.85 or above. All safety tests pass | **Not met: 0.60.** All seven safety controls pass and scoping is verified per identity on real data. The failures are scope narrowing in the generated SQL, diagnosed in `docs/08-results-log.md` and fixed after the queue finishes |
-| 7. Grounding | Groundedness 0.90 or above. Citations on every answer | **Target met: 0.90, and 0.93 with re-ranking.** Carries the judge caveat below |
-| 8. Model comparison | Two or more models compared identically. Decision recorded with numbers | **Step 15 of the queue.** `eval/compare_models.py` enforces identical conditions; `gemma3:12b` against Fanar-1-9B-Instruct at the same quantisation, both pulled |
-| 9. Full data | All targets met on full data. Privacy re-verified | **Steps 16 and 17 of the queue**, ~4 h 20 of the remaining time. The Step 3 remedies are ready as config levers: more candidates before re-ranking, and `recency_weight` for preferring recent content |
+| 5. Search accuracy | Context recall 0.80 or above. Each technique measured separately | **Met: 0.99 on the working slice, 0.94 at full volume.** All six techniques measured one at a time against a fixed baseline. Re-ranking kept (+0.04 recall, +0.20 on time questions); query rewriting and recency weighting rejected on measurement; parent expansion measured at exactly zero effect; date filtering kept (0.40 against 0.30) |
+| 6. Counting | Counting accuracy 0.85 or above. All safety tests pass | **Met: 0.90**, up from 0.60. The cause was an ambiguous prompt rule the model was obeying, fixed in the rule and again deterministically in `src/sql/identity_filter.py`. One question remains, off by 13 of 714, diagnosed as an inner join dropping task groups with no live assignment |
+| 7. Grounding | Groundedness 0.90 or above. Citations on every answer | **Met: 0.92 on the slice, 0.90 at full volume** |
+| 8. Model comparison | Two or more models compared identically. Decision recorded with numbers | **Done. gemma3:12b chosen**, on groundedness 0.94 against Fanar-1-9B's 0.79. Decision and caveats in `docs/08-results-log.md`. Step 4, reading ten answers from each model by hand, is still outstanding |
+| 9. Full data | All targets met on full data. Privacy re-verified | **Met. All five targets hold at 165,838 task groups**: recall 0.94, groundedness 0.90, correctness 0.95, counting 0.90, privacy 1.00. Privacy re-verified at full volume as its own step |
 | 10. Demonstration | Demonstration prepared. Results summary written. Limits stated | **Demonstration runs on real data:** `scripts/demo_poc.py`, documented in `docs/07-poc-demo.md`, covering dialect, mixed language, counting, an unanswerable question and the privacy comparison, with limits stated on screen. **It has not been run since its questions changed** — do that before presenting. `docs/14-results-summary.md` is written by step 19 |
 
-## The one thing that gates two of these
+## The judge that gates two of these has been checked, and passes
 
 `answer_correctness` and `groundedness` are produced by a model judging a model. That
-check was run once, with a 4B judge, and **failed at 6 of 10 agreement, every
-disagreement too lenient**. It has not been re-run with the 12B judge. Until it is,
-phases 3 and 7 are met against an unverified instrument. `docs/09-judge-check.md`.
+check failed at 6 of 10 with a 4B judge, every disagreement too lenient. **Re-run on
+17 August with the 12B judge: 9 of 9.** So phases 3 and 7 are met against a verified
+instrument.
+
+Two limits on how far to carry that. Nine answers is a small sample, and it checks the
+judge against one run. And it has not been shown to agree on hard cases — the one
+category where scoring went wrong at full volume turned out not to be the judge at all
+but a marker list in our own code, which is a reminder that "the judge passes" is not
+the same as "every number is right".
 
 Context recall, counting accuracy and the privacy pass rate do not depend on the
 judge, so phases 4, 5 and 6 stand on their own.
