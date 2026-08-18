@@ -6,6 +6,7 @@ unhelpful by saying "I don't know" when it has partial information.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from typing import Literal
 
@@ -150,6 +151,27 @@ def regenerate_without_unsupported(
     )
 
 
+_NONE = re.compile(
+    "|".join(
+        [
+            r"do(?:es)?\s*not\s*(?:contain|include|cover|specify|mention|state|"
+            r"provide|have|show|list|indicate|record|reference)",
+            r"(?:is|are)\s*not\s*available",
+            r"no\s*information",
+            r"nothing\s*relevant",
+            r"cannot\s*answer",
+            r"could\s*not\s*find",
+            r"لا\s*[يت]وجد",
+            r"لا\s*[يت]تو(?:ا)?فر",
+            r"مفيش",
+            r"مافيهاش",
+            r"مش\s*موجود",
+            r"غير\s*(?:متاح|متوفر|موجود)",
+        ]
+    )
+)
+
+
 def detect_coverage(answer: str) -> Coverage:
     """Classify how completely the records answered the question.
 
@@ -163,22 +185,13 @@ def detect_coverage(answer: str) -> Coverage:
     # both missing, and a refusal that reaches no marker is scored "full", which is
     # the worst way to be wrong: it reports confident coverage of a question the
     # records did not answer.
-    none_markers = [
-        "do not contain",
-        "does not contain",
-        "do not include",
-        "does not include",
-        "is not available",
-        "are not available",
-        "no information",
-        "nothing relevant",
-        "cannot answer",
-        "could not find",
-        "لا توجد معلومات",
-        "مفيش معلومات",
-        "مش موجود",
-        "غير متاح",
-    ]
+    # A pattern rather than a list, for the reason in the comment above: three
+    # separate marker lists in this project have been wrong because a real phrasing
+    # was missing, and the last one scored eight correct refusals as failures. The
+    # negation is stable across phrasings; the verb after it is not. So the verb set
+    # is taken whole rather than extended one word at a time, and Arabic is matched
+    # in both genders, since the verb agrees with the noun that follows it —
+    # "لا توجد معلومات" but "لا يوجد رد".
     # "not provide a direct answer" is the phrasing models actually produce for
     # this case, which the shorter "no direct answer" alone does not catch. It was
     # found by reading a real answer, not by guessing.
@@ -207,7 +220,7 @@ def detect_coverage(answer: str) -> Coverage:
 
     if any(marker in lowered for marker in related_markers):
         return "related_only"
-    if any(marker in lowered for marker in none_markers):
+    if _NONE.search(lowered):
         return "none"
     if any(marker in lowered for marker in partial_markers):
         return "partial"

@@ -63,10 +63,14 @@ def main() -> int:
         if entry.get("verification_query"):
             rederived = verifier.execute(entry["verification_query"]).fetchone()[0]
             if rederived != expected:
-                failures.append((entry["id"], expected, f"TEST SET STALE: re-derives to {rederived}", ""))
+                failures.append(
+                    (entry["id"], expected, f"TEST SET STALE: re-derives to {rederived}", "")
+                )
                 continue
 
-        result = counting.answer_counting_question(engine, entry["question"], entry["asking_user_id"])
+        result = counting.answer_counting_question(
+            engine, entry["question"], entry["asking_user_id"]
+        )
         actual = result.single_number
 
         if actual is not None and int(actual) == int(expected):

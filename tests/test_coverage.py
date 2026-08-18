@@ -88,3 +88,28 @@ def test_the_no_content_message_is_classified_as_none():
     generated = generate_answer("anything", [])
     assert generated.coverage == "none"
     assert detect_coverage(generated.answer) == "none"
+
+
+def test_coverage_none_catches_both_arabic_genders():
+    """The failure that scored eight correct refusals as wrong lived in the evaluation
+    harness's copy of this idea. This is the same idea in the product, so it is pinned
+    the same way: Arabic agrees its verb with the noun that follows, and both forms
+    mean the records contain nothing."""
+    assert detect_coverage("لا توجد معلومات عن الموضوع ده في السجلات.") == "none"
+    assert detect_coverage("لا يوجد سجل يخص الموضوع ده.") == "none"
+
+
+def test_coverage_none_takes_the_verb_set_not_one_verb():
+    for answer in [
+        "The records do not cover the delivery date.",
+        "The records do not provide that detail.",
+        "The records do not show any such task.",
+        "The records do not contain the answer.",
+    ]:
+        assert detect_coverage(answer) == "none", answer
+
+
+def test_a_real_answer_is_still_full_coverage():
+    assert (
+        detect_coverage("The insurance task was completed on 2019-05-24. [task_db:2753]") == "full"
+    )
