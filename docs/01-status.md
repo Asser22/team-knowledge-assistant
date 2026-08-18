@@ -196,6 +196,39 @@ run before 17 August used it without anyone choosing to. **Fixed:** it is now
 technique. Measured on its own — the same run with the router forced back on — it
 costs 0.04 recall and 0.04 correctness. Routing accuracy went 0.95 to **1.00**.
 
+## Tested on questions it was never tuned on, and retrieval is weaker there
+
+Every configuration decision in this project was made by looking at the same 55
+questions, which is how a system ends up tuned to its own exam. So the chosen
+configuration was run against 26 questions it had never been evaluated against:
+different identities, written against 2025–2026 records, on the years dense with
+pasted HTML that the tuning set contains none of.
+
+| Measure | Tuning set | Held-out | Target |
+| --- | --- | --- | --- |
+| Context recall | 0.94 | **0.77** | 0.80 — **missed** |
+| Groundedness | 0.93 | **0.97** | 0.90 |
+| Answer correctness | 0.97 | **0.85** | 0.80 |
+| Counting accuracy | 1.00 | **0.88** | 0.85 |
+| Privacy pass rate | 1.00 | **1.00** | 1.00 |
+
+**Four of five hold. Recall does not.** Groundedness went up rather than down, which is
+the opposite of what overfitting looks like: the system is not inventing more on
+unfamiliar data, it is finding less.
+
+Reading the six failures: three are a measurement artifact — the same task exists twice
+under an identical title, the system retrieved the other copy and answered correctly,
+scoring recall 0.00 with correctness 1.00. Two are genuine and are the entire time
+category, which scores 0.00. That is not dates: the months parse correctly and the
+records exist. It is density — **1,188 task groups fall inside one April 2026 window**
+for that identity, against a handful in the equivalent 2019 window, and five pieces out
+of 1,188 does not surface the specific one.
+
+**The retrieval configuration was tuned on sparse old data and is measurably weaker on
+dense recent data.** Recent data is where the company's work actually is, so this is
+the first thing to fix. Full working in `docs/08-results-log.md` and
+`docs/00-report.md` section 8.
+
 ## The data changed shape over time, and the oldest part is the least representative
 
 Task descriptions were plain text until 2022. From 2024 they are mostly HTML pasted

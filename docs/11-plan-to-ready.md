@@ -45,17 +45,18 @@ Three things that table hides and are worth saying out loud:
 
 ---
 
-## 2. Built but never run — what is left of it
+## 2. Built but never run — all of it now run
 
-Three of the four are done. These were the highest risk items, being places nobody had
-checked, and one of them found a defect that changed a headline number.
+Every one of these was a place nobody had checked, and between them they found the
+language defect, the refusal-scoring bug and a configured collection that did not
+exist.
 
-| # | What | State |
+| # | What | Result |
 | --- | --- | --- |
-| 2.1 | Run the demonstration end to end | **still outstanding — 10 min** |
-| 2.2 | Run the API against real data | **still outstanding — 15 min** |
-| 2.3 | `eval/check_judge.py` with the 12B judge | **done. 9 of 9.** It also exposed the language defect and the refusal-detector bug, neither of which any metric would have shown |
-| 2.4 | Integration tests on the mini | **still outstanding — 10 min** |
+| 2.1 | The demonstration end to end | **ok**, on the full corpus |
+| 2.2 | The API against real data | **ok.** 401 without an identity header; a counting question returning a database-verified number; an Arabic search question answered in Arabic with citations over 290,903 pieces. It also exposed `qdrant.collection` naming a collection nothing had ever built |
+| 2.3 | `eval/check_judge.py` with the 12B judge | **9 of 9.** It also exposed the language defect and the refusal-detector bug |
+| 2.4 | Integration tests on the mini | **34 passed** |
 
 ---
 
@@ -167,23 +168,39 @@ resolve differences smaller than about 0.05.** Recall, counting and privacy can.
 
 ## 5. What is actually left
 
-Everything measurable has been measured. Two queues, 34 steps, no failures, plus the
-judge check and one extra run. What remains is in three groups, and only the first is
-work.
+Everything measurable has been measured: three queues, 42 steps, no failures, plus the
+judge check, the generalisation run and the API verification. What remains is in four
+groups, and the first is now a real engineering task rather than a formality.
+
+### The one measured weakness — retrieval on dense recent data
+
+Held-out recall is 0.77 against a 0.80 target, and the entire time-questions category
+scores 0.00. The cause is density, not dates: 1,188 task groups fall inside a single
+month's window for one identity, where the equivalent 2019 window held a handful.
+
+Two directions, neither tried, neither claimed:
+
+- **Rank better inside the window.** The date filter narrows to 1,188 and then five
+  pieces are chosen by relevance. More candidates before re-ranking, or a different
+  ordering inside a date window, is the obvious first experiment.
+- **Answer the question that was asked.** *What tasks were done in April 2026* has
+  1,188 valid answers. Pinpointing one is the wrong shape; summarising the period, or
+  routing it to counting, may be right. That is a design decision, not a parameter.
+
+**This should be settled before anyone relies on the search path for recent work**,
+which is most work.
 
 ### Needs a person at the machine — about 35 minutes
 
 | # | What | Why it cannot be automated |
 | --- | --- | --- |
-| 5.1 | Watch the demonstration run | The point is seeing it work, which is not a number |
-| 5.2 | Read ten answers from each model, Phase 8 Step 4 | Dialect quality is not captured by any metric. The model decision currently rests on numbers alone |
-| 5.3 | Read twenty answers, Phase 7 | The plan asks for it, and it is how the last three defects were found — every one came from reading output, not from a score |
+| 5.1 | Read twenty answers, Phase 7 | It is how all three defects in the report were found. Every one came from reading output, not from a score |
+| 5.2 | Read ten answers from each model, Phase 8 Step 4 | Dialect quality is not captured by any metric. The model decision rests on numbers alone |
 
 ### Decisions the data cannot make
 
 1. **Are reporters meant to have read access?** Currently excluded. One flag either way.
-2. **How should recurring tasks be answered?** Section 6. 93% of task groups share a
-   title with another.
+2. **How should recurring tasks be answered?** Section 6.
 3. **Does answering from attachment contents matter?** Changes scope.
 
 ### Blocked on something that has not arrived
@@ -195,11 +212,11 @@ work.
 
 ## 5a. So how many hours are left?
 
-**About 35 minutes of attended work**, then the three decisions, then the chat export
-whenever it comes.
+**One engineering task of unknown size** — retrieval on dense recent data, where the
+first experiment is an hour and the answer may be a design decision rather than a
+parameter. Then **35 minutes of reading** that no queue can do, and three decisions.
 
-That is the whole answer. The earlier version of this file said 14 hours; those hours
-have been spent, and what they bought is in section 1.
+Everything else is done.
 
 ---
 

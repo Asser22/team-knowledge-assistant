@@ -280,18 +280,37 @@ still be reconciled.
 **It has been tried at full scale.** All 165,838 task groups ingested in 4 hours 44
 minutes, batched and resumable, memory flat. The full corpus was evaluated four times.
 
-**It has been tried on questions it was not tuned on.** See section 8.
+**It has been tried on questions it was not tuned on**, and the result is mixed and
+stated as such in section 8: grounding, correctness, counting and privacy hold on data
+the system has never been evaluated against; retrieval recall drops from 0.94 to 0.77
+and misses its target. That is a real limit, not a footnote, and it is the thing to
+fix first.
 
 ### What would have to be true before real employees use it
 
 Not yet done, and none of it is research:
 
-- A read-only database account created against the real database. The code enforces
-  read-only; the account itself must exist.
-- Conversation history survives a restart. It is currently in memory.
+- **A read-only database account** created against the real database. The code enforces
+  read-only and `check_setup` verifies it by attempting a write; the account itself
+  must exist.
+- **Conversation history surviving a restart.** It is currently in memory.
+- **Retrieval on dense recent data.** Section 8. Time questions over a busy month
+  score 0.00, and 2025–2026 is where the company's work actually is. This is the one
+  measured weakness and it should be fixed before anyone relies on the search path for
+  recent work.
 - The security and operational controls in `docs/12-operations.md` — backups,
   monitoring, log retention.
 - A decision on whether reporters may read.
+
+### What has been verified end to end
+
+- **The API against real data**, for the first time: refuses without an identity
+  header, answers a counting question with a number verified against the database, and
+  answers an Arabic search question in Arabic with citations, over 290,903 indexed
+  pieces.
+- **34 integration tests** against real Qdrant and the real models.
+- **508 unit, privacy and safety tests**, run on every commit by a hook and again in CI.
+- **The demonstration**, end to end on the full corpus.
 
 ---
 
@@ -398,13 +417,13 @@ the server in design section 16.
 
 | | Why |
 | --- | --- |
+| **Retrieval on dense recent periods** | Measured and failing: section 8. The fix direction is known and untried |
 | Firebase chat ingestion | The export has not arrived. 1–2 days once it does; the pipeline door is built and raises rather than guessing the layout |
 | Reading 30 real chat threads (Phase 0 gate) | There is no chat to read |
 | Reading twenty answers by hand (Phase 7) | Needs a person. It is how all three defects in section 5 were found |
 | Phase 8 step 4, dialect quality by eye | The model decision rests on numbers alone |
+| Latency under concurrent load | Deliberately out of scope; belongs on the server |
 | Three business decisions | Reporter access; how recurring tasks should be answered; whether attachment contents matter |
-
----
 
 ## 11. Where to look next
 
