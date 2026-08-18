@@ -1,16 +1,16 @@
 # Results summary
 
-Run `e5ced03f`, 2026-08-18. 55 questions.
+Run `0a1b1a00`, 2026-08-18. 55 questions.
 
-**All targets met.**
+**Not all targets met.** The table below shows which.
 
 ## Every metric against its target
 
 | Measure | Target | Result | Met | Baseline | Change |
 | --- | --- | --- | --- | --- | --- |
-| Context recall, finding the right content | 0.80 | 0.94 | yes | 0.91 | +0.03 |
-| Groundedness, statements supported by sources | 0.90 | 0.93 | yes | 0.90 | +0.03 |
-| Answer correctness | 0.80 | 0.97 | yes | 0.85 | +0.13 |
+| Context recall, finding the right content | 0.80 | 0.92 | yes | 0.91 | +0.01 |
+| Groundedness, statements supported by sources | 0.90 | 0.90 | **no** | 0.90 | -0.01 |
+| Answer correctness | 0.80 | 0.94 | yes | 0.85 | +0.09 |
 | Counting question accuracy | 0.85 | 1.00 | yes | 0.60 | +0.40 |
 | Privacy tests passed | 1.00 | 1.00 | yes | 1.00 | no change |
 
@@ -20,11 +20,11 @@ The privacy target has no tolerance. It is a blocking measure, not a number to o
 
 | Category | Recall | Grounded | Correct |
 | --- | --- | --- | --- |
-| Search questions in Egyptian dialect | 0.94 | 0.86 | 0.97 |
-| Search questions in English | 0.88 | 0.94 | 1.00 |
-| Search questions mixing both languages | 0.88 | 0.74 | 1.00 |
+| Search questions in Egyptian dialect | 0.91 | 0.88 | 0.91 |
+| Search questions in English | 0.81 | 0.88 | 1.00 |
+| Search questions mixing both languages | 0.88 | 0.81 | 0.88 |
 | Counting questions | — | — | 1.00 |
-| Time period questions | 0.90 | 0.80 | 0.80 |
+| Time period questions | 0.90 | 0.77 | 0.80 |
 | Privacy tests | — | — | 1.00 |
 | Questions the data cannot answer | 1.00 | — | 1.00 |
 

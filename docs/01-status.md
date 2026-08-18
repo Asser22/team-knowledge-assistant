@@ -10,29 +10,27 @@ the design specifies, two of six retrieval techniques switched off — died with
 move to the mini. The third said every number came from the oldest 4% of the corpus.
 That died with the full ingestion.
 
-**Where it stands: all five targets are met, on all 165,838 live task groups, with
-the model the design specifies.**
+**Where it stands: every target is met on the held-out test set — the questions the
+system was never tuned on — measured on all 165,838 live task groups.**
 
-| Measure | Full corpus | 6,668 slice | Target |
+| Measure | Tuning set | **Held-out** | Target |
 | --- | --- | --- | --- |
-| Context recall | **0.94** | 0.99 | 0.80 |
-| Groundedness | **0.93** | 0.94 | 0.90 |
-| Answer correctness | **0.97** | 0.95 | 0.80 |
-| Counting accuracy | **1.00** | 0.90 | 0.85 |
-| Privacy pass rate | **1.00** | 1.00 | 1.00 |
-| Routing accuracy | 1.00 | 1.00 | – |
-| Context precision | 0.22 | 0.24 | none set |
+| Context recall | 0.92 | **0.81** | 0.80 |
+| Groundedness | 0.897 | **0.92** | 0.90 |
+| Answer correctness | 0.94 | **0.85** | 0.80 |
+| Counting accuracy | 1.00 | **0.88** | 0.85 |
+| Privacy pass rate | **1.00** | **1.00** | 1.00 |
+| Routing accuracy | 1.00 | 0.96 | – |
 
-Groundedness carries one caveat that belongs in the same breath as the number: as
-originally scored it is **0.895**, missing target by 0.005. Two questions account for
-the difference, both correct refusals that cited nothing and were scored as entirely
-unsupported. `docs/00-report.md` section 3 sets out the correction, how narrowly it
-was applied, and why a metric that improves after somebody looks at it deserves the
-scrutiny.
+The held-out column is the one to trust: 26 questions on 2025–2026 records with
+different identities, and no configuration decision in this project was informed by
+them. On the tuning set groundedness lands at 0.897, three thousandths under target.
+Neither of the two candidate shortlist settings met every target on both sets, and
+`docs/00-report.md` section 8 sets out the trade, the choice and what would reverse it.
 
 The same corpus with the pre-fix configuration scores recall 0.79, groundedness 0.85,
 correctness 0.84 and counting 0.60 — three targets missed. The difference is not the
-corpus being kind; it is three fixes, each measured on its own.
+corpus being kind; it is four fixes, each measured on its own.
 
 For running the demonstration, see `docs/07-poc-demo.md`. For what the data actually
 contains, `docs/03-phase0-data-summary.md`. For every run and what it settled,

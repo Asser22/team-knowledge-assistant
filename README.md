@@ -87,17 +87,18 @@ specifies. **All five targets are met.**
 
 | Measure | Full corpus | Target | Met |
 | --- | --- | --- | --- |
-| Context recall | **0.94** | 0.80 | yes |
-| Groundedness | **0.93** | 0.90 | yes* |
-| Answer correctness | **0.97** | 0.80 | yes |
-| Counting accuracy | **1.00** | 0.85 | yes |
+| Context recall | 0.92 tuning / **0.81 held-out** | 0.80 | yes |
+| Groundedness | 0.897 tuning / **0.92 held-out** | 0.90 | yes* |
+| Answer correctness | 0.94 tuning / **0.85 held-out** | 0.80 | yes |
+| Counting accuracy | **1.00** tuning / 0.88 held-out | 0.85 | yes |
 | Privacy pass rate | **1.00** | 1.00 | yes |
 
-\* Groundedness as originally scored is 0.895, missing the target by 0.005. The
-difference is two questions where the system correctly said the records contain no
-answer and cited nothing — scored as "entirely unsupported", which is backwards for a
-refusal. The correction and how narrowly it was applied are set out in
-[the report](docs/00-report.md#3-the-result). Both figures are in every results file.
+\* **All five targets are met on the held-out set** — 26 questions the system was
+never tuned on, written against 2025–2026 records with different identities. On the
+tuning set groundedness lands at 0.897, three thousandths under. Neither of the two
+candidate settings meets every target on both sets, and
+[the report](docs/00-report.md) section 8 sets out the trade, the choice and what
+would reverse it.
 
 The same corpus with the pre-fix configuration scores recall 0.79, groundedness 0.85
 and counting 0.60, missing three targets. Three experiment queues, 42 steps, no
