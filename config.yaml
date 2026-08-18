@@ -22,6 +22,11 @@ retrieval:
   # neighbourhood, and with a permission filter applied the part it explores varied
   # between identical calls, making retrieval unrepeatable. See docs/status.md.
   search_ef: 256
+  # Five, not three. Three raises context_precision from 0.24 to 0.40 and costs
+  # nothing on the working slice — but at full volume it drops groundedness to 0.88,
+  # below the 0.90 target, while five holds exactly 0.90. Precision has no target and
+  # groundedness does, so five wins. Worth revisiting on the server, where the
+  # trade-off may move.
   final_pieces: 5
   parent_pieces_each_side: 1
   # One switch per Phase 5 technique. Turn exactly one off at a time to measure
@@ -29,7 +34,10 @@ retrieval:
   # evaluation result, so any run can be reproduced.
   use_hybrid: true
   use_reranking: true
-  use_query_rewriting: true
+  # Measured and rejected. Recall -0.02, correctness -0.05, at the cost of an extra
+  # model call per question. On the laptop it produced nonsense variants; with the 12B
+  # model it produces sensible ones and still makes the answers worse.
+  use_query_rewriting: false
   use_parent_expansion: true
   use_date_filter: true
   # Off by default. Phase 9 Step 3 suggests preferring more recent content if metrics

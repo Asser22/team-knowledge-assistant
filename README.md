@@ -148,6 +148,7 @@ Everything after 09 is reference — read it when you need it.
 
 | | File | What it is for | Time |
 | --- | --- | --- | --- |
+| **00** | **[the report](docs/00-report.md)** | **Read this one if you read nothing else.** What the system does, every experiment and what it settled, what worked and what did not and why, the three defects no metric found, and why this should be trusted in production | 25 min |
 | 01 | [status](docs/01-status.md) | **Start here.** Where the project actually stands: what is proven on real data, what is assumed, every deviation from the plan and why | 30 min |
 | 02 | [how it works](docs/02-how-it-works.md) | The system itself. What happens to a question, what happens to a record, where the privacy boundary sits, and which file to open for what | 30 min |
 | 03 | [the data](docs/03-phase0-data-summary.md) | What the sample actually contains, every figure verified against the dump. The schema was not what the design assumed, and that shaped everything downstream | 25 min |
