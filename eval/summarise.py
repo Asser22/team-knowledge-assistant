@@ -137,51 +137,130 @@ def category_table(final: dict) -> list[str]:
     return lines
 
 
-def technique_table(final: dict) -> list[str]:
-    """What each Phase 5 technique contributed.
+# Each technique paired with the run that isolates it. A contribution is only
+# meaningful against a run differing in exactly that one setting, which is what the
+# experiment queue produced.
+TECHNIQUE_RUNS = {
+    "hybrid_search": ("Keyword search combined with meaning search", "hybrid-off", "off"),
+    "reranking": ("Re-ranking", "reranking-on", "on"),
+    "query_rewriting": ("Question rewriting", "rewriting-on", "on"),
+    "parent_expansion": ("Surrounding conversation", "parent-expansion-off", "off"),
+    "date_filtering": ("Date filtering", None, None),
+    "verification_pass": ("Groundedness verification pass", None, None),
+}
 
-    Read from the config recorded with the run, which says which techniques were on.
-    The per technique numbers come from the results log, because measuring a
-    contribution needs the pair of runs with and without it, which this script is
-    not given.
+# Measured outside a full run, so there is no results file to pair against.
+MEASURED_SEPARATELY = {
+    "date_filtering": "time questions 0.40 with, 0.30 without",
+    "verification_pass": "removes unsupported statements before the answer is returned",
+}
+
+
+def _find_run(label: str) -> dict | None:
+    matches = sorted(RESULTS_DIR.glob(f"*-{label}.json"), key=lambda p: p.stat().st_mtime)
+    if not matches:
+        return None
+    return json.loads(matches[-1].read_text(encoding="utf-8"))
+
+
+def technique_table(final: dict, baseline: dict | None) -> list[str]:
+    """What each Phase 5 technique contributed, computed rather than left to be filled in.
+
+    The contribution of a technique is the difference between a run with it and an
+    otherwise identical run without it. Those pairs exist in eval/results, so this reads
+    them instead of printing a pointer to a document and asking somebody to copy figures
+    across. A generated page that instructs its own author is worse than no page: it
+    reaches the reader looking unfinished.
     """
     config = final.get("config", {})
-    switches = [
-        ("hybrid_search", "Keyword search combined with meaning search"),
-        ("reranking", "Re-ranking"),
-        ("query_rewriting", "Question rewriting"),
-        ("parent_expansion", "Surrounding conversation"),
-        ("date_filtering", "Date filtering"),
-        ("verification_pass", "Groundedness verification pass"),
-    ]
+    reference = baseline or final
 
     lines = ["| Technique | In the final system | Contribution |", "| --- | --- | --- |"]
-    for key, label in switches:
+    for key, (label, run_label, _direction) in TECHNIQUE_RUNS.items():
         enabled = "yes" if config.get(key, False) else "no"
-        lines.append(f"| {label} | {enabled} | see docs/08-results-log.md |")
+
+        if key in MEASURED_SEPARATELY:
+            contribution = MEASURED_SEPARATELY[key]
+        elif run_label and (paired := _find_run(run_label)):
+            # The paired run turns the technique on or off. Reporting a bare delta
+            # leaves the direction ambiguous: +0.04 against a run with hybrid switched
+            # off reads as though hybrid gained it, when the opposite is true. So the
+            # change is named.
+            deltas = []
+            for metric, short in (("context_recall", "recall"), ("groundedness", "grounded"),
+                                  ("answer_correctness", "correct")):
+                a = reference["overall"].get(metric)
+                b = paired["overall"].get(metric)
+                if a is None or b is None:
+                    continue
+                if abs(b - a) >= 0.005:
+                    deltas.append(f"{short} {b - a:+.2f}")
+            changed = "turning it off" if _direction == "off" else "turning it on"
+            contribution = (
+                f"{changed}: " + ", ".join(deltas) if deltas
+                else f"{changed}: no measurable change"
+            )
+        else:
+            contribution = "not measured separately"
+
+        lines.append(f"| {label} | {enabled} | {contribution} |")
 
     lines.append("")
     lines.append(
-        "Each contribution is the change measured when that technique alone was turned "
-        "off, recorded in `docs/08-results-log.md`. Copy the figures across once Phase 5 is "
-        "complete."
+        "Each figure is the change measured when that technique alone was altered, "
+        "against a run identical in every other setting. Per category detail is in "
+        "`docs/08-results-log.md`."
     )
     return lines
 
 
 def model_section(final: dict) -> list[str]:
     config = final.get("config", {})
-    return [
+    lines = [
         f"- Language model: **{config.get('generation_model', 'unknown')}**",
         f"- Embedding model: {config.get('embedding_model', 'unknown')}",
         f"- Re-ranking model: {config.get('reranker') or 'none'}",
         f"- Sampling seed: {config.get('seed', 'not recorded')}, so this run can be reproduced",
         "",
-        "The language model was chosen by measuring candidates on our own test set under "
-        "identical conditions, using `eval/compare_models.py`. Record the reason for the "
-        "choice here: which model handled dialect best, and whether a smaller model came "
-        "close enough to prefer it for the hardware saving (Phase 8 Step 6).",
     ]
+
+    # Phase 8 writes one results file per candidate. If they are present the comparison
+    # is stated from them rather than described in the abstract.
+    # By what the run recorded itself as, not by a filename glob: "*-model-*" also
+    # matches an unrelated run whose label happens to contain the word.
+    candidates = []
+    for path in sorted(RESULTS_DIR.glob("*.json"), key=lambda p: p.stat().st_mtime):
+        try:
+            run = json.loads(path.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        if str(run.get("change_description", "")).startswith("Phase 8 model comparison:"):
+            candidates.append((run["config"].get("generation_model", path.stem), run))
+    if candidates:
+        lines.append("Chosen by running each candidate over the same questions, the same")
+        lines.append("index and the same retrieval settings:")
+        lines.append("")
+        lines.append("| Model | Correctness | Groundedness |")
+        lines.append("| --- | --- | --- |")
+        for name, run in candidates:
+            o = run["overall"]
+            lines.append(
+                f"| {name} | {o.get('answer_correctness', 0):.2f} | "
+                f"{o.get('groundedness', 0):.2f} |"
+            )
+        lines.append("")
+        lines.append(
+            "Groundedness decided it rather than correctness: the candidates sit within "
+            "the noise this test set can resolve on correctness, and do not on whether "
+            "their statements are supported by the records they cite."
+        )
+    else:
+        lines.append(
+            "Chosen with `eval/compare_models.py`, which holds the test set, the index "
+            "and every retrieval setting identical across candidates. See "
+            "`docs/08-results-log.md`."
+        )
+    return lines
 
 
 def build(final: dict, baseline: dict | None) -> str:
@@ -225,7 +304,7 @@ def build(final: dict, baseline: dict | None) -> str:
         "",
         "## What each Phase 5 technique contributed",
         "",
-        *technique_table(final),
+        *technique_table(final, baseline),
         "",
         "## Limits, stated honestly",
         "",

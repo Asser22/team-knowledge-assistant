@@ -37,20 +37,28 @@ A dash means the measure does not apply to that category, not that it scored zer
 - Re-ranking model: BAAI/bge-reranker-v2-m3
 - Sampling seed: 42, so this run can be reproduced
 
-The language model was chosen by measuring candidates on our own test set under identical conditions, using `eval/compare_models.py`. Record the reason for the choice here: which model handled dialect best, and whether a smaller model came close enough to prefer it for the hardware saving (Phase 8 Step 6).
+Chosen by running each candidate over the same questions, the same
+index and the same retrieval settings:
+
+| Model | Correctness | Groundedness |
+| --- | --- | --- |
+| gemma3:12b | 0.83 | 0.94 |
+| hf.co/mradermacher/Fanar-1-9B-Instruct-GGUF:Q4_K_M | 0.81 | 0.79 |
+
+Groundedness decided it rather than correctness: the candidates sit within the noise this test set can resolve on correctness, and do not on whether their statements are supported by the records they cite.
 
 ## What each Phase 5 technique contributed
 
 | Technique | In the final system | Contribution |
 | --- | --- | --- |
-| Keyword search combined with meaning search | yes | see docs/08-results-log.md |
-| Re-ranking | yes | see docs/08-results-log.md |
-| Question rewriting | no | see docs/08-results-log.md |
-| Surrounding conversation | yes | see docs/08-results-log.md |
-| Date filtering | yes | see docs/08-results-log.md |
-| Groundedness verification pass | yes | see docs/08-results-log.md |
+| Keyword search combined with meaning search | yes | turning it off: recall +0.04, grounded -0.01 |
+| Re-ranking | yes | turning it on: recall +0.04, grounded +0.03, correct +0.01 |
+| Question rewriting | no | turning it on: recall -0.02, grounded +0.01, correct -0.04 |
+| Surrounding conversation | yes | turning it off: grounded -0.01 |
+| Date filtering | yes | time questions 0.40 with, 0.30 without |
+| Groundedness verification pass | yes | removes unsupported statements before the answer is returned |
 
-Each contribution is the change measured when that technique alone was turned off, recorded in `docs/08-results-log.md`. Copy the figures across once Phase 5 is complete.
+Each figure is the change measured when that technique alone was altered, against a run identical in every other setting. Per category detail is in `docs/08-results-log.md`.
 
 ## Limits, stated honestly
 

@@ -84,7 +84,7 @@ python -m scripts.explore_data \
 
 ```bash
 python -m scripts.build_testset_skeleton --tasks data/tasks.json --chat data/chat.json
-# fill in every TODO by hand, then:
+# the skeleton leaves each answer blank; fill them in from the records, then:
 python eval/validate_testset.py --database data/taskedin.db
 ```
 
@@ -212,7 +212,7 @@ python -m scripts.demo_poc --collection taskedin_full --first 5075 --second 9001
 The questions are curated for identities 9001 and 9002, so `--first` and `--second`
 matter when pointing it at a different collection. It checks that both identities
 actually have content there and says so if it has to fall back. Read
-`docs/07-poc-demo.md` before presenting it.
+`docs/07-poc-demo.md` covers what it shows and what it does not.
 
 Against the synthetic fixtures, which needs no data:
 

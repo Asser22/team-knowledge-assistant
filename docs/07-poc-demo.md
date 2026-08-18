@@ -7,7 +7,7 @@ laptop, updated 17 August on the Mac mini, on the real TaskedIn data from
 Everything here runs on one machine with no network access to anything. That is the
 first claim the demonstration makes and the easiest one to check: unplug it.
 
-> **Run it once before you present it.** Its questions and its identity selection
+> **Run it once before showing it to anyone.** Its questions and identity selection
 > were both changed after the last time it ran, and they have not been exercised on
 > the mini. If a curated question no longer lands on that person's records, the demo
 > shows an empty result and looks like a broken system rather than a working one.
@@ -46,7 +46,7 @@ python -m scripts.demo_poc                  # retrieval, privacy, counting  (~10
 python -m scripts.demo_poc --with-answers   # also the written answers      (~2min)
 ```
 
-Run it once before the meeting. The models load from disk on first use and that
+Run it once beforehand. The models load from disk on first use and that
 first run is much slower than the second.
 
 ## What each section shows

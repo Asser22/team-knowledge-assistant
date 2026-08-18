@@ -157,8 +157,8 @@ Everything after 09 is reference, read it when you need it.
 | 12 | [troubleshooting](docs/12-troubleshooting.md) | Every symptom mapped to the file or switch that owns it | reference |
 | 13 | [results summary](docs/13-results-summary.md) | The Phase 10 one-page summary: every metric against its target, by category, with the limits stated. **Generated** by `make summarise` (or `bash scripts/build_summary.sh`), not written by hand, so edit the results log, not this page. Two spots are marked for a human to fill in | 5 min |
 | **14** | **[reproducing the results](docs/14-reproducing-the-results.md)** | **Read this to re-run any published number.** What you need that is not in this repository, the exact commands, and which measures should reproduce exactly against which will vary and by how much | 10 min |
-If you only have twenty minutes before meeting somebody about this, read 01, then
-the results table in 08.
+For the short version: 00 states the result and the reasoning behind it; 08 has every
+measurement it rests on.
 
 `docs/local/` holds notes tied to one particular machine, moving the project
 between them, and the overnight experiment queue. They are excluded from source

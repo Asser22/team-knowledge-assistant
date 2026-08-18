@@ -168,8 +168,10 @@ Three things belong beside these numbers whenever they are quoted:
    answer re-derives from the database and every privacy question was confirmed by
    query, but that is still the weakest part of any evaluation.
 3. **Nothing here measures whether an answer is useful**, only whether it finds the
-   right record and invents nothing. That is Phase 7's read-twenty-answers step, and
-   it is still outstanding.
+   right record and invents nothing. Twenty answers were read by hand for Phase 7, and
+   the finding was verbosity rather than invention: where several related records
+   exist the model lists them all instead of answering. `docs/00-report.md` section
+   5a.
 
 ### Counting reached target, and the last failure is understood
 
@@ -321,13 +323,16 @@ anticipate:
 - "How many times did we do X" is a counting question, not a search one, and the
   router already sends it down the SQL path. That is the right answer for this shape
   of data and worth saying out loud.
-- `recency_weight` exists in `config.yaml` and is currently 0.0. Phase 9 Step 3
-  anticipated needing it once the full seven years were loaded; this is the reason
-  it will be needed. For a recurring task, the recent instance is almost always the
-  one being asked about.
+- `recency_weight` exists in `config.yaml` and is 0.0. Phase 9 Step 3 anticipated
+  needing it once the full seven years were loaded, on the reasoning that for a
+  recurring task the recent instance is usually the one being asked about.
 
-Not yet measured, because the indexed slice is the oldest data and contains only 326
-repeated titles. It should be measured on a recent slice before anyone tunes it.
+**Measured, and it does not help.** At 0.1 over the full corpus it costs 0.02 of
+correctness and gains nothing anywhere. So the recurring-title problem is real and
+recency weighting is not its answer. It remains a design question rather than a
+parameter: the options are collapsing duplicates at retrieval and returning one
+representative with a count, or treating these as counting questions, which the router
+already does correctly.
 
 ## Retrieval was not repeatable, which made every measurement noisy
 

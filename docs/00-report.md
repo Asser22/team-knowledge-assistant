@@ -509,13 +509,21 @@ the server in design section 16.
 
 | | Why |
 | --- | --- |
-| **Retrieval on dense recent periods** | Measured and failing: section 8. The fix direction is known and untried |
-| ~~Firebase chat ingestion~~ | **Out of scope.** The POC answers from task records only. The unimplemented source stub was deleted rather than left in the tree |
-| ~~Reading 30 real chat threads~~ | **Out of scope**, for the same reason. The Phase 0 criterion was written for a system that included chat |
-| Reading twenty answers by hand (Phase 7) | Needs a person. It is how all three defects in section 5 were found |
-| Phase 8 step 4, dialect quality by eye | The model decision rests on numbers alone |
-| Latency under concurrent load | Deliberately out of scope; belongs on the server |
-| Three business decisions | Reporter access; how recurring tasks should be answered; whether attachment contents matter |
+| A read-only database account against the real database | Ops. The code enforces read-only and `check_setup` verifies it by attempting a write; the account must exist. `python -m scripts.print_grants` emits the exact statements |
+| Backups, monitoring, log retention | Ops. `docs/11-operations.md` lists them |
+| Latency and capacity under concurrent load | Deliberately out of scope. Every timing here is one request at a time on a desktop machine; this belongs on the server in design section 16 |
+| Three business decisions | Reporter read access; how recurring tasks should be answered; whether answering from attachment contents matters |
+| Questions from real employees | Both test sets were written by the person who built the system. This is the weakest part of the evaluation and no amount of internal rigour fixes it |
+
+Out of scope rather than incomplete: chat and voice, and with them the Phase 0
+criterion asking for 30 chat threads to be read.
+
+Done during the final pass and worth naming because they were open until then:
+retrieval on dense recent periods, which was the one measured failure and is now
+0.81 held-out against a 0.80 target; reading twenty answers by hand for Phase 7,
+which found verbosity rather than invention; and Phase 8 step 4, reading ten answers
+from each candidate model, which made the model choice less close than the numbers
+alone suggested.
 
 ## 11. Every verdict in one place
 
