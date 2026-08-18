@@ -36,6 +36,24 @@ For running the demonstration, see `docs/07-poc-demo.md`. For what the data actu
 contains, `docs/03-phase0-data-summary.md`. For every run and what it settled,
 `docs/08-results-log.md`.
 
+## Scope: tasks only. No chat, no voice
+
+Decided 18 August 2026. The proof of concept answers from **task records only**. The
+Firebase chat export and voice recordings are out of scope, not pending — nothing in
+this project waits on them.
+
+That resolves two things this document used to carry as blocked:
+
+- **The Phase 0 gate asking for 30 real chat threads to be read does not apply.**
+  There is no chat in scope to read. The gate was written for a system that included
+  chat; this one does not.
+- **`FirebaseChatSource` stays** as an unimplemented source that raises rather than
+  guessing a layout. It is the door for a later phase, and leaving a door is cheaper
+  than removing and rebuilding one. Nothing calls it.
+
+What this changes about the numbers: nothing. Every measurement in this project was
+taken on task records, because that is all the data that exists.
+
 ## What changed when the data arrived
 
 The sample came as `scriptAI.sql`, a 1.3GB UTF-16 SQL Server dump of the task

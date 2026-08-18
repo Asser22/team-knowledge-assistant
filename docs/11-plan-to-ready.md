@@ -203,10 +203,12 @@ which is most work.
 2. **How should recurring tasks be answered?** Section 6.
 3. **Does answering from attachment contents matter?** Changes scope.
 
-### Blocked on something that has not arrived
+### Out of scope, so not waiting on anything
 
-- **Firebase chat.** 1–2 days once the export exists. The pipeline door is built.
-- **Reading 30 real chat threads**, the Phase 0 gate. There is no chat to read.
+- **Firebase chat and voice recordings.** Excluded from the POC by decision on
+  18 August. `FirebaseChatSource` stays as an unimplemented door for a later phase.
+- **Reading 30 real chat threads**, the Phase 0 criterion. It was written for a system
+  that included chat; this one does not.
 
 ---
 

@@ -19,6 +19,10 @@ Two rules shape the entire design:
 2. **No company data leaves the building.** Every model runs locally. Nothing is sent
    to any external service, and nothing is trained on company data.
 
+**Scope: task records only.** Chat and voice are excluded by decision, not deferred, so
+nothing in this project waits on the Firebase export. Every measurement below was taken
+on task records because that is the whole of what is in scope.
+
 A question takes one of two paths:
 
 - **The search path**, for questions whose answer is written down somewhere — *what
@@ -489,8 +493,8 @@ the server in design section 16.
 | | Why |
 | --- | --- |
 | **Retrieval on dense recent periods** | Measured and failing: section 8. The fix direction is known and untried |
-| Firebase chat ingestion | The export has not arrived. 1–2 days once it does; the pipeline door is built and raises rather than guessing the layout |
-| Reading 30 real chat threads (Phase 0 gate) | There is no chat to read |
+| ~~Firebase chat ingestion~~ | **Out of scope.** The POC answers from task records only. `FirebaseChatSource` stays as an unimplemented door for a later phase; nothing calls it |
+| ~~Reading 30 real chat threads~~ | **Out of scope**, for the same reason. The Phase 0 criterion was written for a system that included chat |
 | Reading twenty answers by hand (Phase 7) | Needs a person. It is how all three defects in section 5 were found |
 | Phase 8 step 4, dialect quality by eye | The model decision rests on numbers alone |
 | Latency under concurrent load | Deliberately out of scope; belongs on the server |

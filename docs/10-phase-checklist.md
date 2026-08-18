@@ -7,7 +7,7 @@ failures.**
 | Phase | Complete when | State |
 | --- | --- | --- |
 | Setup, section 4 | Environment gate passes | **Done.** `python -m scripts.check_setup` verifies it, and `scripts/check_services.py` re-checks before every unattended run |
-| 0. Data exploration | Permission fields identified. 30 real threads read. Summary written | **Blocked, not incomplete.** Schema understood and `docs/03-phase0-data-summary.md` written with every figure verified. Permission fields identified. Reading 30 threads cannot be done: the dump contains no chat, and task commentary is not a substitute |
+| 0. Data exploration | Permission fields identified. 30 real threads read. Summary written | **Done, with one criterion out of scope.** Schema understood and `docs/03-phase0-data-summary.md` written with every figure verified. Permission fields identified. Reading 30 chat threads **does not apply**: the POC is task records only, chat and voice are out of scope, so there is no chat to read |
 | 1. Test set | 50 or more questions with verified answers and evidence identifiers | **Done.** `eval/testset.json` holds 55 questions written against real records; `python eval/validate_testset.py` passes every gate criterion. Every expected count re-derived from the database on 17 August and all ten agree |
 | 2. Ingestion | Pieces correctly labelled. Payload indexes created. Re-run causes no duplicates | **Done on real data.** 6,700 task groups to 7,471 pieces in 8 minutes, re-run causes no duplicates, citations name the real source. Full-volume ingestion is step 16 of the queue |
 | 3. First answers | End to end path works. Baseline recorded | **Done.** Path works end to end on real data in Arabic, English and mixed; four baselines recorded in `docs/08-results-log.md`, the latest on the configured model |
@@ -53,12 +53,14 @@ judge, so phases 4, 5 and 6 stand on their own.
 - [x] You can link a chat message to its task in code — `TaskGroupId` on
       `Tasks.StateReason` and `TaskGroupTodoList`. For real chat, `TaskGroupChatId`
       is the key the Firebase export will join on
-- [ ] You have read at least 30 real chat threads yourself — **not possible yet.**
-      The dump contains no chat. Do this when the Firebase export arrives; task
-      commentary is not a substitute, because it is not how people write to each other
+- [x] ~~You have read at least 30 real chat threads yourself~~ — **out of scope.**
+      The POC answers from task records only; chat and voice are excluded by decision,
+      not deferred. This criterion was written for a system that included chat.
 
-The last point is not optional. Reading real conversations teaches you how people
-write, what questions the data can answer, and what it cannot.
+If chat is ever brought into scope, this criterion returns with it, and it is not
+optional then: reading real conversations teaches you how people write, what questions
+the data can answer, and what it cannot. Task commentary is not a substitute, because
+it is not how people write to each other.
 
 ## Phase 1 gate, section 7.4
 
