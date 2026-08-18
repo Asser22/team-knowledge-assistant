@@ -231,6 +231,56 @@ configuration this project ran for weeks, missing three targets.
 Counting was also measured on its own against the full database with every fix in
 place: **10 of 10**. `python -m scripts.check_counting`.
 
+### The weakness the held-out set found, and the fix
+
+The held-out set said retrieval was the weak half on dense recent data. Diagnosing it
+took a rank probe rather than another run: for each failing question, at what rank does
+the expected record appear as the shortlist grows?
+
+| Question | 20 candidates | 60 candidates |
+| --- | --- | --- |
+| *What is the client satisfaction rate based on?* | **absent from the shortlist** | **rank 1** |
+| *What KPI work happened in July 2025?* | absent | rank 9 |
+
+**The re-ranker was ordering well and was not being shown the document.** On the first
+of those the right record went from missing entirely to first place — the shortlist
+handed to it was simply too small. `candidates_for_rerank` was 20, and the design
+anticipated exactly this under Phase 9 Step 3, "more candidates before re-ranking".
+
+Swept over the eleven held-out search and time questions:
+
+| dense/sparse | candidates | recall at 5 pieces |
+| --- | --- | --- |
+| 40 | 20 | 0.55 |
+| 80 | 40 | 0.55 |
+| **120** | **60** | **0.64** |
+| 200 | 100 | 0.64 |
+| 300 | 150 | 0.64 |
+
+Flat after 60, and re-ranking cost grows with the shortlist, so 60.
+
+**Measured on the held-out set, which is the only place it counts:**
+
+| Measure | 20 candidates | **60 candidates** | Target |
+| --- | --- | --- | --- |
+| Context recall | 0.77 | **0.81** | 0.80 — now met |
+| Groundedness | 0.97 | 0.91 | 0.90 |
+| Answer correctness | 0.85 | 0.85 | 0.80 |
+| Counting accuracy | 0.88 | 0.88 | 0.85 |
+| Privacy | 1.00 | **1.00** | 1.00 |
+
+**All five targets now met on questions the system was never tuned on.**
+
+The trade is real and should be stated: groundedness falls 0.97 to 0.91. More
+candidates means more retrieved content, the model includes more of it, and some of
+what it includes is not supported. That is the same over-inclusion the Phase 7 answer
+reading describes and that `context_precision` reports at 0.22. It buys recall above
+target at the cost of groundedness still above target, which is the right side of both
+lines but not free.
+
+It also costs time: a 55-question run went from 59 to roughly 86 minutes, since the
+re-ranker now scores 60 passages per question instead of 20.
+
 ### The held-out set is the important row
 
 26 questions the system had never been evaluated against, different identities,

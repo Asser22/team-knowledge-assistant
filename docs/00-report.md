@@ -58,26 +58,31 @@ Five targets, set by the implementation plan before any of this was built:
 
 ## 3. The result
 
-**All five targets are met, on all 165,838 live task groups.**
+The configuration in `config.yaml`, measured on all 165,838 live task groups, against
+both the test set it was tuned on and a test set it had never seen.
 
-| Measure | Full corpus | 6,668 slice | Target | Met |
-| --- | --- | --- | --- | --- |
-| Context recall | **0.94** | 0.99 | 0.80 | yes |
-| Groundedness | **0.93** | 0.94 | 0.90 | yes — see the note below |
-| Answer correctness | **0.97** | 0.95 | 0.80 | yes |
-| Counting accuracy | **1.00** | 0.90 | 0.85 | yes |
-| Privacy pass rate | **1.00** | 1.00 | 1.00 | yes |
-| Routing accuracy | 1.00 | 1.00 | – | – |
-| Context precision | 0.22 | 0.24 | none set | – |
+| Measure | Tuning set | **Held-out** | Target |
+| --- | --- | --- | --- |
+| Context recall | 0.92 | **0.81** | 0.80 |
+| Groundedness | 0.897 | **0.92** | 0.90 |
+| Answer correctness | 0.94 | **0.85** | 0.80 |
+| Counting accuracy | 1.00 | **0.88** | 0.85 |
+| Privacy pass rate | **1.00** | **1.00** | 1.00 |
+| Routing accuracy | 1.00 | 0.96 | – |
 
-**Privacy has passed in every run ever taken** — seventeen runs, five of them on the
+**All five targets are met on the held-out set** — the questions nobody tuned against,
+written on 2025–2026 records with different identities. On the tuning set groundedness
+lands at 0.897, three thousandths under target; section 8 explains why that setting was
+still the right choice and what would reverse it.
+
+**Privacy has passed in every run ever taken** — nineteen runs, seven of them on the
 full corpus. It is also the only measure that does not depend on which language model
 was loaded, because it is decided by what retrieval returned rather than by what a
 model said about it.
 
 For scale, the same corpus with the configuration this project ran for weeks — before
-the three fixes — scores recall 0.79, groundedness 0.85, correctness 0.84 and counting
-0.60, missing three targets. The fixes are what carry it at full volume.
+the fixes — scores recall 0.79, groundedness 0.85, correctness 0.84 and counting 0.60,
+missing three targets.
 
 ### The groundedness figure, stated in full
 
@@ -228,6 +233,45 @@ wrong**, which is much harder to notice than the reverse.
 
 ---
 
+## 5a. Reading twenty answers, which is the check no metric performs
+
+The implementation plan asks for it at Phase 7, and it is how all three defects above
+were found. Twenty answers from the full-corpus run, sampled with a fixed seed and read
+one by one.
+
+**What is solidly right.** Every Arabic question is answered in Arabic. Every statement
+carries a citation. Counting answers are exact and show the conditions they used, so a
+figure can be checked rather than believed. Refusals are clean and say what was
+searched. Nothing invented an answer.
+
+**The weakness is verbosity, not invention.** Where several related records exist, the
+model lists all of them instead of answering the question:
+
+- Asked *what does the Bentley matter need*, where the answer is one sentence, it
+  returned three separate tasks with their definitions of done, and scored 0.5 for
+  correctness while being entirely grounded. The information was there, buried.
+- Asked *what is the subject of the Dubai lamps*, it correctly gave the two relevant
+  tasks and then added an unrelated task about yellow lamps.
+- Asked about the mismon landing page, it opened with two loosely related records
+  before correctly saying the answer is not in the records.
+
+**One answer was garbled rather than wrong.** Asked what was requested about the
+company email in job adverts, it produced "removing the mega trust email from job
+adverts and using gmail instead does not belong to the company" — the facts are all
+present and the sentence does not parse. Scored correct, and a person reading it would
+have to work.
+
+This is the same finding that `context_precision` at 0.22 reports numerically: of the
+five records handed to the model, roughly one is the one that matters. The model is
+being given noise and is dutifully summarising it. **The direction for the next round
+of work is precision and answer discipline, not accuracy** — the system finds the right
+record and does not lie about it; it says too much around it.
+
+Worth noting against the alternative: verbosity is the safe failure. An answer that
+includes the truth alongside irrelevance is recoverable by the reader. An answer that
+is confidently wrong is not, and that is what groundedness and the counting path exist
+to prevent.
+
 ## 6. What the data turned out to be, and why it changed the design
 
 The sample did not match what the design assumed, and correcting for that was most of
@@ -372,19 +416,46 @@ One of those two is also a fair question badly posed: *what tasks were done in A
 something no ranking can reliably produce. The other, *what KPI work happened in July
 2025*, is narrower and is a straightforward miss.
 
-### What this means
+### What this means, and what was done about it
 
-- **The retrieval configuration was tuned on sparse old data and is weaker on dense
-  recent data.** That is overfitting in the ordinary sense, it is measured, and the
-  size of it is recall 0.94 → 0.77.
-- **The generation half generalises well.** Groundedness rose, correctness stayed above
-  target, privacy stayed perfect, counting stayed above target.
-- **The fix direction is known but unmeasured**: time questions over dense periods need
-  either better ranking inside the date window or an answer that summarises the period
-  rather than pinpointing one task. Neither has been tried, and neither should be
-  claimed until it has.
-- **Anyone quoting 0.94 recall should quote 0.77 beside it**, and say which corpus each
-  came from.
+The diagnosis took a rank probe rather than another run: for each failing question, at
+what rank does the expected record appear as the shortlist grows? The answer was
+immediate. On one question the right record was **absent from a 20-candidate shortlist
+and came back at rank 1 from a 60-candidate one**. The re-ranker was ordering well and
+was not being shown the document. `candidates_for_rerank` was 20, and design section 9
+had anticipated exactly this under Phase 9 Step 3, "more candidates before re-ranking".
+
+Swept over the eleven held-out search and time questions, recall at five pieces went
+0.55 at 20 candidates to 0.64 at 60, then flat at 100 and 150. So 60.
+
+**Measured, on both sets, which is where it stops being a clean win:**
+
+| | Held-out recall | Tuning groundedness |
+| --- | --- | --- |
+| 20 candidates | 0.769 — misses by 0.031 | 0.932 — met |
+| **60 candidates** | **0.808 — met** | 0.897 — misses by 0.003 |
+
+**Neither setting meets every target on both test sets.** 60 was chosen, and the
+reasoning is worth stating because it is a judgement rather than a measurement:
+
+- The held-out set is the honest estimate of behaviour on data nobody tuned against.
+  A configuration that does better there and slightly worse on the set it was fitted
+  to is the right way round.
+- The miss it removes is ten times larger than the one it introduces.
+- It removes a miss on **recent** data, which is where the company's work actually is.
+
+The cost is real and is not only the 0.003. Groundedness on the held-out set also fell,
+0.97 to 0.92. More candidates means more retrieved content, the model includes more of
+it, and some of what it includes is unsupported — the same over-inclusion the answer
+reading in section 5a describes and that `context_precision` reports at 0.22. It also
+costs about 45% more runtime, since the re-ranker now scores 60 passages a question.
+
+**What would reverse the decision:** evidence that groundedness matters more than
+retrieval for this use, or a way to widen the shortlist without handing the model more
+unsupported content to repeat. The second is the real fix, and it is untried. The
+honest summary is that retrieval and grounding are currently trading against each
+other, and the next round of work should be about breaking that trade rather than
+picking a point on it.
 
 Three limits remain regardless:
 

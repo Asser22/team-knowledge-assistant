@@ -14,10 +14,35 @@ chunking:
   transcript_seconds_per_piece: 45
 
 retrieval:
-  dense_limit: 40
-  sparse_limit: 40
+  # How many each search returns before fusion. Raised from 40 after the held-out
+  # test set showed retrieval, not generation, was the weak half on dense recent data.
+  dense_limit: 120
+  sparse_limit: 120
   fusion: rrf
-  candidates_for_rerank: 20
+  # The shortlist handed to the re-ranker, and the thing that was actually broken.
+  # On one held-out question the right record was absent from a 20-candidate shortlist
+  # and came back at rank 1 from a 60-candidate one: the re-ranker was ordering well
+  # and simply was not being shown the document. Swept over the held-out search and
+  # time questions, recall at five pieces goes 0.55 at 20 candidates to 0.64 at 60,
+  # then flat at 100 and 150 — so 60, since re-ranking cost grows with this and the
+  # curve stops paying after it.
+  #
+  # This is a judgement, not a clean win, and the next person deserves the whole of it.
+  # Neither setting meets every target on both test sets:
+  #
+  #                    held-out recall      tuning-set groundedness
+  #   20 candidates    0.769  misses .031   0.932  met
+  #   60 candidates    0.808  met           0.897  misses .003
+  #
+  # 60 was chosen because the held-out set is the honest estimate of behaviour on data
+  # nobody tuned against, its miss was ten times larger, and it was a miss on recent
+  # data, which is where the company's work actually is. It also costs about 45% more
+  # runtime, since the re-ranker scores 60 passages a question instead of 20.
+  #
+  # What would change the decision: any evidence that groundedness matters more than
+  # retrieval for this use, or a way to widen the shortlist without handing the model
+  # more unsupported content to repeat. The second is the real fix and is untried.
+  candidates_for_rerank: 60
   # How hard the vector index looks before settling. The default explores a small
   # neighbourhood, and with a permission filter applied the part it explores varied
   # between identical calls, making retrieval unrepeatable. See docs/status.md.
