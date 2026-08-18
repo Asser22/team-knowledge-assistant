@@ -28,7 +28,7 @@ baseline=$(newest mini-baseline)
 # with config.yaml exactly as committed and nothing overridden, which is the only run
 # that describes what a deployed instance would actually do.
 final=""
-for label in wider-shortlist-tuning final-config full-volume-best full-volume-three-pieces full-volume; do
+for label in three-at-sixty-tuning wider-shortlist-tuning final-config full-volume-best full-volume-three-pieces full-volume; do
   candidate=$(newest "$label")
   if [ -n "$candidate" ]; then
     final=$candidate

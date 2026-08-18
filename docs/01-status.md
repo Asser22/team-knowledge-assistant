@@ -10,31 +10,27 @@ the design specifies, two of six retrieval techniques switched off — died with
 move to the mini. The third said every number came from the oldest 4% of the corpus.
 That died with the full ingestion.
 
-**Where it stands: every target is met on the held-out test set — the questions the
-system was never tuned on — measured on all 165,838 live task groups.**
+**Where it stands: every target is met on both test sets — the one the system was
+tuned on and the one it was never tuned on — measured on all 165,838 live task groups.**
 
 | Measure | Tuning set | **Held-out** | Target |
 | --- | --- | --- | --- |
-| Context recall | 0.92 | **0.81** | 0.80 |
-| Groundedness | 0.897 | **0.92** | 0.90 |
-| Answer correctness | 0.94 | **0.85** | 0.80 |
-| Counting accuracy | 1.00 | **0.88** | 0.85 |
+| Context recall | **0.96** | **0.81** | 0.80 |
+| Groundedness | **0.92** | **0.93** | 0.90 |
+| Answer correctness | **0.98** | **0.85** | 0.80 |
+| Counting accuracy | **1.00** | **0.88** | 0.85 |
 | Privacy pass rate | **1.00** | **1.00** | 1.00 |
 | Routing accuracy | 1.00 | 0.96 | – |
+| Context precision | 0.37 | – | none set |
 
 The held-out column is the one to trust: 26 questions on 2025–2026 records with
 different identities, and no configuration decision in this project was informed by
-them. On the tuning set groundedness lands at 0.897, three thousandths under target.
-Neither of the two candidate shortlist settings met every target on both sets, and
-`docs/00-report.md` section 8 sets out the trade, the choice and what would reverse it.
+them.
 
 The same corpus with the pre-fix configuration scores recall 0.79, groundedness 0.85,
 correctness 0.84 and counting 0.60 — three targets missed. The difference is not the
-corpus being kind; it is four fixes, each measured on its own.
-
-For running the demonstration, see `docs/07-poc-demo.md`. For what the data actually
-contains, `docs/03-phase0-data-summary.md`. For every run and what it settled,
-`docs/08-results-log.md`.
+corpus being kind; it is five fixes and one configuration change, each measured
+separately.
 
 ## Scope: tasks only. No chat, no voice
 

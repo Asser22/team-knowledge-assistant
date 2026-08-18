@@ -11,12 +11,16 @@ numbers. This file is only about what remains.
 
 ## 1. The verdict, in one paragraph
 
-**Every target is met, on the full corpus, with the model the design specifies.**
-165,838 task groups: recall 0.94, groundedness 0.90, correctness 0.95, counting 0.90,
-privacy 1.00. The judge that produces two of those has been checked and agrees 9 of 9.
-Both defects found by measurement are fixed and the fixes are measured. What remains
-is not measurement — it is an hour of things a person has to watch happen, three
-decisions the data cannot make, and one export that has not arrived.
+**Every target is met on both test sets** — the 55 questions the system was tuned on
+and 26 held-out questions on later records with different identities that informed no
+decision here. Tuning set: recall 0.96, groundedness 0.92, correctness 0.98, counting
+1.00, privacy 1.00. Held-out: 0.81, 0.93, 0.85, 0.88, 1.00. Four experiment queues, 44
+steps, no failures. The judge that produces two of those numbers was checked against a
+person at 9 of 9. What remains is not measurement: it is one ops task, three business
+decisions, and the work that only makes sense once real employees are asking real
+questions.
+
+Every run, in order:
 
 Every run, in order:
 

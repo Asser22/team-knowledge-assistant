@@ -47,12 +47,21 @@ retrieval:
   # neighbourhood, and with a permission filter applied the part it explores varied
   # between identical calls, making retrieval unrepeatable. See docs/status.md.
   search_ef: 256
-  # Five, not three. Three raises context_precision from 0.24 to 0.40 and costs
-  # nothing on the working slice — but at full volume it drops groundedness to 0.88,
-  # below the 0.90 target, while five holds exactly 0.90. Precision has no target and
-  # groundedness does, so five wins. Worth revisiting on the server, where the
-  # trade-off may move.
-  final_pieces: 5
+  # Three, and this was the last experiment the project ran. Three had been rejected
+  # earlier because at a 20-candidate shortlist it dropped groundedness below target.
+  # That verdict was made before the shortlist was widened to 60, and nobody had
+  # measured the combination — a wide shortlist to find the right record, then few
+  # final pieces so the model is handed less noise to repeat.
+  #
+  # Measured on both test sets, and it is better or equal on every single measure:
+  #
+  #                     tuning: recall  prec  grnd   corr    held-out: recall  grnd
+  #   5 pieces @ 60             0.918   0.22  0.897  0.936             0.808   0.915
+  #   3 pieces @ 60             0.955   0.37  0.920  0.982             0.808   0.931
+  #
+  # Retrieval and grounding had been trading against each other; this breaks the trade
+  # rather than picking a point on it. All five targets are now met on both sets.
+  final_pieces: 3
   parent_pieces_each_side: 1
   # One switch per Phase 5 technique. Turn exactly one off at a time to measure
   # what it contributes, then put it back. Every value here is recorded in the

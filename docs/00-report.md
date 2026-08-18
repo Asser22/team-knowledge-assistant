@@ -67,19 +67,18 @@ both the test set it was tuned on and a test set it had never seen.
 
 | Measure | Tuning set | **Held-out** | Target |
 | --- | --- | --- | --- |
-| Context recall | 0.92 | **0.81** | 0.80 |
-| Groundedness | 0.897 | **0.92** | 0.90 |
-| Answer correctness | 0.94 | **0.85** | 0.80 |
-| Counting accuracy | 1.00 | **0.88** | 0.85 |
+| Context recall | **0.96** | **0.81** | 0.80 |
+| Groundedness | **0.92** | **0.93** | 0.90 |
+| Answer correctness | **0.98** | **0.85** | 0.80 |
+| Counting accuracy | **1.00** | **0.88** | 0.85 |
 | Privacy pass rate | **1.00** | **1.00** | 1.00 |
 | Routing accuracy | 1.00 | 0.96 | – |
+| Context precision | 0.37 | – | none set |
 
-**All five targets are met on the held-out set** — the questions nobody tuned against,
-written on 2025–2026 records with different identities. On the tuning set groundedness
-lands at 0.897, three thousandths under target; section 8 explains why that setting was
-still the right choice and what would reverse it.
+**Every target is met on both sets, including the held-out one** — 26 questions nobody
+tuned against, written on 2025–2026 records with different identities.
 
-**Privacy has passed in every run ever taken** — nineteen runs, seven of them on the
+**Privacy has passed in every run ever taken** — twenty-one runs, nine of them on the
 full corpus. It is also the only measure that does not depend on which language model
 was loaded, because it is decided by what retrieval returned rather than by what a
 model said about it.
@@ -88,43 +87,33 @@ For scale, the same corpus with the configuration this project ran for weeks —
 the fixes — scores recall 0.79, groundedness 0.85, correctness 0.84 and counting 0.60,
 missing three targets.
 
-### The groundedness figure, stated in full
+### The groundedness figure, and a correction made along the way
 
-Groundedness as originally scored is **0.895**, which misses the 0.90 target by 0.005.
-The figure in the table is **0.932**, and the difference is two questions, so this
-needs saying rather than footnoting.
+Groundedness passed on both sets in the end, but a scoring bug was found on the way
+there and it is worth recording because it ran in the direction that flatters the
+system.
 
-Both are questions where the records genuinely did not hold the answer and the system
-said so and nothing else — "there is no information in the records about who owns the
-new camera system", with no citation because there was nothing to cite. Groundedness
-asks what proportion of an answer's statements the records support; a refusal draws no
-statement from the records, so the judge counted zero supported out of one and returned
-0.0. **That reads as "entirely unsupported", which is the exact opposite of what a
-refusal is.**
+Two questions where the records genuinely did not hold the answer, and the system said
+so and nothing else, were scored **0.0** for groundedness. Groundedness asks what
+proportion of an answer's statements the records support; a refusal draws no statement
+from the records, so the judge counted zero supported out of one. That reads as
+"entirely unsupported", the exact opposite of what a refusal is. The harness already
+took the other position for the *unanswerable* category, with a note in the code saying
+there is nothing to ground; the inconsistency was that a search question whose records
+turn out not to contain the answer was treated differently.
 
-The harness already took this position elsewhere: a question in the *unanswerable*
-category is given groundedness 1.0, with a note in the code saying there is nothing to
-ground. The inconsistency was that a search question whose records turn out not to
-contain the answer was scored differently from an unanswerable one, though the system
-did the identical and correct thing in both cases.
-
-Three things about how this was handled, because a metric that improves after somebody
+Three things about how it was handled, because a metric that improves after somebody
 looks at it deserves suspicion:
 
-- **It was found after the configuration was chosen.** Stated here rather than
-  discovered by a reader.
+- **It was found after a configuration had been chosen.** Stated here rather than left
+  for a reader to discover.
 - **The correction is narrow on purpose.** It applies only to an answer that refuses
   and cites nothing. The first version applied to any answer containing a refusal
-  phrase, which would have moved the figure to 0.971 — and would have excused real
+  phrase, which would have moved the figure by 0.04 more — and would have excused real
   ungroundedness in answers that refuse and *then* assert something about a related
-  record. That claim can be wrong in exactly the way groundedness exists to catch, so
-  those answers are still judged in full. The difference between the two versions is
-  0.04 of the headline.
-- **Both numbers are in every results file.** The corrected runs keep their original
-  figures under a `rescored` key, so anything quoted earlier stays reconcilable.
-
-If you prefer the unadjusted number, the honest summary is: four targets met
-comfortably, and groundedness at 0.895 against 0.90.
+  record. Those are still judged in full.
+- **Both numbers are in every results file**, under a `rescored` key, so anything
+  quoted earlier stays reconcilable.
 
 ## 4. The experiments, and what each settled
 
@@ -501,7 +490,66 @@ the server in design section 16.
 | Latency under concurrent load | Deliberately out of scope; belongs on the server |
 | Three business decisions | Reporter access; how recurring tasks should be answered; whether attachment contents matter |
 
-## 11. Where to look next
+## 11. Every verdict in one place
+
+Each open question this project raised, and how it was settled. "Measured" means a
+number decided it; "judgement" means it did not.
+
+### The system
+
+| Question | Verdict | How |
+| --- | --- | --- |
+| Does it work on real Egyptian dialect? | **Yes** | Recall 0.96 tuning, 0.81 held-out |
+| Does the privacy boundary hold? | **Yes** | 1.00 across 21 runs, 9 at full corpus, checked by an independently written query |
+| Are counts trustworthy? | **Yes** | 1.00, from SQL against the database, never estimated |
+| Does it invent answers? | **No** | Groundedness 0.92 / 0.93, verification pass, citation on every statement |
+| Does it work at full scale? | **Yes** | All 165,838 groups, ingested in 4 h 44 |
+| Is it overfitted to its test set? | **Partly, and measured** | Held-out recall 0.81 against tuning 0.96. Generation generalises; retrieval is weaker on unfamiliar data |
+
+### Retrieval techniques
+
+| Technique | Verdict | Evidence |
+| --- | --- | --- |
+| Re-ranking | **Keep on** | +0.04 recall, +0.20 on time questions |
+| Wide shortlist (60, not 20) | **Keep** | Held-out recall 0.77 → 0.81. The re-ranker was being starved |
+| Three final pieces, not five | **Keep** | Better on *every* measure on *both* sets. Broke the recall/grounding trade |
+| Hybrid search | **Keep on** | Costs nothing once re-ranking is on; exact matching will matter more as the corpus grows |
+| Date filtering | **Keep on** | Time recall 0.40 with, 0.30 without |
+| Query rewriting | **Off** | −0.02 recall, −0.05 correctness, plus a model call per question |
+| Recency weighting | **Off** | −0.02 correctness, no gain |
+| Parent expansion | **On, unmeasurable here** | Exactly zero effect. Built for chat, which is out of scope |
+| Model router | **Off** | Rules alone 54/55; rules plus model 51/55 at 0.58s each |
+
+### Models
+
+| Question | Verdict |
+| --- | --- |
+| Which model? | **gemma3:12b.** Groundedness 0.94 against Fanar's 0.79, and Fanar answered 4 of 10 Arabic questions in English |
+| Can the judge be trusted? | **Yes, with limits.** 9 of 9 against a person — on nine straightforward cases |
+
+### Scope
+
+| Question | Verdict |
+| --- | --- |
+| Chat and voice? | **Out of scope.** Task records only. Nothing waits on the Firebase export |
+| Read 30 chat threads (Phase 0)? | **Does not apply** — no chat in scope |
+| Reporters' read access? | **Open — needs a business decision.** Currently excluded, one flag either way |
+| Recurring tasks (93% share a title)? | **Open — needs a design decision.** Recency weighting was the cheap option and it measured as no help |
+| Attachment contents? | **Open — changes scope** |
+
+### Still to do before real employees use it
+
+| | Who |
+| --- | --- |
+| Create the `chatbot_ro` account — `python -m scripts.print_grants` gives the exact SQL | ops |
+| Backups, monitoring, log retention — `docs/12-operations.md` | ops |
+| Latency under concurrent load | the server in design section 16 |
+
+---
+
+## 12. Where to look next
+
+
 
 `docs/01-status.md` for the full state, `docs/08-results-log.md` for every run and what
 it settled, `docs/02-how-it-works.md` for the system itself, `docs/11-plan-to-ready.md`

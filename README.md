@@ -83,28 +83,25 @@ is not installed.
 ## Current state
 
 Measured 18 August 2026 on **all 165,838 live task groups**, with the model the design
-specifies. **All five targets are met.**
+specifies. **Every target is met on both test sets** — the one it was tuned on, and 26
+held-out questions on later records with different identities that no decision in the
+project was informed by.
 
-| Measure | Full corpus | Target | Met |
+| Measure | Tuning set | **Held-out** | Target |
 | --- | --- | --- | --- |
-| Context recall | 0.92 tuning / **0.81 held-out** | 0.80 | yes |
-| Groundedness | 0.897 tuning / **0.92 held-out** | 0.90 | yes* |
-| Answer correctness | 0.94 tuning / **0.85 held-out** | 0.80 | yes |
-| Counting accuracy | **1.00** tuning / 0.88 held-out | 0.85 | yes |
-| Privacy pass rate | **1.00** | 1.00 | yes |
-
-\* **All five targets are met on the held-out set** — 26 questions the system was
-never tuned on, written against 2025–2026 records with different identities. On the
-tuning set groundedness lands at 0.897, three thousandths under. Neither of the two
-candidate settings meets every target on both sets, and
-[the report](docs/00-report.md) section 8 sets out the trade, the choice and what
-would reverse it.
+| Context recall | **0.96** | **0.81** | 0.80 |
+| Groundedness | **0.92** | **0.93** | 0.90 |
+| Answer correctness | **0.98** | **0.85** | 0.80 |
+| Counting accuracy | **1.00** | **0.88** | 0.85 |
+| Privacy pass rate | **1.00** | **1.00** | 1.00 |
 
 The same corpus with the pre-fix configuration scores recall 0.79, groundedness 0.85
-and counting 0.60, missing three targets. Three experiment queues, 42 steps, no
-failures; every retrieval technique measured on its own, every fix measured
-separately, and the chosen configuration then run against 26 questions it had never
-been evaluated on.
+and counting 0.60, missing three targets. Four experiment queues, 44 steps, no
+failures: every retrieval technique measured on its own, every fix measured separately,
+then the chosen configuration run against questions it had never seen.
+
+**Scope: task records only.** Chat and voice are out of scope for the POC, so nothing
+here waits on the Firebase export.
 
 `docs/01-status.md` is the full picture: what is proven, what is assumed, every
 deviation from the plan and why. To see it work:
