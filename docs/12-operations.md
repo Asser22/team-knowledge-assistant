@@ -18,7 +18,7 @@ Design document 14.3 lists the standard controls. Their real state:
 | Control | State | What is still needed |
 | --- | --- | --- |
 | Login from the existing TaskedIn system | **Not connected.** `src/api/auth.py` refuses every request unless development auth is explicitly enabled | The session integration. Section 20 asks how the application identifies the user |
-| Read-only access on every connection | **Enforced in code**, and `check_setup` verifies the database account by attempting a write | The `chatbot_ro` account itself, created with the real database. `docs/05-setup.md` step 6 has the grants |
+| Read-only access on every connection | **Enforced in code**, and `check_setup` verifies the database account by attempting a write | The `chatbot_ro` account itself, created with the real database. Generate the exact statements with `python -m scripts.print_grants`, which reads the allow list from config so the two cannot drift — the hand-written version in `docs/05-setup.md` had been granting tables that do not exist |
 | Activity logs: who asked what, what was retrieved, what ran | **Done.** Every field of Appendix G, tested | Rotation and retention, below |
 | No company data leaves the environment | **Done.** All models local; a test asserts the log directory is inside `data/` | Keep it true. Any new dependency that phones out breaks it |
 | Encrypted connections, including between internal services | **Not in place.** Everything is plain HTTP on localhost | TLS between the application, Qdrant, and the database when they stop sharing a host |

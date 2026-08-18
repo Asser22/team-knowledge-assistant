@@ -79,17 +79,22 @@ The counting path runs SQL that a language model wrote. Our code checks every
 statement before running it, but that is the second line of defence. The first is
 an account that physically cannot modify anything:
 
-```sql
-CREATE USER chatbot_ro WITH PASSWORD '...';
-GRANT CONNECT ON DATABASE taskedin TO chatbot_ro;
-GRANT USAGE ON SCHEMA public TO chatbot_ro;
-GRANT SELECT ON tasks, task_assignees TO chatbot_ro;
--- and nothing else. No INSERT, UPDATE, DELETE, or CREATE.
+Generate the exact statements rather than copying them, because the copy in this
+document was wrong for months: it granted SELECT on `tasks` and `task_assignees`,
+the schema assumed before Phase 0, tables that do not exist in the real database.
+An account created from it would have had access to nothing the system reads, and
+the symptom would have been empty answers rather than a permission error.
+
+```bash
+python -m scripts.print_grants                 # PostgreSQL
+python -m scripts.print_grants --dialect mssql # SQL Server
 ```
 
-Grant SELECT only on the tables in `sql.allowed_tables`, so a query that somehow
-gets past the allow list still cannot read anything else. Put the connection
-string in `.env` as `TASKEDIN_DB_URL`.
+It reads `sql.allowed_tables` from `config.yaml`, so the grants and the allow list
+cannot drift apart again — a query that somehow gets past the allow list still
+cannot read anything else, because the account has no rights to it.
+
+Put the connection string in `.env` as `TASKEDIN_DB_URL`.
 
 `check_setup` verifies this by attempting to create a table and expecting the
 attempt to be refused.
