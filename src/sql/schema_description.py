@@ -76,6 +76,14 @@ Rules that matter for counting:
   the question did not ask for silently answers a narrower question, and the number
   looks just as convincing.
 
+  ONLY JOIN Tasks WHEN THE QUESTION NEEDS IT. TaskGroups holds the task itself, so
+  a question about how many tasks exist, or when they started, needs TaskGroups
+  alone. Join Tasks only when the question is about state or about who the work is
+  assigned to. Joining it otherwise quietly drops every task group that has no
+  undeleted assignment row: on one real question that was 13 of 714, and the answer
+  came back as 701 with nothing to suggest anything was missing. If you need Tasks
+  for some other reason and the question is not about assignment, use LEFT JOIN.
+
   DELETED ROWS. Always exclude them: (IsDeleted = 0 OR IsDeleted IS NULL) on every
   table you read.
 
