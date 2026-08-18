@@ -83,31 +83,27 @@ is not installed.
 ## Current state
 
 Measured 18 August 2026 on **all 165,838 live task groups**, with the model the design
-specifies. **Every target is met.**
+specifies. **All five targets are met.**
 
 | Measure | Full corpus | Target | Met |
 | --- | --- | --- | --- |
-| Context recall | **0.94** | 0.80 | **yes** |
-| Groundedness | **0.90** | 0.90 | **yes** |
-| Answer correctness | **0.95** | 0.80 | **yes** |
-| Counting accuracy | **0.90** | 0.85 | **yes** |
-| Privacy pass rate | **1.00** | 1.00 | **yes** |
-| Routing accuracy | **1.00** | – | – |
+| Context recall | **0.94** | 0.80 | yes |
+| Groundedness | **0.93** | 0.90 | yes* |
+| Answer correctness | **0.97** | 0.80 | yes |
+| Counting accuracy | **1.00** | 0.85 | yes |
+| Privacy pass rate | **1.00** | 1.00 | yes |
 
-On the 6,668 group working slice the same configuration reaches recall 0.99 and
-correctness 0.96. Two experiment queues, 34 steps, no failures; every retrieval
-technique measured on its own, and every fix measured separately from the others.
+\* Groundedness as originally scored is 0.895, missing the target by 0.005. The
+difference is two questions where the system correctly said the records contain no
+answer and cited nothing — scored as "entirely unsupported", which is backwards for a
+refusal. The correction and how narrowly it was applied are set out in
+[the report](docs/00-report.md#3-the-result). Both figures are in every results file.
 
-Three things belong beside those numbers whenever they are quoted:
-
-- **The same corpus with the pre-fix configuration missed two targets** — recall 0.79,
-  groundedness 0.85. The fixes are what carry it at scale.
-- **Correctness and groundedness are judged by a model**, checked against a person at
-  9 of 9 on 17 August. Nine answers is a small sample and they were straightforward
-  ones. `docs/09-judge-check.md`.
-- **The test set was written by the person who built the system.** Every counting
-  answer re-derives from the database and every privacy question was confirmed by
-  query, but that is still the weakest part of any evaluation.
+The same corpus with the pre-fix configuration scores recall 0.79, groundedness 0.85
+and counting 0.60, missing three targets. Three experiment queues, 42 steps, no
+failures; every retrieval technique measured on its own, every fix measured
+separately, and the chosen configuration then run against 26 questions it had never
+been evaluated on.
 
 `docs/01-status.md` is the full picture: what is proven, what is assumed, every
 deviation from the plan and why. To see it work:

@@ -110,3 +110,42 @@ def test_the_verb_set_rather_than_one_verb_at_a_time(answer):
     "specify". Adding them one at a time did not converge in three attempts, so the
     pattern takes the whole verb set and these pin it."""
     assert judge.unanswerable_handled(answer) == 1.0
+
+
+# ---------------------------------------------------------------- bare refusals
+#
+# Groundedness asks what proportion of an answer's statements the records support. A
+# refusal that says only "the records do not contain this" makes no claim drawn from
+# the records, so there is nothing to support. A refusal that goes on to say "but
+# there is a task about X" does make a claim, and that claim can be wrong in exactly
+# the way groundedness exists to catch.
+#
+# The line between them is whether the answer cites an actual record. Getting this
+# wrong in the generous direction would let any answer excuse itself from grounding by
+# opening with a refusal phrase.
+
+
+def test_a_refusal_with_no_citation_is_bare():
+    assert judge.is_bare_refusal("لا توجد معلومات في السجلات حول من يملك النظام. [لا يوجد]")
+    assert judge.is_bare_refusal("The records do not contain information about that.")
+
+
+def test_a_refusal_that_cites_a_record_is_not_bare():
+    """It has gone on to assert something, and the assertion needs grounding."""
+    answer = (
+        "لا يوجد إجابة مباشرة في السجلات حول باسورد الواي فاي. "
+        "يوجد مهمة تتعلق بالواي فاي، ولكنها تتحدث عن بطء الواي فاي. [task_db:4110]"
+    )
+    assert judge.unanswerable_handled(answer) == 1.0, "it is still a correct refusal"
+    assert not judge.is_bare_refusal(answer), "but it claims something, so it must be grounded"
+
+
+def test_an_ordinary_answer_is_not_a_bare_refusal():
+    assert not judge.is_bare_refusal("The task was completed on 2019-05-24. [task_db:4130]")
+
+
+def test_a_placeholder_citation_does_not_make_a_refusal_unbare():
+    """Models write "[لا يوجد]" or "[None]" where a citation would go when refusing.
+    That is not a record reference and must not be read as one."""
+    assert judge.is_bare_refusal("The records do not contain that. [None]")
+    assert judge.is_bare_refusal("لا توجد معلومات. [لا يوجد مصدر]")

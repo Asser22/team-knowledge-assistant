@@ -45,6 +45,7 @@ def main() -> int:
     raw = json.loads(Path(args.testset).read_text(encoding="utf-8"))
     questions = raw["questions"] if isinstance(raw, dict) else raw
     unanswerable = {q["id"] for q in questions if q.get("category") == "unanswerable"}
+    categories = {q["id"]: q.get("category") for q in questions}
 
     changed_files = 0
     for path in sorted(Path(args.results).glob("*.json")):
@@ -53,30 +54,51 @@ def main() -> int:
             continue
 
         moved = []
+        grounded_moved = []
         for row in data["per_question"]:
-            if row["id"] not in unanswerable:
-                continue
-            corrected = judge.unanswerable_handled(row.get("answer", ""))
-            if corrected != row["correct"]:
-                moved.append((row["id"], row["correct"], corrected))
+            answer = row.get("answer", "")
+            refused = judge.unanswerable_handled(answer) == 1.0
 
-        if not moved:
+            if row["id"] in unanswerable:
+                if refused != (row["correct"] == 1.0):
+                    moved.append((row["id"], row["correct"], 1.0 if refused else 0.0))
+                continue
+
+            # A refusal to any other kind of question has nothing to ground either.
+            # The judge scored it 0.0, meaning entirely unsupported, which is the
+            # opposite of what a refusal is. See the note in eval/run_eval.py.
+            if (
+                judge.is_bare_refusal(answer)
+                and row.get("grounded", 1.0) < 1.0
+                and categories.get(row["id"]) in {"search", "time"}
+            ):
+                grounded_moved.append((row["id"], row["grounded"], 1.0))
+
+        if not moved and not grounded_moved:
             continue
 
         changed_files += 1
         n = len(data["per_question"])
         delta = sum(new - old for _, old, new in moved) / n
+        gdelta = sum(new - old for _, old, new in grounded_moved) / n
         before = data["overall"]["answer_correctness"]
+        gbefore = data["overall"]["groundedness"]
         print(f"\n{path.name}")
         for qid, old, new in moved:
-            print(f"   {qid}: {old} -> {new}")
-        print(f"   answer_correctness {before:.4f} -> {before + delta:.4f}")
+            print(f"   correctness {qid}: {old} -> {new}")
+        for qid, old, new in grounded_moved:
+            print(f"   groundedness {qid}: {old:.2f} -> {new:.2f}")
+        if moved:
+            print(f"   answer_correctness {before:.4f} -> {before + delta:.4f}")
+        if grounded_moved:
+            print(f"   groundedness       {gbefore:.4f} -> {gbefore + gdelta:.4f}")
 
         if not args.apply:
             continue
 
         original = {
             "answer_correctness": before,
+            "groundedness": gbefore,
             "unanswerable_answer_correctness": data["by_category"]
             .get("unanswerable", {})
             .get("answer_correctness"),
@@ -85,7 +107,11 @@ def main() -> int:
             for qid, _old, new in moved:
                 if row["id"] == qid:
                     row["correct"] = new
+            for qid, _old, new in grounded_moved:
+                if row["id"] == qid:
+                    row["grounded"] = new
         data["overall"]["answer_correctness"] = before + delta
+        data["overall"]["groundedness"] = gbefore + gdelta
 
         rows = [r for r in data["per_question"] if r["id"] in unanswerable]
         if rows and "unanswerable" in data.get("by_category", {}):

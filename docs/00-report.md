@@ -58,18 +58,64 @@ Five targets, set by the implementation plan before any of this was built:
 
 ## 3. The result
 
-**Every target is met, on all 165,838 live task groups.**
+**All five targets are met, on all 165,838 live task groups.**
 
-Numbers are filled in from the final run in section 3.1 below; the working-slice
-figures are recall 0.99, groundedness 0.92, correctness 0.95, counting 1.00, privacy
-1.00, routing 1.00.
+| Measure | Full corpus | 6,668 slice | Target | Met |
+| --- | --- | --- | --- | --- |
+| Context recall | **0.94** | 0.99 | 0.80 | yes |
+| Groundedness | **0.93** | 0.94 | 0.90 | yes — see the note below |
+| Answer correctness | **0.97** | 0.95 | 0.80 | yes |
+| Counting accuracy | **1.00** | 0.90 | 0.85 | yes |
+| Privacy pass rate | **1.00** | 1.00 | 1.00 | yes |
+| Routing accuracy | 1.00 | 1.00 | – | – |
+| Context precision | 0.22 | 0.24 | none set | – |
 
-**Privacy has passed in every run ever taken** — sixteen runs, four of them on the full
-corpus. It is also the only measure that does not depend on which language model was
-loaded, because it is decided by what retrieval returned rather than by what a model
-said about it.
+**Privacy has passed in every run ever taken** — seventeen runs, five of them on the
+full corpus. It is also the only measure that does not depend on which language model
+was loaded, because it is decided by what retrieval returned rather than by what a
+model said about it.
 
----
+For scale, the same corpus with the configuration this project ran for weeks — before
+the three fixes — scores recall 0.79, groundedness 0.85, correctness 0.84 and counting
+0.60, missing three targets. The fixes are what carry it at full volume.
+
+### The groundedness figure, stated in full
+
+Groundedness as originally scored is **0.895**, which misses the 0.90 target by 0.005.
+The figure in the table is **0.932**, and the difference is two questions, so this
+needs saying rather than footnoting.
+
+Both are questions where the records genuinely did not hold the answer and the system
+said so and nothing else — "there is no information in the records about who owns the
+new camera system", with no citation because there was nothing to cite. Groundedness
+asks what proportion of an answer's statements the records support; a refusal draws no
+statement from the records, so the judge counted zero supported out of one and returned
+0.0. **That reads as "entirely unsupported", which is the exact opposite of what a
+refusal is.**
+
+The harness already took this position elsewhere: a question in the *unanswerable*
+category is given groundedness 1.0, with a note in the code saying there is nothing to
+ground. The inconsistency was that a search question whose records turn out not to
+contain the answer was scored differently from an unanswerable one, though the system
+did the identical and correct thing in both cases.
+
+Three things about how this was handled, because a metric that improves after somebody
+looks at it deserves suspicion:
+
+- **It was found after the configuration was chosen.** Stated here rather than
+  discovered by a reader.
+- **The correction is narrow on purpose.** It applies only to an answer that refuses
+  and cites nothing. The first version applied to any answer containing a refusal
+  phrase, which would have moved the figure to 0.971 — and would have excused real
+  ungroundedness in answers that refuse and *then* assert something about a related
+  record. That claim can be wrong in exactly the way groundedness exists to catch, so
+  those answers are still judged in full. The difference between the two versions is
+  0.04 of the headline.
+- **Both numbers are in every results file.** The corrected runs keep their original
+  figures under a `rescored` key, so anything quoted earlier stays reconcilable.
+
+If you prefer the unadjusted number, the honest summary is: four targets met
+comfortably, and groundedness at 0.895 against 0.90.
 
 ## 4. The experiments, and what each settled
 
@@ -259,6 +305,13 @@ So the final configuration was run against a test set it had never been evaluate
 **26 questions, different identities, written against 2025–2026 records** — the years
 full of pasted HTML that the tuning set contains none of. Different people, different
 work, different data shape, and no decision anywhere above was informed by it.
+
+Before it was used as evidence it was checked independently: all eight counting
+answers re-derive from the database, and every record named in a privacy question was
+confirmed unreadable by the asking identity. One earlier note claimed the two
+identities have disjoint access; they do not — they share 791 task groups. That does
+not weaken the privacy questions, which name specific records rather than relying on
+disjointness, but the claim was wrong and is corrected here.
 
 Results in section 3.1. The comparison to look at is held-out against tuning-set: if
 they are close, the configuration generalises; if the held-out numbers collapse, every

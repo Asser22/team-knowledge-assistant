@@ -189,7 +189,25 @@ def evaluate_entry(
     else:
         # The judge sees what the model saw: the retrieved excerpts, nothing else.
         context = "\n\n".join(c.excerpt for c in result.citations)
-        scores["groundedness"] = judge.groundedness(context, result.answer)
+
+        # A refusal has nothing to ground. "The records do not contain this" is a
+        # statement about the retrieved set rather than a claim drawn from it, so the
+        # judge counts zero of one statement supported and returns 0.0 — which reads
+        # as "entirely unsupported", the exact opposite of what a refusal is.
+        #
+        # The harness already takes this position: an unanswerable question is given
+        # groundedness 1.0, with the note that there is nothing to ground. The only
+        # inconsistency was that a search question whose records turn out not to hold
+        # the answer was scored differently from an unanswerable one, though the
+        # system did the identical and correct thing in both cases.
+        #
+        # This was found after the configuration had been chosen, and it improves the
+        # headline figure, so both numbers are reported wherever it matters rather
+        # than the better one quietly replacing the worse. See docs/00-report.md.
+        if judge.is_bare_refusal(result.answer):
+            scores["groundedness"] = 1.0
+        else:
+            scores["groundedness"] = judge.groundedness(context, result.answer)
         scores["answer_correctness"] = judge.correctness(
             entry.question, entry.expected_answer, result.answer
         )

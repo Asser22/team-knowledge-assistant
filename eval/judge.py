@@ -130,6 +130,25 @@ REFUSAL = re.compile(
 )
 
 
+# A citation of an actual record. A refusal that carries one is not a bare refusal:
+# it has gone on to assert something about that record, and that assertion has to be
+# grounded like any other.
+_CITES_A_RECORD = re.compile(r"(?:task_db|firebase_chat)\s*:\s*\d+")
+
+
+def is_bare_refusal(answer: str) -> bool:
+    """Whether the answer only declines, without going on to claim anything.
+
+    The distinction matters for groundedness. "The records do not contain this" makes
+    no claim drawn from the records, so there is nothing to support and scoring it as
+    unsupported is backwards. But "there is no direct answer, however there is a task
+    about X" does make a claim about X, and that claim can be wrong in exactly the way
+    groundedness exists to catch. Excusing the second kind would hide real
+    ungroundedness behind a refusal phrase.
+    """
+    return unanswerable_handled(answer) == 1.0 and not _CITES_A_RECORD.search(answer)
+
+
 def unanswerable_handled(answer: str) -> float:
     """For questions the data cannot answer, the correct behaviour is to say so.
 
