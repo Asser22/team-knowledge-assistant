@@ -152,3 +152,25 @@ def test_ingestion_records_when_it_last_ran(qdrant_client, fixture_paths, tmp_pa
     assert recorded is not None
     assert recorded["tasks_read"] == 2
     assert recorded["pieces_indexed"] > 0
+
+
+def test_the_fixtures_target_names_its_own_collection():
+    """`make ingest-fixtures` runs --full-rebuild, so the collection it writes to is a
+    destructive choice, not a cosmetic one.
+
+    It passed no --collection for months. That was harmless only while config.yaml
+    named a collection nothing ever built; once the configured name became the real
+    corpus, running the fixtures target would have dropped 290,903 pieces and replaced
+    them with twenty invented ones. The target is pinned to its own collection and this
+    fails if that is ever removed.
+    """
+    from pathlib import Path
+
+    makefile = (Path(__file__).resolve().parent.parent / "Makefile").read_text()
+    target = makefile[makefile.index("ingest-fixtures:") :]
+    target = target[: target.index("\n\n")]
+
+    assert "--collection" in target, "the fixtures target must name a collection"
+    assert "--full-rebuild" in target
+    assert "FIXTURES_COLLECTION" in target
+    assert "taskedin_full" not in target

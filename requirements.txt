@@ -1,45 +1,44 @@
+# Versions are pinned to the ones that produced the results in docs/08-results-log.md.
+#
+# This is not caution for its own sake. An unpinned install of this set has already
+# broken the project once: transformers 5 removed a tokeniser method FlagEmbedding's
+# reranker calls, so the re-ranker failed to load and the workaround was to load the
+# same weights through sentence-transformers instead. A reader reproducing these
+# numbers months from now would hit a different version of that problem and have no
+# way to tell a real regression from a dependency change.
+#
+# requirements-lock.txt has the full transitive freeze for an exact rebuild.
+
 # Application framework
-llama-index
+llama-index==0.14.23
 
 # Search
-qdrant-client
-FlagEmbedding          # BGE-M3, for the dense and sparse representations together
-sentence-transformers  # the cross-encoder re-ranker
+qdrant-client==1.19.0
+FlagEmbedding==1.4.0          # BGE-M3, dense and sparse representations together
+sentence-transformers==5.7.0  # the cross-encoder re-ranker
+torch==2.13.0
+transformers==5.15.0
 
-# Data handling during exploration, and reading whatever format the export arrives
-# in: pandas plus openpyxl covers CSV and Excel, which a sample export may well be.
-pandas
-openpyxl
+# Data handling during exploration, and reading whatever format the export arrives in
+pandas==3.0.5
+openpyxl==3.1.5
 
 # Application interface
-fastapi
-uvicorn[standard]
+fastapi==0.141.1
+uvicorn[standard]==0.52.3
 
 # Database access for counting questions
-sqlalchemy
-psycopg2-binary
+sqlalchemy==2.0.52
+psycopg2-binary==2.9.12
+
+# Local model serving
+ollama==0.6.2
 
 # Config
-pyyaml
-pydantic
+pyyaml==6.0.3
+pydantic==2.13.4
 
 # Automated tests
-pytest
-pytest-asyncio
-httpx
-
-# Ollama client
-ollama
-
-# Development
-ruff
-
-# Note on accuracy measurement. The plan lists ragas as the measurement tool.
-# It is deliberately not installed:
-#   1. ragas 0.4.3, the current release, cannot be imported alongside
-#      langchain-community 0.4.2, which removed a module ragas imports.
-#   2. ragas defaults to sending content to OpenAI for judging, which ground
-#      rule 5 forbids. Using it would mean wiring it to a local model anyway.
-# eval/metrics.py and eval/judge.py implement the metrics defined in section 17
-# against a locally running judge model, which is what Phase 3 Step 4 asks for.
-# If ragas becomes usable and is wanted, it slots in behind eval/judge.py.
+pytest==9.1.1
+pytest-asyncio==1.4.0
+httpx==0.28.1

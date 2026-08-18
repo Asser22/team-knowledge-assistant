@@ -87,10 +87,17 @@ lint:
 format:
 	$(PYTHON) -m ruff format src tests eval scripts
 
+# Always to its own collection, never the configured one. This passed no --collection
+# for months, which was harmless only while config.yaml named a collection nothing
+# built. It now names the full corpus, and --full-rebuild would have dropped 290,903
+# real pieces and replaced them with twenty invented ones.
+FIXTURES_COLLECTION ?= taskedin_test_fixtures
+
 ingest-fixtures:
 	$(PYTHON) -m src.ingest.run \
 		--tasks-file tests/fixtures/tasks.json \
 		--chat-file tests/fixtures/chat.json \
+		--collection $(FIXTURES_COLLECTION) \
 		--full-rebuild
 
 serve:
