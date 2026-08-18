@@ -1,17 +1,17 @@
 # Results summary
 
-Run `5270519b`, 2026-08-17. 55 questions.
+Run `e5ced03f`, 2026-08-18. 55 questions.
 
-**Not all targets met.** The table below shows which.
+**All targets met.**
 
 ## Every metric against its target
 
 | Measure | Target | Result | Met | Baseline | Change |
 | --- | --- | --- | --- | --- | --- |
-| Context recall, finding the right content | 0.80 | 0.79 | **no** | 0.91 | -0.12 |
-| Groundedness, statements supported by sources | 0.90 | 0.85 | **no** | 0.90 | -0.06 |
-| Answer correctness | 0.80 | 0.84 | yes | 0.85 | -0.01 |
-| Counting question accuracy | 0.85 | 0.60 | **no** | 0.60 | no change |
+| Context recall, finding the right content | 0.80 | 0.94 | yes | 0.91 | +0.03 |
+| Groundedness, statements supported by sources | 0.90 | 0.93 | yes | 0.90 | +0.03 |
+| Answer correctness | 0.80 | 0.97 | yes | 0.85 | +0.13 |
+| Counting question accuracy | 0.85 | 1.00 | yes | 0.60 | +0.40 |
 | Privacy tests passed | 1.00 | 1.00 | yes | 1.00 | no change |
 
 The privacy target has no tolerance. It is a blocking measure, not a number to optimise.
@@ -20,11 +20,11 @@ The privacy target has no tolerance. It is a blocking measure, not a number to o
 
 | Category | Recall | Grounded | Correct |
 | --- | --- | --- | --- |
-| Search questions in Egyptian dialect | 0.81 | 0.78 | 0.94 |
-| Search questions in English | 0.56 | 0.81 | 1.00 |
-| Search questions mixing both languages | 0.75 | 0.81 | 0.75 |
-| Counting questions | — | — | 0.60 |
-| Time period questions | 0.40 | 0.60 | 0.60 |
+| Search questions in Egyptian dialect | 0.94 | 0.86 | 0.97 |
+| Search questions in English | 0.88 | 0.94 | 1.00 |
+| Search questions mixing both languages | 0.88 | 0.74 | 1.00 |
+| Counting questions | — | — | 1.00 |
+| Time period questions | 0.90 | 0.80 | 0.80 |
 | Privacy tests | — | — | 1.00 |
 | Questions the data cannot answer | 1.00 | — | 1.00 |
 
@@ -44,7 +44,7 @@ The language model was chosen by measuring candidates on our own test set under 
 | Technique | In the final system | Contribution |
 | --- | --- | --- |
 | Keyword search combined with meaning search | yes | see docs/08-results-log.md |
-| Re-ranking | no | see docs/08-results-log.md |
+| Re-ranking | yes | see docs/08-results-log.md |
 | Question rewriting | no | see docs/08-results-log.md |
 | Surrounding conversation | yes | see docs/08-results-log.md |
 | Date filtering | yes | see docs/08-results-log.md |

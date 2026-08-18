@@ -298,37 +298,84 @@ Not yet done, and none of it is research:
 ## 8. Is it overfitted to its own test set?
 
 The honest concern, and the right one to raise. Every configuration decision above was
-made by looking at the same 55 questions. That is precisely the procedure that
-produces a system tuned to its own exam.
+made by looking at the same 55 questions. That is precisely the procedure that produces
+a system tuned to its own exam.
 
 So the final configuration was run against a test set it had never been evaluated on:
 **26 questions, different identities, written against 2025–2026 records** — the years
 full of pasted HTML that the tuning set contains none of. Different people, different
 work, different data shape, and no decision anywhere above was informed by it.
 
-Before it was used as evidence it was checked independently: all eight counting
-answers re-derive from the database, and every record named in a privacy question was
-confirmed unreadable by the asking identity. One earlier note claimed the two
-identities have disjoint access; they do not — they share 791 task groups. That does
-not weaken the privacy questions, which name specific records rather than relying on
-disjointness, but the claim was wrong and is corrected here.
+Before it was used as evidence it was checked independently: all eight counting answers
+re-derive from the database, and every record named in a privacy question was confirmed
+unreadable by the asking identity. One earlier note claimed the two identities have
+disjoint access; they do not — they share 791 task groups. That does not weaken the
+privacy questions, which name specific records rather than relying on disjointness, but
+the claim was wrong and is corrected here.
 
-Results in section 3.1. The comparison to look at is held-out against tuning-set: if
-they are close, the configuration generalises; if the held-out numbers collapse, every
-decision above was fitted to 55 questions and needs revisiting.
+### The result: it mostly generalises, and retrieval does not
 
-Three limits remain regardless of how that comes out:
+| Measure | Tuning set | **Held-out** | Target |
+| --- | --- | --- | --- |
+| Context recall | 0.94 | **0.77** | 0.80 — **missed** |
+| Groundedness | 0.93 | **0.97** | 0.90 |
+| Answer correctness | 0.97 | **0.85** | 0.80 |
+| Counting accuracy | 1.00 | **0.88** | 0.85 |
+| Privacy pass rate | 1.00 | **1.00** | 1.00 |
+| Routing accuracy | 1.00 | 0.96 | – |
+
+**Four of the five hold on data the system has never been evaluated against. Recall
+does not, and it misses the target.** Groundedness is actually higher on the held-out
+set than on the tuning set, which is the opposite of what overfitting looks like: the
+system is not inventing more on unfamiliar data, it is finding less.
+
+That pattern — correctness and groundedness holding while recall drops — is worth
+understanding rather than reporting as a single number, so the six failures were read
+individually.
+
+**Three of the six are a measurement artifact.** The expected evidence records one task
+id. In each of these three the same task exists twice in the data under an identical
+title, the system retrieved the other copy, and answered correctly — recall 0.00,
+correctness 1.00. Scoring retrieval against one id when an identical duplicate exists
+penalises a system that did the right thing. It is a real limitation of how recall is
+measured here, not a real retrieval failure.
+
+**Three are genuine, and two of those are the whole time-questions category, which
+scores 0.00.** This is the most useful thing the held-out set found, and the cause is
+density rather than dates. Date parsing is correct — *April 2026* and *July 2025* both
+resolve to the right windows. The records exist. But **1,188 task groups fall inside
+that April 2026 window** for that identity, where the equivalent window in the sparse
+2019 data held a handful. The system returns five pieces out of 1,188 candidates and
+does not surface the specific expected one.
+
+One of those two is also a fair question badly posed: *what tasks were done in April
+2026* has 1,188 valid answers, and recording one of them as *the* evidence asks for
+something no ranking can reliably produce. The other, *what KPI work happened in July
+2025*, is narrower and is a straightforward miss.
+
+### What this means
+
+- **The retrieval configuration was tuned on sparse old data and is weaker on dense
+  recent data.** That is overfitting in the ordinary sense, it is measured, and the
+  size of it is recall 0.94 → 0.77.
+- **The generation half generalises well.** Groundedness rose, correctness stayed above
+  target, privacy stayed perfect, counting stayed above target.
+- **The fix direction is known but unmeasured**: time questions over dense periods need
+  either better ranking inside the date window or an answer that summarises the period
+  rather than pinpointing one task. Neither has been tried, and neither should be
+  claimed until it has.
+- **Anyone quoting 0.94 recall should quote 0.77 beside it**, and say which corpus each
+  came from.
+
+Three limits remain regardless:
 
 - **Both test sets were written by the person who built the system.** Counting answers
   re-derive from the database and privacy questions were confirmed by query, but this
   is the weakest part of any evaluation and no amount of internal rigour fixes it.
   Questions from real employees would be worth more than either set.
-- **Nothing here measures whether an answer is *useful*.** Every metric is about
-  finding the right record and not inventing things. Whether the answer helps somebody
-  do their job is a judgement, and it needs a person reading answers.
+- **Nothing here measures whether an answer is *useful*.** Every metric is about finding
+  the right record and not inventing things.
 - **Nobody has asked it a question it was not built to expect.**
-
----
 
 ## 9. What it costs to run
 

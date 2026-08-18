@@ -215,6 +215,54 @@ state or assignment, and use `LEFT JOIN` if it is needed for any other reason.
 couple of minutes rather than inside a fifty minute run, which is what makes a change
 to the SQL prompt testable at all.
 
+## The final runs, and the generalisation test
+
+| Date | Run | Recall | Prec | Grounded | Correct | Counting | Privacy |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 2026-08-17 | chosen config, 6,668 slice | **0.99** | 0.24 | 0.94 | 0.95 | 0.90 | **1.00** |
+| 2026-08-18 | **chosen config, all 165,838** | **0.94** | 0.22 | **0.93** | **0.97** | **1.00** | **1.00** |
+| 2026-08-18 | **held-out set, all 165,838** | **0.77** | – | **0.97** | **0.85** | **0.88** | **1.00** |
+| 2026-08-17 | full corpus, pre-fix config | 0.79 | 0.17 | 0.85 | 0.84 | 0.60 | **1.00** |
+| target | | 0.80 | – | 0.90 | 0.80 | 0.85 | 1.00 |
+
+The last row is what the fixes were worth: the same corpus, the same questions, the
+configuration this project ran for weeks, missing three targets.
+
+Counting was also measured on its own against the full database with every fix in
+place: **10 of 10**. `python -m scripts.check_counting`.
+
+### The held-out set is the important row
+
+26 questions the system had never been evaluated against, different identities,
+written against 2025–2026 records — the years dense with pasted HTML that the tuning
+set contains none of. No decision anywhere in this log was informed by it.
+
+**Four of five measures hold. Recall does not, and misses target: 0.94 → 0.77.**
+Groundedness went *up*, to 0.97, which is the opposite of what overfitting looks like:
+the system is not inventing more on unfamiliar data, it is finding less.
+
+The six failures read individually:
+
+| | |
+| --- | --- |
+| 3 of 6 | **A measurement artifact.** The same task exists twice under an identical title; the system retrieved the other copy and answered correctly. Recall 0.00, correctness 1.00. Scoring retrieval against one id when an identical duplicate exists penalises a system that did the right thing |
+| 2 of 6 | **Genuine, and they are the entire time category, which scores 0.00.** Not dates: *April 2026* and *July 2025* both parse to the right windows and the records exist. It is density. **1,188 task groups fall inside that April 2026 window** for that identity, where the equivalent 2019 window held a handful. Five pieces out of 1,188 candidates does not surface the specific expected one |
+| 1 of 6 | A counting-shaped question routed to search |
+
+One of the two time questions is also badly posed: *what tasks were done in April 2026*
+has 1,188 valid answers, and recording one of them as *the* evidence asks for something
+no ranking reliably produces. The other, *what KPI work happened in July 2025*, is a
+straightforward miss.
+
+**The conclusion, stated plainly: the retrieval configuration was tuned on sparse old
+data and is measurably weaker on dense recent data.** The generation half generalises.
+Anyone quoting 0.94 recall should quote 0.77 beside it and say which corpus each came
+from.
+
+The fix direction is known and unmeasured: time questions over dense periods need
+better ranking inside the date window, or an answer that summarises the period rather
+than pinpointing one task. Neither has been tried, and neither is claimed.
+
 ### Measured directly, not through a full run
 
 Cheap targeted measurements taken after the run above. Each isolates one thing, and

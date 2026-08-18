@@ -86,4 +86,12 @@ permissions:
 
 qdrant:
   url: http://localhost:6333
-  collection: taskedin_content
+  # The collection everything reads unless a command overrides it. It named
+  # taskedin_content, which nothing ever built: the ingestion commands and both
+  # experiment queues pass --collection explicitly, so the mismatch stayed invisible
+  # until the API was started against real data and reported an empty index while
+  # answering counting questions correctly — counting reads the database, not the
+  # index, so only the search half was broken and only the health endpoint said so.
+  #
+  # It now names the full corpus, which is what a served instance should answer from.
+  collection: taskedin_full

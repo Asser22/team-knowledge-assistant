@@ -108,9 +108,19 @@ def test_the_collection_can_be_set_from_the_environment(monkeypatch):
 
 
 def test_without_the_variable_the_configured_collection_is_used(monkeypatch):
+    """The point is that config.yaml decides, not that it says any particular name.
+
+    This used to pin the literal string, and the string it pinned was one nothing ever
+    built: every ingestion command and both experiment queues pass --collection
+    explicitly, so a configured name that matched no collection stayed invisible until
+    the API was started against real data and reported an empty index. A test that
+    asserts the value in the file cannot catch that — it only agrees with the file.
+    """
     monkeypatch.delenv("QDRANT_COLLECTION", raising=False)
     config.load_config.cache_clear()
 
-    assert config.get("qdrant", "collection") == "taskedin_content"
+    configured = config.get("qdrant", "collection")
+    assert configured, "a collection must be configured"
+    assert configured == config.load_config()["qdrant"]["collection"]
 
     config.load_config.cache_clear()

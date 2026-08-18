@@ -24,9 +24,11 @@ baseline=$(newest mini-baseline)
 # run used the pre-fix configuration and missed two targets, so picking it would have
 # published the worst full-corpus result as the headline.
 #
-# Ordered best first; the first one that exists wins.
+# Ordered best first; the first one that exists wins. final-config is the run made
+# with config.yaml exactly as committed and nothing overridden, which is the only run
+# that describes what a deployed instance would actually do.
 final=""
-for label in full-volume-three-pieces full-volume-best full-volume; do
+for label in final-config full-volume-best full-volume-three-pieces full-volume; do
   candidate=$(newest "$label")
   if [ -n "$candidate" ]; then
     final=$candidate
