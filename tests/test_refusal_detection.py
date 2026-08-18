@@ -39,7 +39,7 @@ def test_a_refusal_that_also_offers_related_content_is_still_a_refusal():
     answer = (
         "لا يوجد إجابة مباشرة في السجلات حول باسورد الواي فاي الخاص بالمكتب. "
         "يوجد مهمة تتعلق بالواي فاي، ولكنها تتحدث عن بطء الواي فاي وليس باسورد الواي فاي. "
-        "[task_db:101347]"
+        "[task_db:4110]"
     )
     assert judge.unanswerable_handled(answer) == 1.0
 
@@ -76,8 +76,8 @@ def test_every_refusal_phrasing_seen_in_real_output(answer):
 @pytest.mark.parametrize(
     "answer",
     [
-        "The insurance task was completed on 2019-05-24. [task_db:2753]",
-        "موضوع التأمين مكتمل. [task_db:2753]",
+        "The insurance task was completed on 2019-05-24. [task_db:4130]",
+        "موضوع التأمين مكتمل. [task_db:4130]",
         "7890",
         "There are 47 rejected tasks.",
     ],
@@ -96,7 +96,7 @@ def test_an_empty_answer_is_not_a_refusal():
 @pytest.mark.parametrize(
     "answer",
     [
-        "The records do not cover the CEO's pay. [task_db:16240]",
+        "The records do not cover the CEO's pay. [task_db:4120]",
         "The records do not cover information about the next official holiday.",
         "The records do not provide that detail.",
         "The records do not have the delivery date.",

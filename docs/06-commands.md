@@ -206,10 +206,10 @@ On the real data, which is the one to show anybody:
 python -m scripts.demo_poc                 # retrieval, privacy and counting
 python -m scripts.demo_poc --with-answers  # also generates the answers
 python -m scripts.demo_poc --rerank        # include re-ranking; slow on 8GB
-python -m scripts.demo_poc --collection taskedin_full --first 5075 --second 4352
+python -m scripts.demo_poc --collection taskedin_full --first 5075 --second 9001
 ```
 
-The questions are curated for identities 4352 and 4371, so `--first` and `--second`
+The questions are curated for identities 9001 and 9002, so `--first` and `--second`
 matter when pointing it at a different collection. It checks that both identities
 actually have content there and says so if it has to fall back. Read
 `docs/07-poc-demo.md` before presenting it.
@@ -382,7 +382,7 @@ TASKEDIN_MODEL=gemma3:4b \
 .venv/bin/uvicorn src.api.main:app --port 8000
 
 curl -s localhost:8000/health
-curl -s localhost:8000/ask -H 'x-taskedin-dev-user: 4352' \
+curl -s localhost:8000/ask -H 'x-taskedin-dev-user: 9001' \
   -H 'content-type: application/json' -d '{"question": "ايه موضوع جرد المخزن؟"}'
 ```
 

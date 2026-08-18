@@ -110,7 +110,7 @@ def test_leaves_an_or_joined_predicate_alone():
 
 def test_a_literal_identity_is_not_removed():
     """A hardcoded id is somebody else's data. It is left for check_query to reject."""
-    sql = "SELECT COUNT(*) FROM Tasks t WHERE t.AssigneeId = 4352"
+    sql = "SELECT COUNT(*) FROM Tasks t WHERE t.AssigneeId = 9001"
     assert dropped(sql, "كام تاسك؟") == sql
 
 
@@ -137,7 +137,7 @@ def test_the_result_still_passes_the_safety_check_and_can_be_scoped(question):
     """
     result = dropped(Q033_SQL, question)
     checked = safety.check_query(result)
-    scoped = scope.add_permission_condition(checked, "4352")
+    scoped = scope.add_permission_condition(checked, "9001")
     assert scope.has_permission_condition(scoped)
 
 

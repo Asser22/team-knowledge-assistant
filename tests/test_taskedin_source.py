@@ -45,7 +45,7 @@ def database(tmp_path):
     connection.execute(
         "INSERT INTO TaskGroups VALUES (2977, 'بروتوكول كامل للاجهزة', 'تجميع كل المعلومات', "
         "NULL, '2019-06-25 09:00:00', '2019-07-02 09:00:00', '2019-09-04 14:46:00', "
-        "4352, NULL, NULL, 0)"
+        "9001, NULL, NULL, 0)"
     )
     connection.execute("INSERT INTO TaskStates VALUES (8, 'Rejected')")
     connection.execute(
@@ -96,7 +96,7 @@ def test_a_chat_message_still_defaults_to_the_firebase_export(database):
     from src.models import ExtractedChatMessage
 
     message = ExtractedChatMessage(
-        message_id="m1", task_id="2977", author_id="4352", text="hi", sent_at="2019-06-25 09:00:00"
+        message_id="m1", task_id="2977", author_id="9001", text="hi", sent_at="2019-06-25 09:00:00"
     )
     assert message.source == "firebase_chat"
 

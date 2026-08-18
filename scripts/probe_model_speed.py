@@ -38,7 +38,7 @@ BUDGET_SECONDS = 20.0
 PROMPT = """You are answering from company task records.
 
 Records:
-[task_db:2800] Task: جرد المخزن Status: Completed Created: 2019-05-24 مراجعة وجرد المخزن
+[task_db:4160] Task: جرد المخزن Status: Completed Created: 2019-05-24 مراجعة وجرد المخزن
 [task_db:2806] Task: جرد المخزن Status: Completed Created: 2019-05-28 متابعة الجرد مع فريق التشغيل
 [task_db:2811] Task: عمولات المبيعات Status: Completed مراجعة نسب العمولات للربع الحالي
 

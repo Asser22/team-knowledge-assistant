@@ -34,11 +34,11 @@ def database(tmp_path):
     for number in range(GROUPS):
         connection.execute(
             "INSERT INTO TaskGroups VALUES (?, ?, 'description', NULL, "
-            "'2019-06-25 09:00:00', NULL, NULL, 4352, NULL, NULL, 0)",
+            "'2019-06-25 09:00:00', NULL, NULL, 9001, NULL, NULL, 0)",
             (number + 1, f"group {number + 1}"),
         )
         connection.execute(
-            "INSERT INTO Tasks VALUES (?, ?, 4352, 2, '2019-07-01 09:00:00', NULL, 0)",
+            "INSERT INTO Tasks VALUES (?, ?, 9001, 2, '2019-07-01 09:00:00', NULL, 0)",
             (number + 1, number + 1),
         )
     connection.commit()

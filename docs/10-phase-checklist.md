@@ -65,8 +65,8 @@ write, what questions the data can answer, and what it cannot.
 - [x] At least 50 questions exist — 55
 - [x] Every question has a verified correct answer, read from the record it comes from
 - [x] Every search question has evidence identifiers
-- [x] At least 5 privacy tests exist with two distinct identities — 5, using 4352 and
-      4371, each naming the exact task groups that must not be returned. That those
+- [x] At least 5 privacy tests exist with two distinct identities — 5, using 9001 and
+      9002, each naming the exact task groups that must not be returned. That those
       identities cannot see them was confirmed by query, not assumed
 - [x] At least 8 counting questions have verified numbers — 10, each with a
       `verification_query` so the expected number can be re-derived

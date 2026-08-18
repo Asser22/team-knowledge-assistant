@@ -102,7 +102,7 @@ def test_deleted_task_groups_are_excluded_by_the_permission_condition_itself():
     Measured on the real data, leaving it to the model let 15 deleted groups into
     one identity's completed-task count.
     """
-    condition = sql_permission_condition("4352")
+    condition = sql_permission_condition("9001")
 
     assert "IsDeleted" in condition
     assert "TaskGroups.IsDeleted = 0 OR TaskGroups.IsDeleted IS NULL" in condition

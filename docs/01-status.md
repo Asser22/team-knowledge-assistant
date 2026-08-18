@@ -226,8 +226,8 @@ The next measurement should be taken on a recent slice, not a larger old one.
 
 **A recent test set now exists.** `eval/testset-recent.json` holds 26 questions written
 against 2025 and 2026 records — the markup years — with two identities whose access is
-disjoint by query: 4362, whose work is product and marketing in Egyptian dialect, and
-11199, whose work is HR and KPI reporting in English. Every count is computed from the
+disjoint by query: 9003, whose work is product and marketing in Egyptian dialect, and
+9004, whose work is HR and KPI reporting in English. Every count is computed from the
 database rather than typed, every privacy question was confirmed unreadable by the
 asking identity, and every search question was confirmed readable. It does not meet the
 Phase 1 gate and is not meant to: that gate needs 50 questions and this is a supplement

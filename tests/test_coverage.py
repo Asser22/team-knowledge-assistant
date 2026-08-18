@@ -43,9 +43,9 @@ def test_an_answer_with_no_direct_answer_is_related_only(answer):
         # Real gemma3 output on the real data, asked for the office wifi password.
         # Scored "full" before "does not include" and "is not available" were added,
         # so a refusal was reported as a confidently answered question.
-        "The figure is not available. [task_db:2958] contains information about "
+        "The figure is not available. [task_db:4140] contains information about "
         "documentation for passwords, mobile & back up, but does not include the "
-        "office wifi password. [task_db:2908] contains information about printing "
+        "office wifi password. [task_db:4150] contains information about printing "
         "costers, but does not include the office wifi password.",
         "The records do not include anything about this.",
         "المعلومات دي غير متاحة في السجلات.",
@@ -111,5 +111,5 @@ def test_coverage_none_takes_the_verb_set_not_one_verb():
 
 def test_a_real_answer_is_still_full_coverage():
     assert (
-        detect_coverage("The insurance task was completed on 2019-05-24. [task_db:2753]") == "full"
+        detect_coverage("The insurance task was completed on 2019-05-24. [task_db:4130]") == "full"
     )

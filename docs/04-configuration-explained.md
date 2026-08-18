@@ -219,7 +219,7 @@ answer. Tonight re-tests it with a 12B model, which may do it properly.
 | --- | --- | --- |
 | `temperature` | 0.1 | Randomness. 0 = same answer every time, 1 = creative. Near-zero because we want facts, not variety |
 | `max_tokens` | 800 | Longest answer allowed |
-| `require_citations` | true | Every claim must point at a record: `[task_db:2800]` |
+| `require_citations` | true | Every claim must point at a record: `[task_db:4160]` |
 | `verification_pass` | true | A second pass re-reads the answer against the records and removes unsupported claims |
 | `seed` | 42 | Fixes the randomness so a re-run gives the same answer |
 

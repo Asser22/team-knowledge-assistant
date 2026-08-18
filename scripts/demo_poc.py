@@ -76,6 +76,13 @@ QUESTIONS_PATH = Path(__file__).resolve().parent.parent / "data" / "demo-questio
 
 # The fallback. Deliberately generic, because this file is committed and a question
 # curated against real records quotes those records.
+# The two identities the demonstration compares, for the privacy pair. Real ones live
+# beside the real questions in data/demo-questions.json, which is not committed: an
+# identity number is a person, and this file is shared. The defaults here are
+# deliberately absent from the data, so an unconfigured run falls back to whoever has
+# the most content and says so on screen rather than silently comparing nobody.
+DEFAULT_IDENTITIES = ("9001", "9002")
+
 DEFAULT_QUESTIONS = {
     "arabic": "الاجهزة والمعدات",
     "mixed": "ايه اخر update على الـ landing page؟",
@@ -113,6 +120,18 @@ def demo_questions() -> tuple[str, str, str, str]:
         questions["shared"],
         questions["unanswerable"],
     )
+
+
+def demo_identities() -> tuple[str, str]:
+    """The two identities to compare, from the same uncommitted file as the questions."""
+    if QUESTIONS_PATH.exists():
+        import json
+
+        data = json.loads(QUESTIONS_PATH.read_text(encoding="utf-8"))
+        pair = data.get("identities")
+        if isinstance(pair, list) and len(pair) == 2:
+            return str(pair[0]), str(pair[1])
+    return DEFAULT_IDENTITIES
 
 
 def choose_people(client, collection_name: str, preferred: tuple[str, str]) -> tuple[str, str]:
@@ -242,11 +261,9 @@ def main() -> int:
         default=DEMO_MODEL,
         help=f"Generation model (default {DEMO_MODEL}; config.yaml names the server's)",
     )
+    parser.add_argument("--first", default=None, help="The identity the questions were written for")
     parser.add_argument(
-        "--first", default="4352", help="The identity the questions were written for"
-    )
-    parser.add_argument(
-        "--second", default="4371", help="The second identity, for the privacy comparison"
+        "--second", default=None, help="The second identity, for the privacy comparison"
     )
     parser.add_argument(
         "--rerank",
@@ -268,7 +285,9 @@ def main() -> int:
             f"--limit 400 --collection {args.collection} --full-rebuild"
         )
 
-    first, second = choose_people(client, args.collection, (args.first, args.second))
+    configured = demo_identities()
+    preferred = (args.first or configured[0], args.second or configured[1])
+    first, second = choose_people(client, args.collection, preferred)
 
     arabic, mixed, shared, unanswerable = demo_questions()
     searches = run_searches(
