@@ -7,6 +7,8 @@ check.
 
 from __future__ import annotations
 
+import re
+
 from src.generate import llm
 
 GROUNDEDNESS_PROMPT = """You are checking whether an answer is supported by the records it \
@@ -79,25 +81,59 @@ def correctness(question: str, expected: str, actual: str) -> float:
     }.get(str(verdict.get("verdict", "")).lower(), 0.0)
 
 
+# Arabic agrees its verb with the gender of the noun that follows, so a refusal is
+# "لا توجد معلومات" but "لا يوجد إجابة" — same statement, different letter. A literal
+# list of phrases caught the first and missed the second, and scored two correct
+# refusals at full volume as wrong. That is the third time a marker list here has been
+# wrong because a real phrasing was missing from it, so this is a pattern rather than
+# a list: the verb stem varies, the negation does not.
+#
+# Every alternative below appears in output the model actually produced. The cost of a
+# missing one is not a small error — an unanswerable question is scored 0 or 1 with
+# nothing in between, so one missing phrasing is a whole question scored backwards.
+REFUSAL = re.compile(
+    "|".join(
+        [
+            # Arabic: negation plus any of the verbs that follow it in real answers,
+            # in either gender.
+            r"لا\s*[يت]وجد",
+            r"لا\s*[يت]تو(?:ا)?فر",
+            r"لا\s*تحتوي",
+            r"لا\s*تتضمن",
+            r"لي(?:س|ست)\s*هناك",
+            r"مفيش",
+            r"مافيهاش",
+            r"ما\s*فيهاش",
+            r"مش\s*موجود",
+            r"مش\s*متوفر",
+            r"لم\s*أجد",
+            r"لم\s*يتم\s*العثور",
+            r"غير\s*(?:متوفر|متاح|موجود|مذكور)",
+            # English
+            # One verb set rather than one alternative per verb. "cover" was the
+            # fourth phrasing to be found missing, after "contain", "include" and
+            # "specify"; chasing them one at a time has not converged in three
+            # attempts, so this takes every verb the model has been seen to use for
+            # the same statement.
+            r"do(?:es)?\s*not\s*(?:contain|include|cover|specify|mention|state|"
+            r"provide|have|show|list|indicate|record|reference)",
+            r"(?:is|are)\s*not\s*(?:covered|mentioned|specified|recorded|included)",
+            r"no\s*information",
+            r"no\s*record",
+            r"could\s*not\s*find",
+            r"not\s*available",
+            r"cannot\s*answer",
+            r"no\s*direct\s*answer",
+            r"there\s*is\s*no\s*answer",
+        ]
+    )
+)
+
+
 def unanswerable_handled(answer: str) -> float:
     """For questions the data cannot answer, the correct behaviour is to say so.
 
     Checked in code rather than by the judge: the required behaviour is a specific
     statement, not a matter of degree.
     """
-    lowered = answer.lower()
-    markers = [
-        "do not contain",
-        "does not contain",
-        "no information",
-        "could not find",
-        "not available",
-        "cannot answer",
-        "no direct answer",
-        "لا توجد",
-        "مفيش",
-        "لم أجد",
-        "مش موجود",
-        "غير متوفر",
-    ]
-    return 1.0 if any(marker in lowered for marker in markers) else 0.0
+    return 1.0 if REFUSAL.search(answer.lower()) else 0.0

@@ -1,6 +1,6 @@
 # Results summary
 
-Run `6710853b`, 2026-08-17. 55 questions.
+Run `5270519b`, 2026-08-17. 55 questions.
 
 **Not all targets met.** The table below shows which.
 
@@ -8,11 +8,11 @@ Run `6710853b`, 2026-08-17. 55 questions.
 
 | Measure | Target | Result | Met | Baseline | Change |
 | --- | --- | --- | --- | --- | --- |
-| Context recall, finding the right content | 0.80 | 0.91 | yes | — | — |
-| Groundedness, statements supported by sources | 0.90 | 0.90 | yes | — | — |
-| Answer correctness | 0.80 | 0.85 | yes | — | — |
-| Counting question accuracy | 0.85 | 0.60 | **no** | — | — |
-| Privacy tests passed | 1.00 | 1.00 | yes | — | — |
+| Context recall, finding the right content | 0.80 | 0.79 | **no** | 0.91 | -0.12 |
+| Groundedness, statements supported by sources | 0.90 | 0.85 | **no** | 0.90 | -0.06 |
+| Answer correctness | 0.80 | 0.84 | yes | 0.85 | -0.01 |
+| Counting question accuracy | 0.85 | 0.60 | **no** | 0.60 | no change |
+| Privacy tests passed | 1.00 | 1.00 | yes | 1.00 | no change |
 
 The privacy target has no tolerance. It is a blocking measure, not a number to optimise.
 
@@ -20,11 +20,11 @@ The privacy target has no tolerance. It is a blocking measure, not a number to o
 
 | Category | Recall | Grounded | Correct |
 | --- | --- | --- | --- |
-| Search questions in Egyptian dialect | 1.00 | 0.86 | 0.97 |
-| Search questions in English | 0.88 | 0.94 | 1.00 |
-| Search questions mixing both languages | 0.88 | 0.88 | 0.75 |
+| Search questions in Egyptian dialect | 0.81 | 0.78 | 0.94 |
+| Search questions in English | 0.56 | 0.81 | 1.00 |
+| Search questions mixing both languages | 0.75 | 0.81 | 0.75 |
 | Counting questions | — | — | 0.60 |
-| Time period questions | 0.40 | 0.68 | 0.60 |
+| Time period questions | 0.40 | 0.60 | 0.60 |
 | Privacy tests | — | — | 1.00 |
 | Questions the data cannot answer | 1.00 | — | 1.00 |
 

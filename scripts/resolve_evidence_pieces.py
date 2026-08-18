@@ -59,7 +59,11 @@ def pieces_for_tasks(client: QdrantClient, collection: str, task_ids: list[str])
             points, offset = client.scroll(
                 collection_name=collection,
                 scroll_filter=models.Filter(
-                    must=[models.FieldCondition(key="task_id", match=models.MatchValue(value=str(task_id)))]
+                    must=[
+                        models.FieldCondition(
+                            key="task_id", match=models.MatchValue(value=str(task_id))
+                        )
+                    ]
                 ),
                 limit=256,
                 offset=offset,
@@ -109,9 +113,13 @@ def main() -> int:
         for item in missing[:10]:
             print(f"  {item}")
 
-    counts = [len(q.get("evidence_piece_ids") or []) for q in questions if q.get("evidence_piece_ids")]
+    counts = [
+        len(q.get("evidence_piece_ids") or []) for q in questions if q.get("evidence_piece_ids")
+    ]
     if counts:
-        print(f"pieces per question: min {min(counts)}, max {max(counts)}, mean {sum(counts)/len(counts):.2f}")
+        print(
+            f"pieces per question: min {min(counts)}, max {max(counts)}, mean {sum(counts) / len(counts):.2f}"
+        )
         final_pieces = config.get("retrieval", "final_pieces", default=5)
         ceiling = sum(min(c, final_pieces) / final_pieces for c in counts) / len(counts)
         print(f"precision ceiling at final_pieces={final_pieces}: {ceiling:.2f}")
