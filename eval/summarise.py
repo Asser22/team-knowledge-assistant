@@ -187,8 +187,11 @@ def technique_table(final: dict, baseline: dict | None) -> list[str]:
             # off reads as though hybrid gained it, when the opposite is true. So the
             # change is named.
             deltas = []
-            for metric, short in (("context_recall", "recall"), ("groundedness", "grounded"),
-                                  ("answer_correctness", "correct")):
+            for metric, short in (
+                ("context_recall", "recall"),
+                ("groundedness", "grounded"),
+                ("answer_correctness", "correct"),
+            ):
                 a = reference["overall"].get(metric)
                 b = paired["overall"].get(metric)
                 if a is None or b is None:
@@ -197,8 +200,7 @@ def technique_table(final: dict, baseline: dict | None) -> list[str]:
                     deltas.append(f"{short} {b - a:+.2f}")
             changed = "turning it off" if _direction == "off" else "turning it on"
             contribution = (
-                f"{changed}: " + ", ".join(deltas) if deltas
-                else f"{changed}: no measurable change"
+                f"{changed}: " + ", ".join(deltas) if deltas else f"{changed}: no measurable change"
             )
         else:
             contribution = "not measured separately"
