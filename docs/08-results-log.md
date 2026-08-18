@@ -123,7 +123,7 @@ category being the weakest one.
 
 `use_model_router` is a `True` default in `src/pipeline.py:45` with no entry in
 `config.yaml`, so it cannot be turned off with `--set` and every run so far has used
-it. This answers priority 7 of `docs/local/mac-mini-handoff.md`, whose own criterion was
+it. The criterion set before measuring was
 "if it does not clearly beat 54/55, turn it off".
 
 **Deliberately not changed yet.** Steps 11 to 17 are still running and each differs

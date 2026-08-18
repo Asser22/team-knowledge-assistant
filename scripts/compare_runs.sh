@@ -6,7 +6,7 @@
 # Each run in the queue differs from the baseline in exactly one setting, so the
 # comparison that means anything is always experiment-against-baseline. Writing them
 # out is mechanical and the queue does it at the end of the night; deciding what each
-# one means is not, and is still section 4 of docs/local/mac-mini-overnight.md.
+# one means is not: that belongs in docs/08-results-log.md, written by a person.
 #
 # Everything goes to logs/comparisons.txt as well as the terminal, so the morning has
 # one file to read rather than a scrollback to hunt through.

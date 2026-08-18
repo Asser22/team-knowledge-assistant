@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# The overnight queue for the Mac mini. See docs/local/mac-mini-overnight.md.
+# The unattended experiment queue. Each step logs to logs/NN-name.log and appends a
+# line to logs/summary.txt, so a night that ran unattended is read from one file.
 #
 #   bash scripts/overnight.sh            # everything, in order
 #   bash scripts/overnight.sh --from 9   # resume at step 9
@@ -239,7 +240,7 @@ step 17 eval-full-volume needs:ingest-full -- $PY -u eval/run_eval.py --label "f
 # page. Doing it here rather than by hand costs minutes at the end of a night that has
 # already run for hours, and means the morning starts with the comparisons already
 # made. It decides nothing, reading them and writing down what they mean is still
-# section 4 of docs/local/mac-mini-overnight.md, and still needs a person.
+# still work for a person: reading them and writing down what they mean.
 
 step 18 comparisons needs:eval-baseline -- bash scripts/compare_runs.sh
 step 19 summary needs:eval-baseline -- bash scripts/build_summary.sh
@@ -248,4 +249,4 @@ date '+%Y-%m-%d %H:%M:%S' >"$DONE_MARKER"
 say "=== queue finished ==="
 [ -n "$BROKEN" ] && say "steps that failed or were skipped:$BROKEN"
 say "read $SUMMARY first, then logs/comparisons.txt, then docs/13-results-summary.md"
-say "the judge check still needs a person: docs/local/mac-mini-overnight.md section 4"
+say "the judge check still needs a person: eval/check_judge.py"

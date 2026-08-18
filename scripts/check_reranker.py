@@ -11,7 +11,7 @@ This is the check to run before trusting any re-ranked result on new hardware. I
 scores five passages against one Arabic query, twice, and fails if the ordering is
 wrong or if the two runs disagree.
 
-Run it twice, as docs/local/mac-mini-handoff.md section 1 says: once with nothing else
+Run it twice: once with nothing else
 loaded, and once with the language model resident.
 
     python -m scripts.check_reranker

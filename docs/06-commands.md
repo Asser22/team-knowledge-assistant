@@ -330,7 +330,7 @@ python eval/run_eval.py --label "baseline" --today 2026-08-12
 ## The overnight queue
 
 Every experiment still open, in the order that loses the least if the night runs out.
-See `docs/local/mac-mini-overnight.md`; this is only the commands.
+This lists the commands; what each step decides is in `docs/08-results-log.md`.
 
 ```bash
 bash scripts/smoke_test.sh                              # first, and it takes minutes
