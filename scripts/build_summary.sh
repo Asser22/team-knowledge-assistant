@@ -17,7 +17,23 @@ RESULTS=eval/results
 newest() { ls -t "$RESULTS"/*-"$1".json 2>/dev/null | head -1; }
 
 baseline=$(newest mini-baseline)
-final=$(newest full-volume)
+
+# The final run is the system as it would be deployed, so it must be the full corpus
+# with the configuration actually chosen — not merely the first thing whose label
+# starts with "full-volume". That distinction is not cosmetic: the plain full-volume
+# run used the pre-fix configuration and missed two targets, so picking it would have
+# published the worst full-corpus result as the headline.
+#
+# Ordered best first; the first one that exists wins.
+final=""
+for label in full-volume-three-pieces full-volume-best full-volume; do
+  candidate=$(newest "$label")
+  if [ -n "$candidate" ]; then
+    final=$candidate
+    echo "final run: $label"
+    break
+  fi
+done
 
 if [ -z "$baseline" ]; then
   echo "no baseline run, so there is no summary to build"
