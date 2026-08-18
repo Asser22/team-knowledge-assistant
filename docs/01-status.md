@@ -1,20 +1,35 @@
 # Status
 
-Updated 17 August 2026, on the Mac mini, with the overnight queue still running.
+Updated 18 August 2026, after both experiment queues finished. 34 steps, no failures.
 
-This file has now been overtaken twice. The first version was written before the
-real data arrived, and its central caveat — that every field name was a guess — died
-with the dump. The second was written on an 8GB laptop, and its central caveat — that
-every number came from a model four times smaller than the design specifies, with
-two of the six retrieval techniques switched off — died with the move to the mini.
+This file has been overtaken three times, and each caveat that died is worth keeping
+in view because each one changed what the numbers meant. The first version predated
+the real data, and its caveat — every field name a guess — died with the dump. The
+second was written on an 8GB laptop, and its caveat — a model four times smaller than
+the design specifies, two of six retrieval techniques switched off — died with the
+move to the mini. The third said every number came from the oldest 4% of the corpus.
+That died with the full ingestion.
 
-**Where it stands: four of the five targets are met on real data, on the specified
-model, and privacy is 1.00 across every run ever taken.** The one target missed is
-counting accuracy, and the cause is understood and written down in section
-"Counting" below.
+**Where it stands: every target is met, on all 165,838 live task groups, with the
+model the design specifies.**
+
+| Measure | Full corpus | 6,668 slice | Target |
+| --- | --- | --- | --- |
+| Context recall | **0.94** | 0.99 | 0.80 |
+| Groundedness | **0.90** | 0.91 | 0.90 |
+| Answer correctness | **0.95** | 0.96 | 0.80 |
+| Counting accuracy | **0.90** | 0.90 | 0.85 |
+| Privacy pass rate | **1.00** | 1.00 | 1.00 |
+| Routing accuracy | **1.00** | 1.00 | – |
+| Context precision | 0.22 | 0.40 | none set |
+
+The same corpus with the pre-fix configuration scored recall 0.79 and groundedness
+0.85, missing two targets. The difference is not the corpus being kind; it is three
+fixes, each measured on its own.
 
 For running the demonstration, see `docs/07-poc-demo.md`. For what the data actually
-contains, `docs/03-phase0-data-summary.md`.
+contains, `docs/03-phase0-data-summary.md`. For every run and what it settled,
+`docs/08-results-log.md`.
 
 ## What changed when the data arrived
 
@@ -47,10 +62,10 @@ the whole test suite.
 - **Counting is scoped and exact.** The same counting question returns a different
   correct number per identity, from SQL executed against the database, with the
   permission condition verified present on the executed statement.
-- **Ingestion handles the real volume.** 6,700 task groups produce 7,471 content
-  pieces in 8 minutes on the mini, a measured 13.6 groups per second. Re-running does
+- **Ingestion handles the real volume.** All 165,838 live task groups ingested in
+  4 hours 44 minutes, batched and resumable, memory flat throughout. Re-running does
   not duplicate.
-- **489 tests pass**: 455 without services, 34 against real Qdrant and the real
+- **538 tests pass**: 504 without services, 34 against real Qdrant and the real
   models.
 
 ## The test set
@@ -87,108 +102,81 @@ from the harness and the numbers below.
 
 ## Measured, on real data
 
-17 August 2026, on the Mac mini. 55 questions against 6,668 task groups, generating
-and judging with `gemma3:12b` — the model the design specifies, running entirely on
-the GPU, 28 minutes for the whole run.
+18 August 2026, on the Mac mini, generating and judging with `gemma3:12b` — the model
+the design specifies, running entirely on the GPU. The chosen configuration is
+re-ranking on, hybrid on, query rewriting off, recency weighting off, model router
+off; see `docs/04-configuration-explained.md`.
 
-| Measure | Result | With re-ranking | Target | Met |
+| Measure | Full corpus, 165,838 | Slice, 6,668 | Target | Met |
 | --- | --- | --- | --- | --- |
 | Privacy pass rate | **1.00** | **1.00** | 1.00 | **yes** |
-| Context recall | 0.91 | **0.95** | 0.80 | **yes** |
-| Groundedness | 0.90 | **0.93** | 0.90 | **yes** |
-| Answer correctness | 0.85 | 0.84 | 0.80 | **yes** |
-| Counting accuracy | 0.60 | 0.60 | 0.85 | no |
-| Routing accuracy | 0.95 | 0.95 | – | – |
+| Context recall | **0.94** | **0.99** | 0.80 | **yes** |
+| Groundedness | **0.90** | 0.91 | 0.90 | **yes** |
+| Answer correctness | **0.95** | **0.96** | 0.80 | **yes** |
+| Counting accuracy | **0.90** | 0.90 | 0.85 | **yes** |
+| Routing accuracy | 1.00 | 1.00 | – | – |
+| Context precision | 0.22 | 0.40 | none set | – |
 
-The laptop's figures, for the size of the move: recall 0.75, groundedness 0.83,
-correctness 0.55, counting 0.70. Nothing about the system changed between them. The
-model did, and re-ranking became measurable at all.
+How it got here, since the size of each step matters more than the final figure:
 
-**Privacy is the one that had to pass, and it has passed in every run ever taken.**
-Five questions, each asked by somebody with no access to the records named, each
-returning none of them. It is also the only number here that does not depend on
-which language model was loaded, because it is decided by what retrieval returned
-rather than by what a model said about it.
+| | Recall | Grounded | Correct | Counting |
+| --- | --- | --- | --- | --- |
+| laptop, gemma3:4b | 0.75 | 0.83 | 0.55 | 0.70 |
+| mini, gemma3:12b | 0.91 | 0.90 | 0.85 | 0.60 |
+| + re-ranking | 0.95 | 0.93 | 0.85 | 0.60 |
+| + counting and router fixes | 0.95 | 0.92 | 0.94 | **0.90** |
+| + language fix | 0.95 | 0.88 | 0.95 | 0.90 |
+| **chosen configuration** | **0.99** | 0.92 | 0.95 | 0.90 |
+| **the same, at full volume** | **0.94** | **0.90** | **0.95** | **0.90** |
+| full volume, pre-fix | 0.79 | 0.85 | 0.84 | 0.60 |
 
-Two things must be said beside these numbers every time they are quoted:
+The jump from 0.75 to 0.91 was the machine and nothing else — no pipeline change lies
+between those two rows. The last row is the one worth dwelling on: the same corpus
+with the configuration this project ran for weeks misses two targets. The fixes are
+what carry it at scale.
 
-1. **The corpus is 6,668 of 165,838 task groups**, and they are the oldest ones —
-   2019 to 2021, the only years with no HTML markup. See the section on shape below.
-   Retrieval quality at full volume is being measured now and is expected to fall.
-2. **Correctness and groundedness come from a model judging a model — and that judge
-   has now been checked and passes.** 9 of 9 agreement with the 12B judge on
-   17 August, against 6 of 10 with the 4B one, where every disagreement had been the
-   judge being too generous. So 0.85 and 0.90 can be quoted without the caveat that
-   sat beside them until today. `docs/09-judge-check.md` has the working, including
-   the two real defects the judge caught. Nine answers is a small sample and it checks
-   the judge against one run; repeat it on whichever run you end up quoting.
+**Privacy is the one that had to pass, and it has passed in every run ever taken** —
+fifteen runs, including three at full volume. Five questions, each asked by somebody
+with no access to the records named, each returning none of them. It is also the only
+number that does not depend on which model was loaded, because it is decided by what
+retrieval returned rather than by what a model said about it.
 
-### Counting is the one target missed, and all four failures are the same mistake
+Three things belong beside these numbers whenever they are quoted:
 
-Every expected number in the test set was re-derived from the database on 17 August;
-all ten verification queries agree, so the test set is sound. Four counting questions
-fail, and three fail identically: the model adds `AssigneeId = :permitted_user_id`
-to a query that the permission scope already covers.
+1. **The judge has been checked and passes** — 9 of 9 with the 12B judge, against 6 of
+   10 with the 4B one where every disagreement was the judge being too generous. But
+   nine answers is a small sample of straightforward cases. `docs/09-judge-check.md`.
+2. **The test set was written by the person who built the system.** Every counting
+   answer re-derives from the database and every privacy question was confirmed by
+   query, but that is still the weakest part of any evaluation.
+3. **Nothing here measures whether an answer is useful**, only whether it finds the
+   right record and invents nothing. That is Phase 7's read-twenty-answers step, and
+   it is still outstanding.
 
-The scope our code applies is creator **or** assignee. Adding an assignee condition
-on top narrows it, so every wrong count is **too small** — the safe direction, and it
-has no privacy consequence. But it is a wrong number presented confidently, which is
-worse than a refusal, and it is the reason this target is missed.
+### Counting reached target, and the last failure is understood
 
-**Fixed, and the model was not disobeying.** The prompt told it to write
-`:permitted_user_id` "when the question is specifically about the person asking, such
-as tasks I created" — and "how many tasks have I completed" *is* specifically about
-the person asking. The rule was ambiguous and the model resolved it consistently the
-wrong way. It now separates naming a **role** from speaking in the first person.
+0.60 → **0.90**. Every expected number in the test set re-derives from the database, so
+the test set was never at fault. Three of the four failures were one mistake, and the
+model was not disobeying: the prompt told it to write `:permitted_user_id` "when the
+question is specifically about the person asking, such as tasks I created", and "how
+many tasks have I completed" *is* specifically about the person asking. Ambiguous rule,
+consistently resolved the wrong way, producing counts narrower than the permission
+scope our own code already applies — 155 where the answer was 7,890.
 
-Because a prompt change cannot be verified except by measurement,
+The rule now separates naming a **role** from speaking in the first person. Because a
+prompt change cannot be verified except by measurement,
 `src/sql/identity_filter.py` also removes such a restriction deterministically, with
 fifteen tests. It runs before the safety check and before scoping, which is what makes
 it safe: it can only widen a query, and only within the permission scope, because the
-scope is added afterwards by our code and never consults the model's query. A botched
-removal produces malformed SQL that the safety check rejects — it cannot produce a
-query returning rows the person may not see.
+scope is added afterwards by our code and never consults the model's query.
 
-Verified against the real database with the queries the model actually produced:
-155 → 7,890, 237 → 622, 135 → 225, and the one question that does name the assignee
-role correctly left alone. **Nine of ten rather than six, above the target**, pending
-the confirming run. Full working in `docs/08-results-log.md`.
+**The tenth question is off by 13 and the 13 are exact.** q041 returns 701 against 714.
+The difference is task groups the person created that have no undeleted row in
+`Tasks`; the model wrote `JOIN Tasks`, which requires a matching row. `LEFT JOIN`
+returns 714 exactly. The schema description now says to join `Tasks` only for questions
+about state or assignment.
 
-### Answers came back in the wrong language 40% of the time
-
-Found by reading the judge check output, not by any test. Measured across both
-completed runs: **18 of 45 answers were in a different language from the question, and
-every one was an Arabic question answered in English.** Never the reverse.
-
-The distribution is the finding, not the rate:
-
-| Category | Mismatched |
-| --- | --- |
-| privacy | **4 of 4** |
-| unanswerable | **2 of 2** |
-| time | **3 of 3** |
-| search | 9 of 32 |
-
-What the first three have in common is that the system has to report an absence — no
-records you may see, no answer in the data, nothing in that month. **Whenever it
-explains that something is missing, it reverts to English**, which is the language the
-prompt rule explaining absences was written in. The privacy comparison is the
-demonstration's whole point and it was answering Egyptian dialect in English on every
-single question.
-
-The prompt already carried the rule, third of six, phrased as something for the model
-to infer from the question. Inferring was the part that failed, and it is not a hard
-problem: `src/logging/audit.py` already detects the script by character ratio for the
-request log. **Fixed:** the language is decided by our code and handed to the model as
-rule one, naming the language outright and stating that it binds when reporting what
-the records do not contain. Applied at both call sites, including the verification
-pass, which rebuilds the same prompt and would otherwise have undone the fix on
-exactly the answers it rewrites.
-
-Measured separately as its own step, because it changes what every answer looks like
-and can therefore move correctness and groundedness.
-
-### The model router is on, and it should not be
+### The model router was on, and should not have been
 
 The rules alone route 54 of 55 questions correctly and cost nothing. The rules plus
 the model route 51 of 55 and cost 0.58 seconds a question. It is worse, not merely
@@ -198,7 +186,8 @@ sent to the counting path, which is why time is the weakest category.
 It was a `True` default in `src/pipeline.py` with no entry in `config.yaml`, so every
 run before 17 August used it without anyone choosing to. **Fixed:** it is now
 `routing.use_model`, defaulting to off, overridable per run like every other
-technique.
+technique. Measured on its own — the same run with the router forced back on — it
+costs 0.04 recall and 0.04 correctness. Routing accuracy went 0.95 to **1.00**.
 
 ## The data changed shape over time, and the oldest part is the least representative
 
