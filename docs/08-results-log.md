@@ -165,6 +165,45 @@ Two caveats, stated because the comparison script itself raises the first:
   from each model and judge dialect quality, which no metric captures. The decision
   above rests on numbers alone.
 
+### Phase 8 Step 4: reading the answers, which changes how confident the choice is
+
+The plan asks for ten answers from each model to be read side by side, because dialect
+quality is not something any metric here captures. Done 18 August, and it makes the
+decision less close than the numbers did.
+
+**Fanar answers Arabic questions in English.** Of ten Arabic questions, it answered four
+either in English or bilingually with a "(Translation)" block appended. For an
+Arabic-first model chosen as a candidate precisely because the users write Egyptian
+dialect, that is the worst possible failure mode. `gemma3:12b` answered all ten in
+Arabic.
+
+**Fanar hedges, and the hedges are what cost it groundedness.** Asked what happened
+with the camera commissions, it gave the correct fact and then added "the specific
+details of how this change occurred are not provided" — an accurate statement that
+answers nothing and is not supported by anything. That pattern repeats and explains
+0.79 groundedness against 0.94 better than any single wrong answer would.
+
+**It also answered a yes-or-no search question with a count.** Asked whether the
+insurance matter was finished, it returned `7890` and a SQL criteria line.
+
+Side by side on the same question, *what does the Bentley matter need*:
+
+| | |
+| --- | --- |
+| **gemma3:12b** | "موضوع البينتلى تم إنجازه خلال ٣ ايام [task_db:2799]" — one sentence, in the question's language, cited |
+| Fanar-1-9B | Two sentences of English quoting Arabic fragments, then "what specifically was needed is not explicitly mentioned" — groundedness 0.40 |
+
+**One caveat, stated because it is the strongest argument against this evidence.** The
+comparison ran before the language fix, so both models were still being asked to infer
+the answer's language rather than told it. Fanar might improve with the explicit rule.
+But `gemma3:12b` was under the identical prompt and answered in Arabic anyway, which is
+the comparison that matters.
+
+**Phase 8 is complete: `gemma3:12b`, on groundedness and on language discipline.** The
+numbers said it was 0.02 ahead on correctness and 0.15 ahead on groundedness. Reading
+the answers says the gap is wider than that, in the attribute the users will notice
+first.
+
 ## Two defects found by reading output rather than by any metric
 
 Both were found on 17 August after the queues had finished, and neither would have

@@ -341,7 +341,8 @@ Not yet done, and none of it is research:
 - **A read-only database account** created against the real database. The code enforces
   read-only and `check_setup` verifies it by attempting a write; the account itself
   must exist.
-- **Conversation history surviving a restart.** It is currently in memory.
+- ~~Conversation history surviving a restart.~~ **Done.** Persisted to
+  `data/conversations.db`, which is company data and git-ignored accordingly.
 - **Retrieval on dense recent data.** Section 8. Time questions over a busy month
   score 0.00, and 2025–2026 is where the company's work actually is. This is the one
   measured weakness and it should be fixed before anyone relies on the search path for

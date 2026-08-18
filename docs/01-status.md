@@ -529,7 +529,10 @@ business rather than from the data.
 
 ## Known limits
 
-- Conversation history is in memory, so it is lost on restart.
+- ~~Conversation history is in memory, so it is lost on restart.~~ **Fixed.** It is
+  persisted to `data/conversations.db`, keyed by user and conversation so a client
+  cannot read somebody else's questions back by reusing an id. Set
+  `TASKEDIN_CONVERSATIONS=memory` to opt out.
 - The coverage classification reads the answer text for phrases like "does not
   contain". It works because the prompt requires the model to state its gaps, but it
   is a heuristic and it has now been wrong twice, both times because a real phrasing

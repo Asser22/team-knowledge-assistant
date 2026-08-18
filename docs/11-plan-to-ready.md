@@ -105,7 +105,7 @@ iterable at all.
 | --- | --- | --- | --- |
 | 3.2a | **Firebase chat ingestion** | The export has not arrived. `FirebaseChatSource.chat_for_tasks` raises `NotImplementedError` on purpose rather than guessing the layout | **1–2 days** once the export exists (estimated). The pipeline door already exists; this is the source behind it |
 | 3.2b | **Attachment contents** | Nothing. The splitter is written and tested, but nothing calls it | **2–4 hours** (estimated). Section 20 asks whether spreadsheet contents need answering from — that is a decision, not code |
-| 3.2c | **Conversation history survives restart** | Nothing. It is in memory | **2–3 hours** (estimated). Adequate as-is for a POC that measures correctness |
+| 3.2c | ~~Conversation history survives restart~~ | **Done.** SQLite-backed, keyed by user and conversation, bounded, and a write failure cannot take an answer down with it |
 | 3.2d | ~~Piece-level evidence in the test set~~ | **Done.** `context_precision` is measured for the first time: 0.24 at five pieces, **0.40 at three** |
 
 ### 3.3 Known weaknesses, deliberately left
