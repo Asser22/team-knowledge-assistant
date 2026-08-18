@@ -30,6 +30,10 @@ fi
 
 echo "pre-commit: lint"
 .venv/bin/python -m ruff check src tests eval scripts
+# The same formatting check CI runs. Without it a commit passes here and fails there,
+# which is the worst place to find out: the repository shows a red check to whoever
+# happens to look at it next.
+.venv/bin/python -m ruff format --check src tests eval scripts
 
 echo "pre-commit: privacy and safety tests (blocking)"
 .venv/bin/python -m pytest -q \
