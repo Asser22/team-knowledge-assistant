@@ -1,57 +1,61 @@
 # What is left to do before the POC is ready
 
-Rewritten 17 August 2026 on the Mac mini, with the overnight queue at step 11 of 19.
-Every duration below is either **measured on the mini** or marked **estimated**.
-Nothing here is a guess dressed up as a plan.
+Rewritten 18 August 2026, after both experiment queues finished — 34 steps, no
+failures. Every duration below is either **measured on the mini** or marked
+**estimated**.
 
-Read `docs/01-status.md` for what the system is, and `docs/08-results-log.md` for the
+Read `docs/01-status.md` for what the system is and `docs/08-results-log.md` for the
 numbers. This file is only about what remains.
 
 ---
 
 ## 1. The verdict, in one paragraph
 
-The system works end to end on real company data with the model the design specifies,
-and **four of the five targets are met**: recall 0.91, groundedness 0.90,
-correctness 0.85, privacy 1.00. Counting accuracy is 0.60 against a target of 0.85,
-and the cause is understood — the generated SQL narrows the scope on first-person
-questions, so counts come back too small. Two caveats attach to all of it: the corpus
-is the oldest 4% of the data, and the judge that produces two of those four figures
-has never been checked with the current model. **The POC is presentable today with
-honest framing. It is about ten hours from being measured well enough to make
-engineering decisions from**, and roughly seven of those are unattended.
+**Every target is met, on the full corpus, with the model the design specifies.**
+165,838 task groups: recall 0.94, groundedness 0.90, correctness 0.95, counting 0.90,
+privacy 1.00. The judge that produces two of those has been checked and agrees 9 of 9.
+Both defects found by measurement are fixed and the fixes are measured. What remains
+is not measurement — it is an hour of things a person has to watch happen, three
+decisions the data cannot make, and one export that has not arrived.
 
-Four measured runs:
+Every run, in order:
 
-| Run | Machine | Model | Recall | Grounded | Correct | Counting | Privacy |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | laptop | 4b | 0.70 | 0.80 | 0.50 | 0.62 | **1.00** |
-| 2 | laptop | 4b | 0.75 | 0.83 | 0.55 | 0.70 | **1.00** |
-| 3 | **mini** | **12b** | **0.91** | **0.90** | **0.85** | 0.60 | **1.00** |
-| 4 | mini | 12b, re-ranking | **0.95** | **0.93** | 0.84 | 0.60 | **1.00** |
-| target | | | 0.80 | 0.90 | 0.80 | 0.85 | 1.00 |
+| Run | Corpus | Recall | Grounded | Correct | Counting | Privacy |
+| --- | --- | --- | --- | --- | --- | --- |
+| laptop baseline | 6,668 | 0.70 | 0.80 | 0.50 | 0.62 | **1.00** |
+| laptop, SQL fix | 6,668 | 0.75 | 0.83 | 0.55 | 0.70 | **1.00** |
+| mini, gemma3:12b | 6,668 | 0.91 | 0.90 | 0.85 | 0.60 | **1.00** |
+| + re-ranking | 6,668 | 0.95 | 0.93 | 0.85 | 0.60 | **1.00** |
+| + counting and router fixes | 6,668 | 0.95 | 0.92 | 0.94 | **0.90** | **1.00** |
+| + language fix | 6,668 | 0.95 | 0.88 | 0.95 | 0.90 | **1.00** |
+| **best config** | 6,668 | **0.99** | 0.92 | 0.95 | 0.90 | **1.00** |
+| **best config, 3 pieces** | 6,668 | **0.99** | 0.91 | **0.96** | 0.90 | **1.00** |
+| full volume, old config | 165,838 | 0.79 | 0.85 | 0.84 | 0.60 | **1.00** |
+| **full volume, best config** | **165,838** | **0.94** | **0.90** | **0.95** | **0.90** | **1.00** |
+| target | | 0.80 | 0.90 | 0.80 | 0.85 | 1.00 |
 
-The jump between runs 2 and 3 is the machine, not the system. Nothing in the
-pipeline changed between them.
+Three things that table hides and are worth saying out loud:
+
+- **The jump from 0.75 to 0.91 was the machine, not the system.** Nothing in the
+  pipeline changed between those two runs.
+- **Full volume with the old configuration missed two targets** — recall 0.79 and
+  groundedness 0.85. The fixes are what carry it at scale, not the slice being easy.
+- **`context_precision` was measured for the first time**, having read "not measured"
+  since the project began. 0.24 at five pieces, 0.40 at three.
 
 ---
 
-## 2. Built but never run — the highest risk items
+## 2. Built but never run — what is left of it
 
-These are not known bugs. They are places where nobody has checked, which is where
-the last three real bugs came from. Each is cheap.
+Three of the four are done. These were the highest risk items, being places nobody had
+checked, and one of them found a defect that changed a headline number.
 
-| # | What | State | Time |
-| --- | --- | --- | --- |
-| 2.1 | **Run the demonstration end to end** | **Still outstanding on the mini.** Its questions and identity selection were changed after the last time it ran. If a curated question no longer lands on that person's records, the demo shows an empty result and looks like a broken system. Do this before presenting | **10 min** |
-| 2.2 | **Run the API against real data** | **Still outstanding.** It has only ever been exercised against fixtures. The collection name, the database URL and the identity header all have to line up, and that combination has never been run | **15 min** (estimated) |
-| 2.3 | **Run `eval/check_judge.py` with the 12B judge** | **Still outstanding, and it is the blocking one.** Run once with a 4B judge and it failed: 6 of 10, every disagreement too lenient | **40 min** (35 min of your reading, 5 min compute) |
-| 2.4 | **Re-run the integration tests on the mini** | 34 tests against real Qdrant and real models. The 455 unit tests pass here; the integration set has not been run since the move | **10 min** (estimated) |
-
-**2.3 is the one I would not skip**, and it has become more important rather than
-less. Re-ranking changed correctness by −0.01, and reading the two questions behind
-that shows both were the judge, not the system. A judge that moves a headline number
-by more than the experiment does is the first thing to fix.
+| # | What | State |
+| --- | --- | --- |
+| 2.1 | Run the demonstration end to end | **still outstanding — 10 min** |
+| 2.2 | Run the API against real data | **still outstanding — 15 min** |
+| 2.3 | `eval/check_judge.py` with the 12B judge | **done. 9 of 9.** It also exposed the language defect and the refusal-detector bug, neither of which any metric would have shown |
+| 2.4 | Integration tests on the mini | **still outstanding — 10 min** |
 
 ---
 
@@ -71,16 +75,28 @@ score correctly. Kept here as the record of what each was for.
 | Invalid SQL is a rejection, not a crash | Model wrote `AND LIKE '%...%'` with no column; the request died | Removes 1 hard failure per run |
 | Internal reasons no longer shown to users | Scoping internals were being displayed | No metric effect; user-facing correctness |
 
-### 3.1a The two fixes that are understood but not yet made
+### 3.1a The two fixes, now made and measured
 
-Both are held deliberately until the queue finishes. Every experiment in it differs
-from the baseline in exactly one setting, and changing the system underneath would
-make each remaining result differ in two. That is ground rule 2.
+Both were held while the queues ran, because each of their runs differs from the
+baseline in exactly one setting and changing the system underneath would have made
+every remaining result differ in two.
 
-| Fix | What it is | Effort | Expected effect |
-| --- | --- | --- | --- |
-| **Turn the model router off** | `use_model_router` is a `True` default in `src/pipeline.py` with no `config.yaml` entry, so no run has ever had it off. Measured: rules alone 54/55, rules plus model 51/55 at 0.58s a question | **15 min** to add the switch, **30 min** to re-measure | The two time questions it misroutes are 40% of that category. Should lift time recall and cost nothing |
-| **Fix the counting scope** | The model adds `AssigneeId = :permitted_user_id` on top of a permission scope that already covers creator **or** assignee, so counts come back too small. Needs a negative instruction or a rejection check, not another worked example | **1 h** to fix, **30 min** to re-measure | The one missed target. Three of the four failures are this |
+| Fix | What it did |
+| --- | --- |
+| **Model router off** | Routing accuracy 0.95 → **1.00**. Isolated in its own run: forcing it back on costs 0.04 recall and 0.04 correctness. It had no `config.yaml` entry and was a `True` default, so every run before 17 August used it without anyone choosing to |
+| **Counting scope** | Counting 0.60 → **0.90**. The model was obeying an ambiguous prompt rule, not ignoring a clear one. Fixed in the rule and again deterministically in `src/sql/identity_filter.py`, which runs before scoping so it can only widen within the permission scope |
+| **Answer language** (added after) | Wrong-language answers 40% → **7%**, and 100% → 0% on privacy, unanswerable and time questions. The language is now decided by our own detector instead of inferred by the model |
+
+### 3.1b The one counting question still wrong, and exactly why
+
+q041 went from a refusal to **701 against an expected 714**. The 13 missing are exact:
+task groups the person created that have **no undeleted row in `Tasks`**. The model
+wrote `JOIN Tasks`, which requires a matching row; `LEFT JOIN` returns 714 exactly.
+
+The schema description now says to join `Tasks` only for questions about state or
+assignment. `scripts/check_counting.py` measures the ten counting questions in two
+minutes rather than inside a fifty-minute run, which is what makes the SQL prompt
+iterable at all.
 
 ### 3.2 Genuinely unfinished
 
@@ -89,7 +105,7 @@ make each remaining result differ in two. That is ground rule 2.
 | 3.2a | **Firebase chat ingestion** | The export has not arrived. `FirebaseChatSource.chat_for_tasks` raises `NotImplementedError` on purpose rather than guessing the layout | **1–2 days** once the export exists (estimated). The pipeline door already exists; this is the source behind it |
 | 3.2b | **Attachment contents** | Nothing. The splitter is written and tested, but nothing calls it | **2–4 hours** (estimated). Section 20 asks whether spreadsheet contents need answering from — that is a decision, not code |
 | 3.2c | **Conversation history survives restart** | Nothing. It is in memory | **2–3 hours** (estimated). Adequate as-is for a POC that measures correctness |
-| 3.2d | **Piece-level evidence in the test set** | Nothing but effort | **3–4 hours** (estimated). Without it `context_precision` cannot be measured at all — it is the one metric currently reported as "not measured" |
+| 3.2d | ~~Piece-level evidence in the test set~~ | **Done.** `context_precision` is measured for the first time: 0.24 at five pieces, **0.40 at three** |
 
 ### 3.3 Known weaknesses, deliberately left
 
@@ -99,7 +115,10 @@ Listed so nobody discovers them and thinks they were missed.
   approximate. On real data this barely matters: task text is short and only 1.11
   pieces are produced per group. It will matter when chat arrives.
 - The coverage classification reads the answer text for phrases. It is a heuristic
-  and has been wrong twice, both times because a real phrasing was missing.
+  and has now been wrong three times, each because a real phrasing was missing. The
+  refusal detector, which is the same idea in the evaluation harness, has been
+  rewritten as a pattern with 28 tests; `detect_coverage` in `src/generate/answer.py`
+  has not, and is the remaining instance of the pattern.
 - Reporters are excluded from access pending a decision (see section 7).
 
 ---
@@ -146,77 +165,41 @@ resolve differences smaller than about 0.05.** Recall, counting and privacy can.
 
 ---
 
-## 5. Experiments, in priority order
+## 5. What is actually left
 
-All durations **measured on the mini** unless marked estimated. A "run" means the
-55-question evaluation: 28 minutes with re-ranking off, 70 with it on.
+Everything measurable has been measured. Two queues, 34 steps, no failures, plus the
+judge check and one extra run. What remains is in three groups, and only the first is
+work.
 
-### Tier 1 — the overnight queue. ≈ 7 hours 30 min, unattended
+### Needs a person at the machine — about 35 minutes
 
-`bash scripts/overnight.sh` runs all of these in order, resumes itself after an
-interruption, and skips any step whose dependency failed. Steps 1–10 are done.
-
-| Step | Experiment | Time | Decides | State |
-| --- | --- | --- | --- | --- |
-| 9 | Baseline, `gemma3:12b` | 28 min | The number you present | **done** |
-| 10 | Re-ranking on | 70 min | The headline unknown. See 4.1 | **done** |
-| 11 | Query rewriting on | ~35 min | On the laptop it produced nonsense Arabic variants and cost a correct result | running |
-| 12 | Hybrid off | ~26 min | What sparse retrieval contributes on Arabic | queued |
-| 13 | Parent expansion off | ~28 min | | queued |
-| 14 | Recency weight on | ~28 min | Targets the recurring-task problem in section 6 directly | queued |
-| 15 | Model comparison, `gemma3:12b` against Fanar-1-9B | ~1 h | Phase 8. Impossible on the laptop | queued |
-| 16 | **Full ingestion, all 165,838 groups** | **~3 h 45** (measured rate 13.6 groups/s) | Time, not capability | queued |
-| 17 | Full-volume evaluation | ~35 min | Phase 9 requires privacy re-verified at full volume. Expect recall to fall | queued |
-| 18–19 | Comparisons and the Phase 10 page | 2 min | Mechanical | queued |
-
-### Tier 2 — attended, and needed before presenting. ≈ 2 hours
-
-| # | What | Time | Why |
-| --- | --- | --- | --- |
-| 5.1 | **The judge check with the 12B judge** | **40 min** | Gates correctness and groundedness. Cannot be automated: it shows you ten answers and asks for your score |
-| 5.2 | Read the comparisons and write the conclusions into `docs/08-results-log.md` | **45 min** | Ground rule 3. The script pairs the runs; deciding what they mean is the work |
-| 5.3 | Run the demonstration once and watch it | **10 min** | Item 2.1. Never run since its questions changed |
-| 5.4 | Refresh `docs/01-status.md` and read `docs/14-results-summary.md` | **20 min** | The summary page anyone reviewing this will read first |
-
-### Tier 3 — the two known fixes, and re-measuring them. ≈ 2 hours 15 min
-
-Only after tier 1 finishes. Section 3.1a says why.
-
-| # | What | Time |
+| # | What | Why it cannot be automated |
 | --- | --- | --- |
-| 5.5 | Model router off, with a `config.yaml` switch, then re-measure | 45 min |
-| 5.6 | Counting scope fix, then re-measure | 1 h 30 |
+| 5.1 | Watch the demonstration run | The point is seeing it work, which is not a number |
+| 5.2 | Read ten answers from each model, Phase 8 Step 4 | Dialect quality is not captured by any metric. The model decision currently rests on numbers alone |
+| 5.3 | Read twenty answers, Phase 7 | The plan asks for it, and it is how the last three defects were found — every one came from reading output, not from a score |
 
-### Tier 4 — the representativeness problem. ≈ 1 hour 30 min
+### Decisions the data cannot make
 
-| # | Experiment | Time | Why |
-| --- | --- | --- | --- |
-| 5.7 | Ingest a **recent** slice (2025–2026) | **8 min** at the measured rate | Everything measured so far is 2019–2021, which contains no HTML at all. Two thirds of the corpus is in the markup years |
-| 5.8 | Write ~15 questions against that slice and run them | **20 min** writing + **30 min** run | The current test set only covers the old slice |
+1. **Are reporters meant to have read access?** Currently excluded. One flag either way.
+2. **How should recurring tasks be answered?** Section 6. 93% of task groups share a
+   title with another.
+3. **Does answering from attachment contents matter?** Changes scope.
 
-**This tier changes what the numbers mean more than any tuning in tier 3.**
-Step 16 of the queue loads the recent years too, but the test set does not reach
-them, so full-volume recall and *recent-data* recall are different questions.
+### Blocked on something that has not arrived
+
+- **Firebase chat.** 1–2 days once the export exists. The pipeline door is built.
+- **Reading 30 real chat threads**, the Phase 0 gate. There is no chat to read.
 
 ---
 
 ## 5a. So how many hours are left?
 
-| | Hours | Attended? |
-| --- | --- | --- |
-| Tier 1, the rest of the overnight queue | **7.5** | no |
-| Tier 2, before presenting | **2** | yes |
-| **Subtotal: a fully measured POC** | **9.5** | ~2 attended |
-| Tier 3, the two known fixes | 2.25 | yes |
-| Tier 4, the recent slice | 1.5 | mostly yes |
-| **Total, everything this machine can answer** | **13.25** | |
+**About 35 minutes of attended work**, then the three decisions, then the chat export
+whenever it comes.
 
-Not in that total, because no number of hours clears them: Firebase chat ingestion
-(1–2 days once the export arrives), reading 30 real chat threads for the Phase 0
-gate, and the three decisions in section 7.
-
-**The POC is presentable before any of this**, with four of five targets met and the
-caveats stated. Tier 2 is what makes it defensible under questioning.
+That is the whole answer. The earlier version of this file said 14 hours; those hours
+have been spent, and what they bought is in section 1.
 
 ---
 
@@ -261,41 +244,37 @@ These block nothing technically but change what the system should do. All six ar
 
 ## 8. What still cannot be done on this machine
 
-The mini cleared most of what the laptop could not do. What remains:
-
 | | Why | Where it belongs |
 | --- | --- | --- |
-| **Any latency figure for real users** | These are batch measurements on a desktop with one request at a time. Nothing here says what happens under concurrent load | The 24–48GB GPU server in design section 16 |
-| **Re-ranking at production speed** | It works correctly here, but it takes 2.5× the runtime. Whether that is acceptable is a sizing decision, not a quality one | Same server |
-| **Anything about the Firebase chat** | The export does not exist yet | Nowhere yet |
+| **Any latency figure for real users** | Batch measurements, one request at a time. Nothing here says what happens under concurrent load | The 24–48GB GPU server in design section 16 |
+| **Anything about the Firebase chat** | The export does not exist | Nowhere yet |
 
-What the mini *did* clear, for the record: `gemma3:12b` runs entirely on its GPU at
-28 minutes for 55 questions, re-ranking is measurable and correct, and the Phase 8
-model comparison is a queued step rather than an impossibility.
+What the mini did clear, for the record: `gemma3:12b` runs entirely on its GPU,
+re-ranking is measurable and correct, the Phase 8 comparison ran, and the full 165,838
+group corpus was ingested in 4 hours 44 minutes and evaluated three times.
 
 ---
 
-## 9. Suggested order
+## 9. If the numbers are questioned, these are the honest answers
 
-**Now, unattended.** The queue is already doing it. `bash scripts/overnight.sh
---resume` picks it up if anything interrupts, and launchd restarts it after a reboot.
+Written because the numbers are good, and good numbers invite the question of what is
+wrong with them.
 
-**When it finishes** (≈ 2 hours, attended, and this is what makes the POC
-defensible rather than merely presentable):
-
-1. 5.1 judge check — 40 min
-2. 5.2 read the comparisons, write the conclusions — 45 min
-3. 5.3 demonstration run, watched — 10 min
-4. 5.4 refresh status, read the summary page — 20 min
-
-**Then, if there is time before the presentation** (≈ 2 hours 15 min):
-
-5. 5.5 model router off — 45 min
-6. 5.6 counting scope fix — 1 h 30
-
-Doing 5 and 6 turns "four of five targets met, and here is why the fifth is not" into
-"five of five". Not doing them is defensible: the cause of both is written down and
-the failure direction is safe.
+- **The test set is ours.** 55 questions written against real records by the person
+  building the system. Every counting answer re-derives from the database and every
+  privacy question was confirmed by query, but a test set written by the builder is
+  the weakest part of any evaluation and this one is no exception.
+- **`context_precision` is 0.24, or 0.40 at three pieces.** Low-sounding, and it is
+  the metric with no target in the plan. The ceiling is set by the test set recording
+  roughly one evidence piece per question against five slots returned, so most of the
+  gap is structural rather than a retrieval failure.
+- **Groundedness is judged by a model.** It agrees with a person 9 of 9, on nine
+  straightforward cases. It has not been shown to agree on hard ones.
+- **Nothing measures the answer a person would actually want.** Every metric here is
+  about finding the right record and not inventing things. Whether the answer is
+  *useful* is Phase 7's read-twenty-answers step, which is still outstanding.
+- **The corpus is real but the questions are not from real users.** Nobody has asked
+  this system a question it was not built to expect.
 
 ---
 
