@@ -59,7 +59,7 @@ else
 fi
 
 echo
-echo "written to docs/14-results-summary.md"
+echo "written to docs/13-results-summary.md"
 echo
 echo "Two things it cannot know, both of which change how it should be read:"
 echo "  - the judge check has not been re-run, so correctness and groundedness"

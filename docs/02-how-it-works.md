@@ -99,7 +99,9 @@ representations, which is a large part of why BGE-M3 was chosen.
 
 **4. Re-rank.** The first search is fast and approximate. A cross-encoder then reads
 the question and each candidate together, which is more accurate but slower. It only
-runs on about 20 candidates, so it is affordable. The best 5 survive.
+runs on the shortlist rather than the whole index. The shortlist is 60 candidates and
+the best 3 survive; both numbers were measured rather than assumed, and the reasoning is
+in `config.yaml` beside them.
 
 **5. Add the surrounding conversation.** A chat piece is matched precisely but may be
 a fragment. The pieces immediately before and after it, from the same task, are added

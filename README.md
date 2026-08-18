@@ -151,13 +151,12 @@ Everything after 09 is reference, read it when you need it.
 | 06 | [commands](docs/06-commands.md) | Every command, by phase | reference |
 | 07 | [the demonstration](docs/07-poc-demo.md) | How to run and present the POC demo | 15 min |
 | 08 | [results log](docs/08-results-log.md) | Every measurement from the first baseline onwards, what changed between runs, and what surprised us. Ground rule 3 | 25 min |
-| 09 | [the judge check](docs/09-judge-check.md) | Why two of the five numbers carry a caveat, and how far the judge can be trusted | 10 min |
+| 09 | [the judge check](docs/09-judge-check.md) | Two of the five numbers come from a model judging a model. This is the check of that judge against a person, and how far it can be carried | 10 min |
 | 10 | [phase checklist](docs/10-phase-checklist.md) | Every phase gate from the plan and its current state | reference |
-| 11 | [what is left](docs/11-plan-to-ready.md) | The remaining work, each item costed in hours, and what is blocked on whom | 20 min |
-| 12 | [operations](docs/12-operations.md) | Scheduled updates, backups, monitoring, log retention, and the security controls still needed before real employees use it | 15 min |
-| 13 | [troubleshooting](docs/13-troubleshooting.md) | Every symptom mapped to the file or switch that owns it | reference |
-| 14 | [results summary](docs/14-results-summary.md) | The Phase 10 one-page summary: every metric against its target, by category, with the limits stated. **Generated** by `make summarise` (or `bash scripts/build_summary.sh`), not written by hand, so edit the results log, not this page. Two spots are marked for a human to fill in | 5 min |
-| **15** | **[reproducing the results](docs/15-reproducing-the-results.md)** | **Read this to re-run any published number.** What you need that is not in this repository, the exact commands, and which measures should reproduce exactly against which will vary and by how much | 10 min |
+| 11 | [operations](docs/11-operations.md) | Scheduled updates, backups, monitoring, log retention, and the security controls still needed before real employees use it | 15 min |
+| 12 | [troubleshooting](docs/12-troubleshooting.md) | Every symptom mapped to the file or switch that owns it | reference |
+| 13 | [results summary](docs/13-results-summary.md) | The Phase 10 one-page summary: every metric against its target, by category, with the limits stated. **Generated** by `make summarise` (or `bash scripts/build_summary.sh`), not written by hand, so edit the results log, not this page. Two spots are marked for a human to fill in | 5 min |
+| **14** | **[reproducing the results](docs/14-reproducing-the-results.md)** | **Read this to re-run any published number.** What you need that is not in this repository, the exact commands, and which measures should reproduce exactly against which will vary and by how much | 10 min |
 If you only have twenty minutes before meeting somebody about this, read 01, then
 the results table in 08.
 

@@ -23,7 +23,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 RESULTS_DIR = Path(__file__).resolve().parent / "results"
-OUTPUT_PATH = Path(__file__).resolve().parent.parent / "docs" / "14-results-summary.md"
+OUTPUT_PATH = Path(__file__).resolve().parent.parent / "docs" / "13-results-summary.md"
 
 TARGETS = [
     ("context_recall", "Context recall, finding the right content", 0.80),
@@ -252,7 +252,7 @@ def main() -> int:
     parser.add_argument("--final", required=True, help="The final results file")
     parser.add_argument("--baseline", help="The baseline results file, for the improvement column")
     parser.add_argument(
-        "--output", help="Where to write it, defaults to docs/14-results-summary.md"
+        "--output", help="Where to write it, defaults to docs/13-results-summary.md"
     )
     args = parser.parse_args()
 

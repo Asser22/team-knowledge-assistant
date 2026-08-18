@@ -247,5 +247,5 @@ step 19 summary needs:eval-baseline -- bash scripts/build_summary.sh
 date '+%Y-%m-%d %H:%M:%S' >"$DONE_MARKER"
 say "=== queue finished ==="
 [ -n "$BROKEN" ] && say "steps that failed or were skipped:$BROKEN"
-say "read $SUMMARY first, then logs/comparisons.txt, then docs/14-results-summary.md"
+say "read $SUMMARY first, then logs/comparisons.txt, then docs/13-results-summary.md"
 say "the judge check still needs a person: docs/local/mac-mini-overnight.md section 4"

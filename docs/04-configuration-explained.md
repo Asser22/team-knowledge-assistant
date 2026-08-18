@@ -1,13 +1,12 @@
-# Every setting, in plain English
+# Every setting, and why it has the value it has
 
-Written for somebody who has not built one of these before. It explains what the
-system does, what every setting in `config.yaml` means, why it has the value it has,
-and what would be different if this were serving the whole company instead of proving
-a point.
+What each setting in `config.yaml` controls, what it was measured at, and what would
+change if this were serving the whole company rather than proving it works.
 
-If you only read one section, read section 3: it is the one that explains why a
-results file can say `"query_rewriting": false` while `config.yaml` says `true`, which
-is not a contradiction and not a mistake.
+Section 3 is the one worth reading first: it explains why a results file can record
+`"query_rewriting": false` while `config.yaml` says `true`, which is neither a
+contradiction nor a mistake but the mechanism that makes single-variable experiments
+possible.
 
 ---
 

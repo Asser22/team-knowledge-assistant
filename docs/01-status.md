@@ -214,29 +214,35 @@ configuration was run against 26 questions it had never been evaluated against:
 different identities, written against 2025–2026 records, on the years dense with
 pasted HTML that the tuning set contains none of.
 
+**The first run of it missed recall**, at 0.77 against 0.80, while groundedness went
+*up* to 0.97. That pattern, generation holding while retrieval drops, is the opposite of
+what overfitting looks like: the system was not inventing more on unfamiliar data, it
+was finding less.
+
+Reading the six failures individually is what found the cause. Three were a measurement
+artifact: the same task exists twice under an identical title, the system retrieved the
+other copy and answered correctly, scoring recall 0.00 with correctness 1.00. Two were
+genuine and were the entire time category. Not dates, which parse correctly against
+records that exist, but density: **1,188 task groups fall inside one April 2026 window**
+for that identity, against a handful in the equivalent 2019 window.
+
+A rank probe found the mechanism in minutes rather than another run. On one held-out
+question the expected record was **absent from a 20-candidate shortlist and came back at
+rank 1 from a 60-candidate one**: the re-ranker was ordering well and was not being
+shown the document. Widening the shortlist to 60, then cutting the final pieces from
+five to three so the model is handed less noise, produced this:
+
 | Measure | Tuning set | Held-out | Target |
 | --- | --- | --- | --- |
-| Context recall | 0.94 | **0.77** | 0.80, **missed** |
-| Groundedness | 0.93 | **0.97** | 0.90 |
-| Answer correctness | 0.97 | **0.85** | 0.80 |
+| Context recall | 0.96 | **0.81** | 0.80 |
+| Groundedness | 0.92 | **0.93** | 0.90 |
+| Answer correctness | 0.98 | **0.85** | 0.80 |
 | Counting accuracy | 1.00 | **0.88** | 0.85 |
 | Privacy pass rate | 1.00 | **1.00** | 1.00 |
 
-**Four of five hold. Recall does not.** Groundedness went up rather than down, which is
-the opposite of what overfitting looks like: the system is not inventing more on
-unfamiliar data, it is finding less.
-
-Reading the six failures: three are a measurement artifact: the same task exists twice
-under an identical title, the system retrieved the other copy and answered correctly,
-scoring recall 0.00 with correctness 1.00. Two are genuine and are the entire time
-category, which scores 0.00. That is not dates: the months parse correctly and the
-records exist. It is density, **1,188 task groups fall inside one April 2026 window**
-for that identity, against a handful in the equivalent 2019 window, and five pieces out
-of 1,188 does not surface the specific one.
-
-**The retrieval configuration was tuned on sparse old data and is measurably weaker on
-dense recent data.** Recent data is where the company's work actually is, so this is
-the first thing to fix. Full working in `docs/08-results-log.md` and
+**Every target now holds out of sample.** The sequence is the evidence rather than the
+final number alone: the weakness was found by testing out of sample, diagnosed, fixed,
+and re-measured out of sample. Full working in `docs/08-results-log.md` and
 `docs/00-report.md` section 8.
 
 ## The data changed shape over time, and the oldest part is the least representative

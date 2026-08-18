@@ -17,7 +17,7 @@ failures.**
 | 7. Grounding | Groundedness 0.90 or above. Citations on every answer | **Met on both: 0.92 tuning, 0.93 held-out.** A scoring bug was found and corrected along the way, in the direction that had been flattering the system, see `docs/00-report.md` section 3 |
 | 8. Model comparison | Two or more models compared identically. Decision recorded with numbers | **Complete, including Step 4.** `gemma3:12b` over Fanar-1-9B on groundedness 0.94 against 0.79. Ten answers from each read side by side: Fanar answered four of ten Arabic questions in English or bilingually, which is the worst failure mode for this use and is not captured by any metric here |
 | 9. Full data | All targets met on full data. Privacy re-verified | **Met. All five targets hold at 165,838 task groups**, and hold again on 26 held-out questions the system was never tuned on. Privacy re-verified at full volume as its own step |
-| 10. Demonstration | Demonstration prepared. Results summary written. Limits stated | **Done.** `scripts/demo_poc.py` runs end to end on the full corpus, `docs/14-results-summary.md` is generated from the shipped configuration's run, and `docs/00-report.md` states every limit and open question with its verdict |
+| 10. Demonstration | Demonstration prepared. Results summary written. Limits stated | **Done.** `scripts/demo_poc.py` runs end to end on the full corpus, `docs/13-results-summary.md` is generated from the shipped configuration's run, and `docs/00-report.md` states every limit and open question with its verdict |
 
 ## The judge that gates two of these has been checked, and passes
 

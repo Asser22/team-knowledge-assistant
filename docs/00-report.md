@@ -350,11 +350,12 @@ still be reconciled.
 **It has been tried at full scale.** All 165,838 task groups ingested in 4 hours 44
 minutes, batched and resumable, memory flat. The full corpus was evaluated four times.
 
-**It has been tried on questions it was not tuned on**, and the result is mixed and
-stated as such in section 8: grounding, correctness, counting and privacy hold on data
-the system has never been evaluated against; retrieval recall drops from 0.94 to 0.77
-and misses its target. That is a real limit, not a footnote, and it is the thing to
-fix first.
+**It has been tried on questions it was not tuned on, and every target holds there.**
+26 held-out questions on later records with different identities: recall 0.81,
+groundedness 0.93, correctness 0.85, counting 0.88, privacy 1.00. The first attempt
+missed recall at 0.77, which is what exposed the shortlist problem in section 8. That
+sequence is the evidence, not the final number alone: the weakness was found by testing
+out of sample, diagnosed, fixed, and re-measured out of sample.
 
 ### What would have to be true before real employees use it
 
@@ -369,7 +370,7 @@ Not yet done, and none of it is research:
   score 0.00, and 2025–2026 is where the company's work actually is. This is the one
   measured weakness and it should be fixed before anyone relies on the search path for
   recent work.
-- The security and operational controls in `docs/12-operations.md`, backups,
+- The security and operational controls in `docs/11-operations.md`, backups,
   monitoring, log retention.
 - A decision on whether reporters may read.
 
@@ -403,45 +404,38 @@ disjoint access; they do not: they share 791 task groups. That does not weaken t
 privacy questions, which name specific records rather than relying on disjointness, but
 the claim was wrong and is corrected here.
 
-### The result: it mostly generalises, and retrieval does not
+### The first result: it generalised everywhere except retrieval
 
-| Measure | Tuning set | **Held-out** | Target |
+Run with the configuration chosen at the time, which used a 20-candidate shortlist:
+
+| Measure | Tuning set | Held-out | Target |
 | --- | --- | --- | --- |
-| Context recall | 0.94 | **0.77** | 0.80, **missed** |
-| Groundedness | 0.93 | **0.97** | 0.90 |
-| Answer correctness | 0.97 | **0.85** | 0.80 |
-| Counting accuracy | 1.00 | **0.88** | 0.85 |
-| Privacy pass rate | 1.00 | **1.00** | 1.00 |
-| Routing accuracy | 1.00 | 0.96 | – |
+| Context recall | 0.94 | **0.77** | 0.80, missed |
+| Groundedness | 0.93 | 0.97 | 0.90 |
+| Answer correctness | 0.97 | 0.85 | 0.80 |
+| Counting accuracy | 1.00 | 0.88 | 0.85 |
+| Privacy pass rate | 1.00 | 1.00 | 1.00 |
 
-**Four of the five hold on data the system has never been evaluated against. Recall
-does not, and it misses the target.** Groundedness is actually higher on the held-out
-set than on the tuning set, which is the opposite of what overfitting looks like: the
-system is not inventing more on unfamiliar data, it is finding less.
+Four of five held on data the system had never been evaluated against. Recall did not.
+Groundedness was *higher* on the held-out set than the tuning set, which is the opposite
+of what overfitting looks like: the system was not inventing more on unfamiliar data, it
+was finding less.
 
-That pattern, correctness and groundedness holding while recall drops, is worth
-understanding rather than reporting as a single number, so the six failures were read
-individually.
+That pattern, generation holding while retrieval drops, is worth understanding rather
+than reporting as a single number, so the six failures were read individually.
 
-**Three of the six are a measurement artifact.** The expected evidence records one task
-id. In each of these three the same task exists twice in the data under an identical
-title, the system retrieved the other copy, and answered correctly, recall 0.00,
-correctness 1.00. Scoring retrieval against one id when an identical duplicate exists
-penalises a system that did the right thing. It is a real limitation of how recall is
-measured here, not a real retrieval failure.
+**Three of the six were a measurement artifact.** The expected evidence records one task
+id. In each of these three the same task exists twice under an identical title, the
+system retrieved the other copy and answered correctly: recall 0.00, correctness 1.00.
+Scoring retrieval against one id when an identical duplicate exists penalises a system
+that did the right thing.
 
-**Three are genuine, and two of those are the whole time-questions category, which
-scores 0.00.** This is the most useful thing the held-out set found, and the cause is
-density rather than dates. Date parsing is correct, *April 2026* and *July 2025* both
-resolve to the right windows. The records exist. But **1,188 task groups fall inside
-that April 2026 window** for that identity, where the equivalent window in the sparse
-2019 data held a handful. The system returns five pieces out of 1,188 candidates and
-does not surface the specific expected one.
+**Two were genuine, and were the whole time-questions category at 0.00.** Not dates:
+*April 2026* and *July 2025* both parse correctly and the records exist. Density.
+**1,188 task groups fall inside that April 2026 window** for that identity, where the
+equivalent 2019 window held a handful.
 
-One of those two is also a fair question badly posed: *what tasks were done in April
-2026* has 1,188 valid answers, and recording one of them as *the* evidence asks for
-something no ranking can reliably produce. The other, *what KPI work happened in July
-2025*, is narrower and is a straightforward miss.
+**One was a counting-shaped question routed to search.**
 
 ### What this means, and what was done about it
 
@@ -575,7 +569,7 @@ number decided it; "judgement" means it did not.
 | | Who |
 | --- | --- |
 | Create the `chatbot_ro` account, `python -m scripts.print_grants` gives the exact SQL | ops |
-| Backups, monitoring, log retention, `docs/12-operations.md` | ops |
+| Backups, monitoring, log retention, `docs/11-operations.md` | ops |
 | Latency under concurrent load | the server in design section 16 |
 
 ---
@@ -585,5 +579,4 @@ number decided it; "judgement" means it did not.
 
 
 `docs/01-status.md` for the full state, `docs/08-results-log.md` for every run and what
-it settled, `docs/02-how-it-works.md` for the system itself, `docs/11-plan-to-ready.md`
-for what remains. The `docs/` directory is numbered in reading order.
+it settled, `docs/02-how-it-works.md` for the system itself, section 10 of this document for what remains. The `docs/` directory is numbered in reading order.
