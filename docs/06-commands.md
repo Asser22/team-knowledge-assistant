@@ -59,6 +59,7 @@ through the whole pipeline, and deletes everything it made.
 python -m scripts.check_reranker                       # is it ranking, or out of memory?
 python -m scripts.check_reranker --with-model gemma3:12b   # the same, under real load
 python -m scripts.check_routing                        # does the model router earn its cost?
+python -m scripts.check_counting                       # counting accuracy alone, in 2 minutes
 ```
 
 ## Phase 0, exploring the data
@@ -389,3 +390,49 @@ The identity header is `x-taskedin-dev-user` and only works with `TASKEDIN_DEV_A
 set. `TASKEDIN_MODEL` moves generation, SQL writing and judging onto one model
 without editing `config.yaml`, which records what the server runs — the 12B model
 takes over ten minutes per answer on a small machine.
+
+## Measuring one thing without an evaluation run
+
+A full run is fifty minutes and touches retrieval, generation and judging. When the
+change can only affect one of those, that is the wrong instrument — slow enough that
+you stop iterating.
+
+```bash
+python -m scripts.check_counting     # the ten counting questions, ~2 min
+python -m scripts.check_routing      # routing over all 55 questions, seconds
+python -m scripts.check_reranker     # is the re-ranker ordering at all
+```
+
+`check_counting` re-derives every expected number from the database through the test
+set's own `verification_query` before comparing, so a stale test set is reported as a
+stale test set rather than as a system failure. It prints the generated SQL for each
+failure, because the number alone never says why.
+
+## Re-scoring recorded runs after a scoring bug
+
+```bash
+python -m scripts.rescore_refusals           # show what would change
+python -m scripts.rescore_refusals --apply   # write it
+```
+
+Unanswerable questions are scored in code by looking for a refusal phrase, and that
+detector has been wrong. When it is fixed, the recorded runs can be corrected without
+re-running anything: the answers are stored and the detector is deterministic.
+
+Each corrected file keeps its original figures under a `rescored` key. Results are
+never overwritten here, so a run whose numbers were quoted somewhere stays
+reconcilable with what was quoted.
+
+## The two experiment queues
+
+```bash
+bash scripts/overnight.sh          # queue one: the Phase 5 single-variable experiments
+bash scripts/overnight.sh --resume # continue after an interruption
+bash scripts/phase2.sh             # queue two: waits for queue one, then the fixes
+bash scripts/install_services.sh   # hand both to launchd so neither needs a shell
+```
+
+Queue two sleeps until queue one writes `logs/queue-finished.txt`. Two evaluations must
+not overlap: each holds the language model, BGE-M3 and the re-ranker at once, and the
+memory pressure of running two is what made the re-ranker return silently wrong scores
+on the laptop.
