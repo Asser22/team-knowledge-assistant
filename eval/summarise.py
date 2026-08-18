@@ -99,7 +99,7 @@ def metric_table(final: dict, baseline: dict | None) -> list[str]:
                 f"| {label} | {target:.2f} | {value:.2f} | {met} | {before:.2f} | {change} |"
             )
         else:
-            lines.append(f"| {label} | {target:.2f} | {value:.2f} | {met} | — | — |")
+            lines.append(f"| {label} | {target:.2f} | {value:.2f} | {met} |, |, |")
 
     return lines
 
@@ -121,7 +121,7 @@ def category_table(final: dict) -> list[str]:
         # cells are marked as not applicable instead.
         applicable = MEANINGFUL_METRICS.get(key, {"context_recall", "groundedness"})
         cells = [
-            f"{category[metric]:.2f}" if metric in applicable else "—"
+            f"{category[metric]:.2f}" if metric in applicable else ", "
             for metric in ("context_recall", "groundedness")
         ]
         lines.append(
@@ -239,9 +239,9 @@ def build(final: dict, baseline: dict | None) -> str:
         "",
         "## Evidence behind this page",
         "",
-        "- `docs/08-results-log.md` — every run from baseline to final, with what changed",
-        "- `eval/results/` — the recorded result of each run, including this one",
-        "- `docs/10-phase-checklist.md` — every phase gate and its state",
+        "- `docs/08-results-log.md`: every run from baseline to final, with what changed",
+        "- `eval/results/`: the recorded result of each run, including this one",
+        "- `docs/10-phase-checklist.md`: every phase gate and its state",
         "",
     ]
     return "\n".join(sections)

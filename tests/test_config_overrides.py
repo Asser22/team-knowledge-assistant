@@ -114,7 +114,7 @@ def test_without_the_variable_the_configured_collection_is_used(monkeypatch):
     built: every ingestion command and both experiment queues pass --collection
     explicitly, so a configured name that matched no collection stayed invisible until
     the API was started against real data and reported an empty index. A test that
-    asserts the value in the file cannot catch that — it only agrees with the file.
+    asserts the value in the file cannot catch that: it only agrees with the file.
     """
     monkeypatch.delenv("QDRANT_COLLECTION", raising=False)
     config.load_config.cache_clear()

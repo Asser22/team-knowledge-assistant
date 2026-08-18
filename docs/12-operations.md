@@ -1,8 +1,8 @@
 # Operations and security
 
 The implementation plan covers building and measuring the proof of concept. This
-covers the design document's requirements for *running* it — sections 14.3, 14.5 and
-16.5 — which the plan does not, and which are not the same thing.
+covers the design document's requirements for *running* it, sections 14.3, 14.5 and
+16.5, which the plan does not, and which are not the same thing.
 
 **Read the scope line first.** The proof of concept is a small test with a few people
 checking whether the answers are correct. Several controls below are deliberately not
@@ -18,7 +18,7 @@ Design document 14.3 lists the standard controls. Their real state:
 | Control | State | What is still needed |
 | --- | --- | --- |
 | Login from the existing TaskedIn system | **Not connected.** `src/api/auth.py` refuses every request unless development auth is explicitly enabled | The session integration. Section 20 asks how the application identifies the user |
-| Read-only access on every connection | **Enforced in code**, and `check_setup` verifies the database account by attempting a write | The `chatbot_ro` account itself, created with the real database. Generate the exact statements with `python -m scripts.print_grants`, which reads the allow list from config so the two cannot drift — the hand-written version in `docs/05-setup.md` had been granting tables that do not exist |
+| Read-only access on every connection | **Enforced in code**, and `check_setup` verifies the database account by attempting a write | The `chatbot_ro` account itself, created with the real database. Generate the exact statements with `python -m scripts.print_grants`, which reads the allow list from config so the two cannot drift: the hand-written version in `docs/05-setup.md` had been granting tables that do not exist |
 | Activity logs: who asked what, what was retrieved, what ran | **Done.** Every field of Appendix G, tested | Rotation and retention, below |
 | No company data leaves the environment | **Done.** All models local; a test asserts the log directory is inside `data/` | Keep it true. Any new dependency that phones out breaks it |
 | Encrypted connections, including between internal services | **Not in place.** Everything is plain HTTP on localhost | TLS between the application, Qdrant, and the database when they stop sharing a host |
@@ -56,7 +56,7 @@ the interval.
 
 ### Backups of the task database and the search index
 
-The task database is TaskedIn's own and presumably already backed up — **confirm that
+The task database is TaskedIn's own and presumably already backed up, **confirm that
 rather than assume it**. The search index is not:
 
 ```bash
@@ -82,7 +82,7 @@ data update job completed.
 ```
 
 `last_ingestion` is the real completion time of the last run, read from the state
-file that ingestion writes — not inferred from the index. Alert when `status` is not
+file that ingestion writes: not inferred from the index. Alert when `status` is not
 `ok`, or when `last_ingestion` is older than the schedule allows. An ingestion job
 that has been silently failing for a week is the failure mode worth catching: the
 system keeps answering, just increasingly out of date, and nothing looks wrong.

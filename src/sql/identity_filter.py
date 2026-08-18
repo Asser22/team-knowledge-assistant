@@ -5,13 +5,13 @@ of 0.85, and three of the four failures were the same mistake: the model added
 `AssigneeId = :permitted_user_id` to a query whose scope our own code already covers.
 
 The permission scope is creator **or** assignee. Adding an assignee condition on top
-narrows it, so the count comes back too small — 155 instead of 7,890 on one question,
+narrows it, so the count comes back too small, 155 instead of 7,890 on one question,
 237 instead of 622 on another. Every wrong count was too small rather than too large,
 which is the safe direction, but a confidently wrong number is worse than a refusal.
 
 The model was not disobeying. `SQL_GENERATION` told it to write `:permitted_user_id`
 "when the question is specifically about the person asking, such as 'tasks I created'
-or 'tasks assigned to me'" — and "how many tasks have I completed" *is* specifically
+or 'tasks assigned to me'", and "how many tasks have I completed" *is* specifically
 about the person asking. The rule was ambiguous, the model resolved the ambiguity the
 wrong way, and it did so consistently. That rule now distinguishes naming a **role**
 from merely speaking in the first person.
@@ -57,7 +57,7 @@ _IDENTITY_PREDICATE = re.compile(
 # bug, and the cost of missing one is a count that is correct but wider than intended.
 #
 # "ليا" and "عندي" ("mine", "I have") are deliberately absent. The test set treats
-# them as the permission scope, which is what a person means by "my tasks" — everything
+# them as the permission scope, which is what a person means by "my tasks", everything
 # they can see, not only what was formally assigned to them.
 _ASSIGNEE_MARKERS = (
     "assigned to me",

@@ -281,7 +281,7 @@ def _hybrid_search(
     # Each half is perfectly repeatable on its own; Qdrant's own RRF was not. Most
     # documents appear in only one of the two lists, so their fused scores are equal,
     # and the tie-break at the top-k boundary decided different documents on
-    # different calls — the same question returned a matching record in three runs
+    # different calls: the same question returned a matching record in three runs
     # out of five. Fusing here lets the tie-break be defined instead of incidental.
     dense_hits = client.query_points(
         collection_name=collection_name,
@@ -318,7 +318,7 @@ def _fuse_rrf(dense_hits, sparse_hits, limit: int) -> list[RetrievedPiece]:
     Ties are the normal case, not the exception: a document found by only one of the
     two searches scores 1/(k+rank) from that one alone, so any two documents at the
     same rank in different lists score identically. Breaking those ties by piece id
-    is arbitrary but fixed, which is the property that matters — the same question
+    is arbitrary but fixed, which is the property that matters: the same question
     must return the same records every time, or no measurement can be compared with
     another.
     """

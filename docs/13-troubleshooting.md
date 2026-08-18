@@ -15,7 +15,7 @@ Answer correctness on its own is not diagnostic. Section 17.4:
 | Low | any | Low | Search problem | Phase 5 techniques, `config.yaml` under `retrieval` |
 | High | Low | Low | The model is inventing content | `src/generate/prompts.py`, turn on `verification_pass` |
 | High | High | Low | The model misunderstands the content | Compare models, `eval/compare_models.py` |
-| High | High | High | Working correctly | — |
+| High | High | High | Working correctly |, |
 
 **Context recall is the first metric to check when an answer is wrong.** If the
 right records were never retrieved, no model could have answered correctly, and
@@ -193,8 +193,8 @@ If `docker compose` reports `docker-credential-desktop: executable file not foun
 a leftover Docker Desktop setting is pointing at a credential helper that is not
 installed. Remove the `credsStore` line from `~/.docker/config.json`.
 
-If Docker itself will not start — the daemon answering `500 Internal Server Error`,
-or the log repeating `still dialing 192.168.65.x:2376: no route to host` — the
+If Docker itself will not start: the daemon answering `500 Internal Server Error`,
+or the log repeating `still dialing 192.168.65.x:2376: no route to host`, the
 virtual machine is failing to boot, and that is worth an hour of nobody's evening.
 Use the native binary instead: `bash scripts/qdrant.sh start`. It is the same Qdrant
 on the same port against the same storage folder, without the VM.
@@ -239,7 +239,7 @@ What helps, in order of how much:
 `generation.keep_alive` controls how long Ollama holds a model after a call.
 Unset is Ollama's own five minutes, which is right on the server. Setting it to `0`
 frees the memory immediately but reloads on every call, and under memory pressure a
-reload can exceed Ollama's own startup patience — that failure looks like
+reload can exceed Ollama's own startup patience: that failure looks like
 `timed out waiting for llama-server to start`. It is retried automatically now, but
 a very short value trades one problem for another. Leave it unset unless you have
 measured that it helps.
@@ -249,17 +249,17 @@ measured that it helps.
 It no longer loses the run: a question that raises is recorded, scored zero, and
 listed at the end, and the results file is still written. Transient Ollama failures
 are retried three times with backoff before that happens. If questions are failing,
-read the reasons printed in the summary rather than the overall score — a zero from
+read the reasons printed in the summary rather than the overall score: a zero from
 a crash and a zero from a wrong answer mean very different things.
 
 ### Re-ranking makes retrieval worse
 
 Before concluding that, check whether the re-ranker is ranking at all. Under memory
-pressure it returns plausible numbers that are wrong, with no exception raised — see
+pressure it returns plausible numbers that are wrong, with no exception raised, see
 `docs/01-status.md`. Every re-ranking measurement taken on the 8GB laptop was void for
 this reason, including the conclusion that re-ranking "hurt retrieval". **On the Mac
-mini it passes both checks and measurably helps** — recall 0.91 to 0.95, time
-questions 0.40 to 0.60 — so if you see it hurting, suspect the machine first.
+mini it passes both checks and measurably helps**, recall 0.91 to 0.95, time
+questions 0.40 to 0.60, so if you see it hurting, suspect the machine first.
 
 ```bash
 python -m scripts.check_reranker                            # on an idle machine
@@ -276,7 +276,7 @@ in the results label.
 
 The virtual environment was copied from another machine. It records absolute paths
 to the interpreter that built it, and on a machine where that path does not exist
-every script in `.venv/bin` fails this way — which reads as a broken project rather
+every script in `.venv/bin` fails this way, which reads as a broken project rather
 than a broken symlink.
 
 ```bash

@@ -94,25 +94,6 @@ def _apply_map(record: dict, field_map: dict[str, str]) -> dict:
     return {field_map.get(key, key): value for key, value in record.items()}
 
 
-class FirebaseChatSource:
-    """Reads chat messages linked to tasks from Firebase."""
-
-    def __init__(self, credentials_path: str | None = None, project_id: str | None = None):
-        self.credentials_path = credentials_path
-        self.project_id = project_id
-
-    def tasks(
-        self, since: datetime | None = None, limit: int | None = None, offset: int = 0
-    ) -> list[ExtractedTask]:
-        return []
-
-    def chat_for_tasks(self, task_ids: list[str]) -> dict[str, list[ExtractedChatMessage]]:
-        raise NotImplementedError(
-            "Confirm the Firebase collection layout and how a message links to its task "
-            "in Phase 0 before enabling this source."
-        )
-
-
 def _naive(value: datetime) -> datetime:
     """Compare timestamps without tripping over mixed awareness in exports."""
     return value.replace(tzinfo=None) if value.tzinfo else value

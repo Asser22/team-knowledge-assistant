@@ -141,7 +141,7 @@ def regenerate_without_unsupported(
     )
     # The correction pass rebuilds the same prompt, so it needs the same rule. Without
     # it the rewrite would drop back to inferring the language, and the verification
-    # pass would quietly undo the fix on exactly the answers it touches — which are
+    # pass would quietly undo the fix on exactly the answers it touches, which are
     # the ones that state what the records do not support, the worst affected kind.
     rule = prompts.language_rule(detect_language(question))
     return llm.generate(
@@ -190,8 +190,7 @@ def detect_coverage(answer: str) -> Coverage:
     # was missing, and the last one scored eight correct refusals as failures. The
     # negation is stable across phrasings; the verb after it is not. So the verb set
     # is taken whole rather than extended one word at a time, and Arabic is matched
-    # in both genders, since the verb agrees with the noun that follows it —
-    # "لا توجد معلومات" but "لا يوجد رد".
+    # in both genders, since the verb agrees with the noun that follows it, # "لا توجد معلومات" but "لا يوجد رد".
     # "not provide a direct answer" is the phrasing models actually produce for
     # this case, which the shorter "no direct answer" alone does not catch. It was
     # found by reading a real answer, not by guessing.

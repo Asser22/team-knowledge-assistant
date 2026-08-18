@@ -2,7 +2,7 @@
 
 The metrics themselves are tested in test_metrics.py. These cover the parts that
 decide whether a test set is usable at all, and whether a comparison between two runs
-says the right thing — because a comparison that reports an improvement that did not
+says the right thing, because a comparison that reports an improvement that did not
 happen is worse than no comparison.
 """
 

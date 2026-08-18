@@ -4,14 +4,14 @@ Updated 18 August 2026, after both experiment queues finished. 34 steps, no fail
 
 This file has been overtaken three times, and each caveat that died is worth keeping
 in view because each one changed what the numbers meant. The first version predated
-the real data, and its caveat — every field name a guess — died with the dump. The
-second was written on an 8GB laptop, and its caveat — a model four times smaller than
-the design specifies, two of six retrieval techniques switched off — died with the
+the real data, and its caveat, every field name a guess, died with the dump. The
+second was written on an 8GB laptop, and its caveat: a model four times smaller than
+the design specifies, two of six retrieval techniques switched off, died with the
 move to the mini. The third said every number came from the oldest 4% of the corpus.
 That died with the full ingestion.
 
-**Where it stands: every target is met on both test sets — the one the system was
-tuned on and the one it was never tuned on — measured on all 165,838 live task groups.**
+**Where it stands: every target is met on both test sets: the one the system was
+tuned on and the one it was never tuned on, measured on all 165,838 live task groups.**
 
 | Measure | Tuning set | **Held-out** | Target |
 | --- | --- | --- | --- |
@@ -28,14 +28,14 @@ different identities, and no configuration decision in this project was informed
 them.
 
 The same corpus with the pre-fix configuration scores recall 0.79, groundedness 0.85,
-correctness 0.84 and counting 0.60 — three targets missed. The difference is not the
+correctness 0.84 and counting 0.60: three targets missed. The difference is not the
 corpus being kind; it is five fixes and one configuration change, each measured
 separately.
 
 ## Scope: tasks only. No chat, no voice
 
 Decided 18 August 2026. The proof of concept answers from **task records only**. The
-Firebase chat export and voice recordings are out of scope, not pending — nothing in
+Firebase chat export and voice recordings are out of scope, not pending, nothing in
 this project waits on them.
 
 That resolves two things this document used to carry as blocked:
@@ -43,9 +43,9 @@ That resolves two things this document used to carry as blocked:
 - **The Phase 0 gate asking for 30 real chat threads to be read does not apply.**
   There is no chat in scope to read. The gate was written for a system that included
   chat; this one does not.
-- **`FirebaseChatSource` stays** as an unimplemented source that raises rather than
-  guessing a layout. It is the door for a later phase, and leaving a door is cheaper
-  than removing and rebuilding one. Nothing calls it.
+- **The unimplemented chat source was deleted.** It raised rather than guessing a
+  layout, nothing called it, and a stub for a phase that is not happening reads as
+  unfinished work rather than as a decision.
 
 What this changes about the numbers: nothing. Every measurement in this project was
 taken on task records, because that is all the data that exists.
@@ -90,7 +90,7 @@ the whole test suite.
 ## The test set
 
 The test set holds 55 questions written against the real records and passing every
-Phase 1 gate criterion. It is **not in this repository** — its questions and answers
+Phase 1 gate criterion. It is **not in this repository**, its questions and answers
 quote real task records, so `eval/testset.json` is ignored for the same reason
 `data/` is. `eval/testset.fixtures.json` is committed in its place and exercises the
 whole harness against the synthetic fixtures.
@@ -121,7 +121,7 @@ from the harness and the numbers below.
 
 ## Measured, on real data
 
-18 August 2026, on the Mac mini, generating and judging with `gemma3:12b` — the model
+18 August 2026, on the Mac mini, generating and judging with `gemma3:12b`: the model
 the design specifies, running entirely on the GPU. The chosen configuration is
 re-ranking on, hybrid on, query rewriting off, recency weighting off, model router
 off; see `docs/04-configuration-explained.md`.
@@ -149,20 +149,19 @@ How it got here, since the size of each step matters more than the final figure:
 | **the same, at full volume** | **0.94** | **0.90** | **0.95** | **0.90** |
 | full volume, pre-fix | 0.79 | 0.85 | 0.84 | 0.60 |
 
-The jump from 0.75 to 0.91 was the machine and nothing else — no pipeline change lies
+The jump from 0.75 to 0.91 was the machine and nothing else: no pipeline change lies
 between those two rows. The last row is the one worth dwelling on: the same corpus
 with the configuration this project ran for weeks misses two targets. The fixes are
 what carry it at scale.
 
-**Privacy is the one that had to pass, and it has passed in every run ever taken** —
-fifteen runs, including three at full volume. Five questions, each asked by somebody
+**Privacy is the one that had to pass, and it has passed in every run ever taken**, fifteen runs, including three at full volume. Five questions, each asked by somebody
 with no access to the records named, each returning none of them. It is also the only
 number that does not depend on which model was loaded, because it is decided by what
 retrieval returned rather than by what a model said about it.
 
 Three things belong beside these numbers whenever they are quoted:
 
-1. **The judge has been checked and passes** — 9 of 9 with the 12B judge, against 6 of
+1. **The judge has been checked and passes**, 9 of 9 with the 12B judge, against 6 of
    10 with the 4B one where every disagreement was the judge being too generous. But
    nine answers is a small sample of straightforward cases. `docs/09-judge-check.md`.
 2. **The test set was written by the person who built the system.** Every counting
@@ -180,7 +179,7 @@ model was not disobeying: the prompt told it to write `:permitted_user_id` "when
 question is specifically about the person asking, such as tasks I created", and "how
 many tasks have I completed" *is* specifically about the person asking. Ambiguous rule,
 consistently resolved the wrong way, producing counts narrower than the permission
-scope our own code already applies — 155 where the answer was 7,890.
+scope our own code already applies, 155 where the answer was 7,890.
 
 The rule now separates naming a **role** from speaking in the first person. Because a
 prompt change cannot be verified except by measurement,
@@ -199,13 +198,12 @@ about state or assignment.
 
 The rules alone route 54 of 55 questions correctly and cost nothing. The rules plus
 the model route 51 of 55 and cost 0.58 seconds a question. It is worse, not merely
-more expensive, and the questions it breaks are two of the five time questions —
-sent to the counting path, which is why time is the weakest category.
+more expensive, and the questions it breaks are two of the five time questions, sent to the counting path, which is why time is the weakest category.
 
 It was a `True` default in `src/pipeline.py` with no entry in `config.yaml`, so every
 run before 17 August used it without anyone choosing to. **Fixed:** it is now
 `routing.use_model`, defaulting to off, overridable per run like every other
-technique. Measured on its own — the same run with the router forced back on — it
+technique. Measured on its own, the same run with the router forced back on, it
 costs 0.04 recall and 0.04 correctness. Routing accuracy went 0.95 to **1.00**.
 
 ## Tested on questions it was never tuned on, and retrieval is weaker there
@@ -218,7 +216,7 @@ pasted HTML that the tuning set contains none of.
 
 | Measure | Tuning set | Held-out | Target |
 | --- | --- | --- | --- |
-| Context recall | 0.94 | **0.77** | 0.80 — **missed** |
+| Context recall | 0.94 | **0.77** | 0.80, **missed** |
 | Groundedness | 0.93 | **0.97** | 0.90 |
 | Answer correctness | 0.97 | **0.85** | 0.80 |
 | Counting accuracy | 1.00 | **0.88** | 0.85 |
@@ -228,11 +226,11 @@ pasted HTML that the tuning set contains none of.
 the opposite of what overfitting looks like: the system is not inventing more on
 unfamiliar data, it is finding less.
 
-Reading the six failures: three are a measurement artifact — the same task exists twice
+Reading the six failures: three are a measurement artifact: the same task exists twice
 under an identical title, the system retrieved the other copy and answered correctly,
 scoring recall 0.00 with correctness 1.00. Two are genuine and are the entire time
 category, which scores 0.00. That is not dates: the months parse correctly and the
-records exist. It is density — **1,188 task groups fall inside one April 2026 window**
+records exist. It is density, **1,188 task groups fall inside one April 2026 window**
 for that identity, against a handful in the equivalent 2019 window, and five pieces out
 of 1,188 does not surface the specific one.
 
@@ -259,7 +257,7 @@ and, in 3,772 cases, a stylesheet carried along with it.
 | 2026 | 35,459 | 20,474 |
 
 This matters more than it first appears. Ingestion orders by start date, so the
-first 6,668 groups — everything indexed, demonstrated and measured so far — are from
+first 6,668 groups, everything indexed, demonstrated and measured so far, are from
 2019 to 2021 and contain **no markup at all**. The part of the corpus the system has
 been tested against is the part least like the rest of it, and two thirds of the
 data is in the years where markup is the norm.
@@ -277,7 +275,7 @@ Two consequences, both now handled but neither yet measured at scale:
 The next measurement should be taken on a recent slice, not a larger old one.
 
 **A recent test set now exists.** `eval/testset-recent.json` holds 26 questions written
-against 2025 and 2026 records — the markup years — with two identities whose access is
+against 2025 and 2026 records, the markup years, with two identities whose access is
 disjoint by query: 9003, whose work is product and marketing in Egyptian dialect, and
 9004, whose work is HR and KPI reporting in English. Every count is computed from the
 database rather than typed, every privacy question was confirmed unreadable by the
@@ -292,8 +290,7 @@ Arabic numeric character references come out as readable prose.
 
 ## Most of the corpus is the same handful of recurring tasks
 
-165,838 live task groups share only 14,394 distinct titles. 154,648 of them — 93% —
-have a title that appears more than once, and 132,095 have a title that appears at
+165,838 live task groups share only 14,394 distinct titles. 154,648 of them, 93%, have a title that appears more than once, and 132,095 have a title that appears at
 least fifty times.
 
 | Kind of task, translated and generalised | Times it appears |
@@ -339,7 +336,7 @@ searches, so their reciprocal-rank scores are exactly equal, and the tie-break a
 the top-k boundary chose different documents on different calls.
 
 The two halves are now fetched separately and fused in `src/search/retrieve.py`,
-where the tie-break is defined (by piece id — arbitrary but fixed) rather than
+where the tie-break is defined (by piece id, arbitrary but fixed) rather than
 incidental. Verified stable across repeated runs, with tests covering the case where
 every score ties.
 
@@ -351,7 +348,7 @@ under this noise and should be treated as approximate.**
 Measured after the fix: **retrieval recall 0.919** across the 37 search and time
 questions, against a target of 0.80. That is the retrieval layer alone. The
 evaluation's `context_recall` of 0.75 is measured through the answer's citations, so
-the gap between the two is content that was retrieved and then not cited — which is
+the gap between the two is content that was retrieved and then not cited, which is
 worth investigating on its own.
 
 ## Re-ranking: measured properly at last, and it works
@@ -359,7 +356,7 @@ worth investigating on its own.
 **Resolved 17 August 2026 on the Mac mini.** Read the section below it for what the
 problem was; this is the answer.
 
-The re-ranker passed both gates on the mini — sane with nothing else loaded, and
+The re-ranker passed both gates on the mini, sane with nothing else loaded, and
 still sane with `gemma3:12b` resident, which is the load an evaluation actually
 applies. So for the first time in this project a re-ranking result means something:
 
@@ -384,7 +381,7 @@ time the judge has misjudged a refusal, and it is why the judge check gates
 everything: a movement of ±0.03 in correctness currently cannot be told apart from
 judge noise.
 
-The cost is real — 2.5× the runtime — and it is a question for the server sizing in
+The cost is real, 2.5× the runtime, and it is a question for the server sizing in
 design section 16, not a reason to turn it off.
 
 ## The re-ranker was fine. The laptop was not. Every re-ranking result measured there was void
@@ -404,7 +401,7 @@ re-ranker is exact and stable across runs:
 | 0.0000 | "The quick brown fox jumps over the lazy dog" |
 
 The same call, with the API server and a language model also resident, produced
-this instead — alongside a Metal `kIOGPUCommandBufferCallbackErrorOutOfMemory`:
+this instead, alongside a Metal `kIOGPUCommandBufferCallbackErrorOutOfMemory`:
 
 | Score | Passage |
 | --- | --- |
@@ -436,8 +433,8 @@ Two consequences, and the first is the important one:
 The lasting answer to point 2 is `scripts/check_reranker.py`, which scores five
 passages of known relevance and fails if the ordering is wrong, if relevant and
 irrelevant are barely separated, or if two runs disagree. It was written against the
-corrupt scores above and rejects them. The overnight queue runs it twice — once idle,
-once with the night's model resident — and refuses to record a re-ranking result if
+corrupt scores above and rejects them. The overnight queue runs it twice, once idle,
+once with the night's model resident, and refuses to record a re-ranking result if
 the second one fails. **A component nobody called is not a working component**, and
 this is the check that turns that into something a machine can enforce.
 
@@ -490,7 +487,7 @@ overrode.
 ### Both services now survive the shell that started them
 
 Twice in one night, Qdrant stopped mid-run with nothing in its log, because the
-session that spawned it went away — `nohup` ignores a hangup but does not survive the
+session that spawned it went away, `nohup` ignores a hangup but does not survive the
 process group being killed. `scripts/install_services.sh` hands both to launchd:
 Qdrant with `KeepAlive`, so it comes back whenever it stops including at boot, and
 the queue with `RunAtLoad` so an interrupted night resumes itself from
@@ -538,9 +535,9 @@ business rather than from the data.
 - The router decides unambiguous counting questions in code and asks the model for
   the rest. Search is the fallback when the model is unavailable, because a misroute
   to search gives a less direct answer rather than a wrong number. **The model half
-  of it is now measured and is worse than the rules alone** — see above.
+  of it is now measured and is worse than the rules alone**, see above.
 - Counting narrows the scope on first-person questions, so some counts come back too
-  small. Understood, not yet fixed — see above.
+  small. Understood, not yet fixed, see above.
 - `estimate_tokens` is word based, not a real tokeniser, so chunk sizes are
   approximate. On real data this barely matters: only 1.11 pieces are produced per
   task group and the longest of 3,000 descriptions is 292 tokens against a 600 limit.
@@ -554,7 +551,7 @@ business rather than from the data.
 
 In order, and the first two are hours rather than days.
 
-1. **Finish the overnight queue** — query rewriting, hybrid off, parent expansion
+1. **Finish the overnight queue**, query rewriting, hybrid off, parent expansion
    off, recency weighting, the Phase 8 model comparison, then full ingestion and a
    full-volume run. Each writes a row into `docs/08-results-log.md`.
 2. **Re-run the judge check with the 12B judge.** It gates two of the five numbers

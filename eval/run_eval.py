@@ -108,7 +108,7 @@ def current_run_config() -> RunConfig:
 
 def expected_route_for(entry: TestSetEntry) -> str:
     """The path a question needs. Counting needs the database, everything else the
-    records — including unanswerable ones, which have to reach the records to be able
+    records, including unanswerable ones, which have to reach the records to be able
     to say the records do not cover them."""
     return "counting" if entry.category.value == "counting" else "search"
 
@@ -120,7 +120,7 @@ def routing_score(actual: str, expected: str) -> float:
     costs time rather than correctness.
 
     Measured because a misroute is invisible in every other number. One real
-    question — "did the 3D render finish?" — was answered with a count of 7,891. It
+    question, "did the 3D render finish?", was answered with a count of 7,891. It
     scored as a wrong answer, and nothing said routing was the cause.
     """
     return 1.0 if actual in (expected, "both") else 0.0
@@ -161,8 +161,7 @@ def evaluate_entry(
         )
     # Only when the evidence is recorded piece by piece. Task-level evidence says
     # which records answer the question but not which chunks of them, so every
-    # retrieved piece would count as irrelevant and precision would read 0.00 —
-    # indistinguishable from retrieving nothing but noise. Left out, it is reported
+    # retrieved piece would count as irrelevant and precision would read 0.00, # indistinguishable from retrieving nothing but noise. Left out, it is reported
     # as not measured, which is what it is.
     if entry.evidence_piece_ids:
         scores["context_precision"] = metrics.context_precision(
@@ -192,7 +191,7 @@ def evaluate_entry(
 
         # A refusal has nothing to ground. "The records do not contain this" is a
         # statement about the retrieved set rather than a claim drawn from it, so the
-        # judge counts zero of one statement supported and returns 0.0 — which reads
+        # judge counts zero of one statement supported and returns 0.0, which reads
         # as "entirely unsupported", the exact opposite of what a refusal is.
         #
         # The harness already takes this position: an unanswerable question is given

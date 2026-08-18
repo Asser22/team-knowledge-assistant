@@ -80,8 +80,8 @@ def permission_report(records: list[dict[str, Any]]) -> list[str]:
     ]
 
     lines = [
-        f"Creator field candidates: {creator_candidates or 'NONE FOUND — investigate'}",
-        f"Assignee field candidates: {assignee_candidates or 'NONE FOUND — investigate'}",
+        f"Creator field candidates: {creator_candidates or 'NONE FOUND, investigate'}",
+        f"Assignee field candidates: {assignee_candidates or 'NONE FOUND, investigate'}",
         "",
     ]
 
@@ -220,7 +220,7 @@ def chat_link_report(chat: list[dict[str, Any]], task_ids: set[str]) -> list[str
     ] or [k for k in _all_keys(chat) if "task" in k.lower()]
 
     lines = [
-        f"Task link field candidates in chat: {task_key_candidates or 'NONE FOUND — investigate'}"
+        f"Task link field candidates in chat: {task_key_candidates or 'NONE FOUND, investigate'}"
     ]
 
     for key in task_key_candidates:
@@ -242,7 +242,7 @@ def chat_link_report(chat: list[dict[str, Any]], task_ids: set[str]) -> list[str
         for k in _all_keys(chat)
         if any(t in k.lower() for t in ("author", "sender", "user", "from"))
     ]
-    lines.append(f"Author field candidates: {author_candidates or 'NONE FOUND — investigate'}")
+    lines.append(f"Author field candidates: {author_candidates or 'NONE FOUND, investigate'}")
 
     thread_candidates = [
         k for k in _all_keys(chat) if any(t in k.lower() for t in ("thread", "parent", "reply"))

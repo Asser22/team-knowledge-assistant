@@ -64,7 +64,7 @@ will produce a plausible one, and a plausible wrong number is worse than no numb
 
 **3. The privacy demonstration.** This is the section that matters. The same
 question is asked by two people and returns different records, with nothing in
-common. Nothing about the question changed — only who asked. The filtering happens
+common. Nothing about the question changed: only who asked. The filtering happens
 in our code before the model is invoked, so the content one person may not see is
 never in the model's input at all, and no phrasing of the question can talk it out.
 
@@ -74,7 +74,7 @@ independently, by a query written separately from the one the system uses. The l
 `LEAKED`, the demonstration has failed and should be stopped.
 
 **4. A question the records cannot answer.** Search always returns its nearest
-neighbours — that is what a nearest-neighbour index does, and an empty result would
+neighbours: that is what a nearest-neighbour index does, and an empty result would
 mean something was broken. The honesty comes from the answering step, which is
 required to say when the records do not support an answer. Worth showing precisely
 because it is the failure mode people rightly worry about.
@@ -99,7 +99,7 @@ required, because the 12B model needs over ten minutes per answer.
 
 This matters for how the demonstration should be read. On the mini, retrieval,
 privacy *and* wording are all being shown at close to their real quality. On the
-laptop, wording was not — it is the part most sensitive to model size. Whichever
+laptop, wording was not: it is the part most sensitive to model size. Whichever
 machine you are on, the demonstration prints what it overrode, and any final
 judgement about answer quality belongs to the evaluation on the server hardware
 described in section 16 of the design document.
@@ -118,7 +118,7 @@ then generates. Interleaving them makes each step page the other out of memory.
 Ingestion runs at a measured 13.6 task groups a second on the mini, so the full set is
 roughly a four hour run. It is batched, so memory stays flat and the run can be
 stopped and resumed rather than having to finish in one sitting. Nothing about it is
-untested — it is time, not capability.
+untested: it is time, not capability.
 
 **The indexed slice is the oldest data, and it is not typical.** Ingestion orders by
 start date, so what has been indexed is 2019 to 2021. Descriptions in those years are

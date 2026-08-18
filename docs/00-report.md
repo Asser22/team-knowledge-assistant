@@ -1,15 +1,14 @@
 # TaskedIn internal chatbot: what was built, what was measured, and what it means
 
-Written 18 August 2026, after the last experiment finished. This is the document to
-read if you read only one. Everything in it is measured; where something is an
+Written 18 August 2026, after the last experiment finished. The single document to read. Everything in it is measured; where something is an
 opinion or a judgement call, it says so.
 
 ---
 
 ## 1. What the system does
 
-An employee asks a question about company work — in Egyptian dialect, in English, or
-in the mixture of the two that people actually type — and gets an answer drawn from
+An employee asks a question about company work, in Egyptian dialect, in English, or
+in the mixture of the two that people actually type, and gets an answer drawn from
 the company's task records, with a citation for every statement.
 
 Two rules shape the entire design:
@@ -25,11 +24,11 @@ on task records because that is the whole of what is in scope.
 
 A question takes one of two paths:
 
-- **The search path**, for questions whose answer is written down somewhere — *what
+- **The search path**, for questions whose answer is written down somewhere, *what
   did we agree with this client*. The system searches the indexed task content two
   ways at once (by meaning and by keyword), re-ranks what it finds, and asks the model
   to write an answer using only that content.
-- **The counting path**, for questions whose answer is a number — *how many tasks did
+- **The counting path**, for questions whose answer is a number, *how many tasks did
   I finish*. The question becomes a real SQL query, checked by our own code, restricted
   to the rows that person may see, and executed. **The number comes from counting
   records. The model never estimates it.**
@@ -39,6 +38,40 @@ paths. It is never phrased as an instruction to the model, because an instructio
 be argued with and a database filter cannot.
 
 ---
+
+## 1a. What changed since the design document
+
+The design document was written before any code and before the data arrived. Most of it
+held. These are the places where building it forced a different answer, listed because
+reading the design alone would leave the wrong picture in five specific ways.
+
+| The design assumed | What is true | Consequence |
+| --- | --- | --- |
+| One task table with a status column | Two levels: `TaskGroups` holds content, `Tasks` holds one row per assignment, state lives on the assignment | The permission rule, every count and the schema given to the model were all rewritten. Counting rows in `Tasks` answers "how many assignments", a different question |
+| A client column | `ProjectId` is set on 88 rows of 172,062 | Questions about a named client cannot be answered by query, and the system says so rather than guessing |
+| Rows are deleted | Soft deletes on every table | Every query carries a deleted-row condition; missing it silently inflates counts |
+| Chat alongside tasks | No chat exists, and it is now out of scope | The POC answers from task records only |
+| Two roles, creator and assignee | Three. Reporters exist and the data cannot say whether they should read | Excluded pending a decision. One flag either way |
+
+Four design choices were measured and did not survive:
+
+- **Query rewriting** (section 9.6) costs recall 0.02 and correctness 0.05. Off.
+- **Hybrid search as necessary for Arabic** (section 9): dense-only matched it once
+  re-ranking was on. Hybrid is kept because it costs nothing, not because it was needed.
+- **A model-assisted router** (section 5): rules alone route 54 of 55, the model 51.
+  Off.
+- **An Arabic-first generation model** (section 9.3): Fanar-1-9B lost on groundedness
+  0.79 against 0.94, and answered four of ten Arabic questions in English.
+
+Two things the design did not anticipate:
+
+- **93% of task groups share a title with another.** The commonest appears 7,321 times.
+  These are recurring operational tasks, and they change what a good search result is:
+  a question matching a recurring title has thousands of near-identical candidates.
+  Still an open design question.
+- **The data changes shape by year.** Plain text until 2022, mostly pasted HTML from
+  2024. The first index built was the oldest 4%, the least representative slice, and
+  every early number came from it.
 
 ## 2. What it was measured against
 
@@ -75,16 +108,16 @@ both the test set it was tuned on and a test set it had never seen.
 | Routing accuracy | 1.00 | 0.96 | – |
 | Context precision | 0.37 | – | none set |
 
-**Every target is met on both sets, including the held-out one** — 26 questions nobody
+**Every target is met on both sets, including the held-out one**, 26 questions nobody
 tuned against, written on 2025–2026 records with different identities.
 
-**Privacy has passed in every run ever taken** — twenty-one runs, nine of them on the
+**Privacy has passed in every run ever taken**, twenty-one runs, nine of them on the
 full corpus. It is also the only measure that does not depend on which language model
 was loaded, because it is decided by what retrieval returned rather than by what a
 model said about it.
 
-For scale, the same corpus with the configuration this project ran for weeks — before
-the fixes — scores recall 0.79, groundedness 0.85, correctness 0.84 and counting 0.60,
+For scale, the same corpus with the configuration this project ran for weeks, before
+the fixes, scores recall 0.79, groundedness 0.85, correctness 0.84 and counting 0.60,
 missing three targets.
 
 ### The groundedness figure, and a correction made along the way
@@ -109,7 +142,7 @@ looks at it deserves suspicion:
   for a reader to discover.
 - **The correction is narrow on purpose.** It applies only to an answer that refuses
   and cites nothing. The first version applied to any answer containing a refusal
-  phrase, which would have moved the figure by 0.04 more — and would have excused real
+  phrase, which would have moved the figure by 0.04 more, and would have excused real
   ungroundedness in answers that refuse and *then* assert something about a related
   record. Those are still judged in full.
 - **Both numbers are in every results file**, under a `rescored` key, so anything
@@ -127,7 +160,7 @@ weakest category: time questions went 0.40 → 0.60. It costs 2.5× the runtime,
 a server-sizing question rather than a reason to switch it off.
 
 **Date filtering. Kept.** Time questions score 0.40 recall with it and 0.30 without.
-Measured because we suspected the opposite — that filtering by a mis-parsed date was
+Measured because we suspected the opposite: that filtering by a mis-parsed date was
 removing correct answers before ranking. It was not.
 
 **Turning the model router off. Kept off.** The rules alone route 54 of 55 questions
@@ -147,7 +180,7 @@ larger corpus or a different model, but off by default.
 Correctness −0.02 and no gain anywhere. On this corpus, preferring recent content
 does not help.
 
-**Parent expansion. No measurable effect at all** — zero in every measure and every
+**Parent expansion. No measurable effect at all**, zero in every measure and every
 category. Explicable: the real data produces 1.11 content pieces per task group, so
 most pieces have no neighbour to expand into. Left on, because it exists for chat,
 which has not arrived yet and is the content it was designed for.
@@ -155,12 +188,12 @@ which has not arrived yet and is the content it was designed for.
 ### What was surprising
 
 **Turning keyword search off improved recall.** Design section 9 treats hybrid search
-as necessary for Arabic. Dense-only scored +0.04 recall — and improved *exactly* the
+as necessary for Arabic. Dense-only scored +0.04 recall, and improved *exactly* the
 two categories re-ranking improved, by exactly the same amounts. That looked like
 sparse retrieval promoting weak lexical matches which re-ranking already removes: one
 fix found twice. Tested directly by running dense-only *with* re-ranking on: recall
 identical at 0.99. **The hypothesis was right, and hybrid costs nothing once re-ranking
-is on, so it stays** — exact matching is likely to matter more, not less, as the corpus
+is on, so it stays**, exact matching is likely to matter more, not less, as the corpus
 grows.
 
 **Three pieces of context beat five on every measure except the one with a target.**
@@ -197,14 +230,14 @@ tests. This is the most transferable lesson in the project.
 **Answers came back in the wrong language 40% of the time.** Always an Arabic question
 answered in English, never the reverse. The distribution is the finding: privacy,
 unanswerable and time questions mismatched **100%** of the time. Whenever the system
-had to report an absence, it reverted to English — the language the prompt rule
+had to report an absence, it reverted to English: the language the prompt rule
 explaining absences was written in. That included the entire privacy demonstration.
 Fixed by deciding the language in our own code and telling the model, rather than
 asking it to infer. **40% → 7%**, and 0% on every refusal category.
 
 **Counting was wrong in a way that looked right.** Accuracy 0.60. The model added an
 identity restriction to queries whose scope our code already covers, producing counts
-that were too small — 155 where the answer was 7,890. It was not disobeying: the prompt
+that were too small, 155 where the answer was 7,890. It was not disobeying: the prompt
 said to use the identity placeholder "when the question is specifically about the
 person asking", and *how many tasks have I completed* is specifically about the person
 asking. An ambiguous rule, consistently resolved the wrong way. Fixed in the rule, and
@@ -216,7 +249,7 @@ are scored in code by looking for a refusal phrase, and two common phrasings wer
 missing: the masculine Arabic negation where the list had the feminine (the verb agrees
 with the noun that follows), and English "do not cover" where it had "do not contain".
 At full volume the model nearly always finds something adjacent, so it refuses *and
-then says what it did find* — which is what the design asks for and is more useful
+then says what it did find*, which is what the design asks for and is more useful
 than a bare refusal. Those answers scored zero, and the full-corpus run appeared to
 show the system inventing answers at scale. **It was not a system regression at all.**
 Re-scored from the stored answers, correctness on that run went 0.92 → 0.95.
@@ -250,14 +283,14 @@ model lists all of them instead of answering the question:
 
 **One answer was garbled rather than wrong.** Asked what was requested about the
 company email in job adverts, it produced "removing the mega trust email from job
-adverts and using gmail instead does not belong to the company" — the facts are all
+adverts and using gmail instead does not belong to the company": the facts are all
 present and the sentence does not parse. Scored correct, and a person reading it would
 have to work.
 
 This is the same finding that `context_precision` at 0.22 reports numerically: of the
 five records handed to the model, roughly one is the one that matters. The model is
 being given noise and is dutifully summarising it. **The direction for the next round
-of work is precision and answer discipline, not accuracy** — the system finds the right
+of work is precision and answer discipline, not accuracy**: the system finds the right
 record and does not lie about it; it says too much around it.
 
 Worth noting against the alternative: verbosity is the safe failure. An answer that
@@ -278,12 +311,12 @@ the work.
 - **Nothing is deleted.** Soft deletes throughout, on every table.
 - **93% of task groups share a title with another one.** 165,838 groups, 14,394
   distinct titles; the commonest appears 7,321 times. These are recurring operational
-  tasks — the same work raised daily or weekly. This changes what good retrieval
+  tasks: the same work raised daily or weekly. This changes what good retrieval
   *means*: a question matching a recurring title has thousands of near-identical
   candidates. **This needs a product decision, not a parameter.** Recency weighting
   was the cheap option and it measured as no help.
 - **The data changed shape over time.** Plain text until 2022, mostly pasted HTML from
-  2024 onward. The first index built was the oldest 4% — the only years with no markup
+  2024 onward. The first index built was the oldest 4%: the only years with no markup
   at all, and therefore the least representative part of the corpus.
 
 ---
@@ -310,7 +343,7 @@ it, and a verification pass removes statements the records do not support.
 
 **The measurement is honest about itself.** Results are never overwritten. Every run
 records the exact configuration that produced it. The judge that scores two of the
-five metrics was itself checked against a person — 9 of 9 — and when a scoring bug was
+five metrics was itself checked against a person, 9 of 9, and when a scoring bug was
 found, the corrected files keep their original figures so anything quoted earlier can
 still be reconciled.
 
@@ -336,7 +369,7 @@ Not yet done, and none of it is research:
   score 0.00, and 2025–2026 is where the company's work actually is. This is the one
   measured weakness and it should be fixed before anyone relies on the search path for
   recent work.
-- The security and operational controls in `docs/12-operations.md` — backups,
+- The security and operational controls in `docs/12-operations.md`, backups,
   monitoring, log retention.
 - A decision on whether reporters may read.
 
@@ -359,14 +392,14 @@ made by looking at the same 55 questions. That is precisely the procedure that p
 a system tuned to its own exam.
 
 So the final configuration was run against a test set it had never been evaluated on:
-**26 questions, different identities, written against 2025–2026 records** — the years
+**26 questions, different identities, written against 2025–2026 records**: the years
 full of pasted HTML that the tuning set contains none of. Different people, different
 work, different data shape, and no decision anywhere above was informed by it.
 
 Before it was used as evidence it was checked independently: all eight counting answers
 re-derive from the database, and every record named in a privacy question was confirmed
 unreadable by the asking identity. One earlier note claimed the two identities have
-disjoint access; they do not — they share 791 task groups. That does not weaken the
+disjoint access; they do not: they share 791 task groups. That does not weaken the
 privacy questions, which name specific records rather than relying on disjointness, but
 the claim was wrong and is corrected here.
 
@@ -374,7 +407,7 @@ the claim was wrong and is corrected here.
 
 | Measure | Tuning set | **Held-out** | Target |
 | --- | --- | --- | --- |
-| Context recall | 0.94 | **0.77** | 0.80 — **missed** |
+| Context recall | 0.94 | **0.77** | 0.80, **missed** |
 | Groundedness | 0.93 | **0.97** | 0.90 |
 | Answer correctness | 0.97 | **0.85** | 0.80 |
 | Counting accuracy | 1.00 | **0.88** | 0.85 |
@@ -386,20 +419,20 @@ does not, and it misses the target.** Groundedness is actually higher on the hel
 set than on the tuning set, which is the opposite of what overfitting looks like: the
 system is not inventing more on unfamiliar data, it is finding less.
 
-That pattern — correctness and groundedness holding while recall drops — is worth
+That pattern, correctness and groundedness holding while recall drops, is worth
 understanding rather than reporting as a single number, so the six failures were read
 individually.
 
 **Three of the six are a measurement artifact.** The expected evidence records one task
 id. In each of these three the same task exists twice in the data under an identical
-title, the system retrieved the other copy, and answered correctly — recall 0.00,
+title, the system retrieved the other copy, and answered correctly, recall 0.00,
 correctness 1.00. Scoring retrieval against one id when an identical duplicate exists
 penalises a system that did the right thing. It is a real limitation of how recall is
 measured here, not a real retrieval failure.
 
 **Three are genuine, and two of those are the whole time-questions category, which
 scores 0.00.** This is the most useful thing the held-out set found, and the cause is
-density rather than dates. Date parsing is correct — *April 2026* and *July 2025* both
+density rather than dates. Date parsing is correct, *April 2026* and *July 2025* both
 resolve to the right windows. The records exist. But **1,188 task groups fall inside
 that April 2026 window** for that identity, where the equivalent window in the sparse
 2019 data held a handful. The system returns five pieces out of 1,188 candidates and
@@ -426,8 +459,8 @@ Swept over the eleven held-out search and time questions, recall at five pieces 
 
 | | Held-out recall | Tuning groundedness |
 | --- | --- | --- |
-| 20 candidates | 0.769 — misses by 0.031 | 0.932 — met |
-| **60 candidates** | **0.808 — met** | 0.897 — misses by 0.003 |
+| 20 candidates | 0.769, misses by 0.031 | 0.932, met |
+| **60 candidates** | **0.808, met** | 0.897, misses by 0.003 |
 
 **Neither setting meets every target on both test sets.** 60 was chosen, and the
 reasoning is worth stating because it is a judgement rather than a measurement:
@@ -440,7 +473,7 @@ reasoning is worth stating because it is a judgement rather than a measurement:
 
 The cost is real and is not only the 0.003. Groundedness on the held-out set also fell,
 0.97 to 0.92. More candidates means more retrieved content, the model includes more of
-it, and some of what it includes is unsupported — the same over-inclusion the answer
+it, and some of what it includes is unsupported: the same over-inclusion the answer
 reading in section 5a describes and that `context_precision` reports at 0.22. It also
 costs about 45% more runtime, since the re-ranker now scores 60 passages a question.
 
@@ -483,7 +516,7 @@ the server in design section 16.
 | | Why |
 | --- | --- |
 | **Retrieval on dense recent periods** | Measured and failing: section 8. The fix direction is known and untried |
-| ~~Firebase chat ingestion~~ | **Out of scope.** The POC answers from task records only. `FirebaseChatSource` stays as an unimplemented door for a later phase; nothing calls it |
+| ~~Firebase chat ingestion~~ | **Out of scope.** The POC answers from task records only. The unimplemented source stub was deleted rather than left in the tree |
 | ~~Reading 30 real chat threads~~ | **Out of scope**, for the same reason. The Phase 0 criterion was written for a system that included chat |
 | Reading twenty answers by hand (Phase 7) | Needs a person. It is how all three defects in section 5 were found |
 | Phase 8 step 4, dialect quality by eye | The model decision rests on numbers alone |
@@ -525,24 +558,24 @@ number decided it; "judgement" means it did not.
 | Question | Verdict |
 | --- | --- |
 | Which model? | **gemma3:12b.** Groundedness 0.94 against Fanar's 0.79, and Fanar answered 4 of 10 Arabic questions in English |
-| Can the judge be trusted? | **Yes, with limits.** 9 of 9 against a person — on nine straightforward cases |
+| Can the judge be trusted? | **Yes, with limits.** 9 of 9 against a person, on nine straightforward cases |
 
 ### Scope
 
 | Question | Verdict |
 | --- | --- |
 | Chat and voice? | **Out of scope.** Task records only. Nothing waits on the Firebase export |
-| Read 30 chat threads (Phase 0)? | **Does not apply** — no chat in scope |
-| Reporters' read access? | **Open — needs a business decision.** Currently excluded, one flag either way |
-| Recurring tasks (93% share a title)? | **Open — needs a design decision.** Recency weighting was the cheap option and it measured as no help |
-| Attachment contents? | **Open — changes scope** |
+| Read 30 chat threads (Phase 0)? | **Does not apply**: no chat in scope |
+| Reporters' read access? | **Open, needs a business decision.** Currently excluded, one flag either way |
+| Recurring tasks (93% share a title)? | **Open, needs a design decision.** Recency weighting was the cheap option and it measured as no help |
+| Attachment contents? | **Open, changes scope** |
 
 ### Still to do before real employees use it
 
 | | Who |
 | --- | --- |
-| Create the `chatbot_ro` account — `python -m scripts.print_grants` gives the exact SQL | ops |
-| Backups, monitoring, log retention — `docs/12-operations.md` | ops |
+| Create the `chatbot_ro` account, `python -m scripts.print_grants` gives the exact SQL | ops |
+| Backups, monitoring, log retention, `docs/12-operations.md` | ops |
 | Latency under concurrent load | the server in design section 16 |
 
 ---

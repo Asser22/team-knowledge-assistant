@@ -90,14 +90,14 @@ step() {
   [ "${1:-}" = "--" ] && shift
 
   if [ "$number" -lt "$FROM" ]; then
-    say "step $number $name — skipped, before --from $FROM"
+    say "step $number $name, skipped, before --from $FROM"
     return 0
   fi
 
   local requirement
   for requirement in $needs; do
     if is_broken "$requirement"; then
-      say "step $number $name — SKIPPED, it needs $requirement and that failed"
+      say "step $number $name, SKIPPED, it needs $requirement and that failed"
       mark_broken "$name"
       return 0
     fi
@@ -106,12 +106,12 @@ step() {
   ensure_services
 
   local log="$LOGS/$(printf '%02d' "$number")-$name.log"
-  say "step $number $name — started"
+  say "step $number $name, started"
   local started=$SECONDS
   if "$@" >"$log" 2>&1; then
-    say "step $number $name — ok ($(( (SECONDS-started)/60 )) min, $log)"
+    say "step $number $name, ok ($(( (SECONDS-started)/60 )) min, $log)"
   else
-    say "step $number $name — FAILED ($(( (SECONDS-started)/60 )) min, $log)"
+    say "step $number $name, FAILED ($(( (SECONDS-started)/60 )) min, $log)"
     say "        last line: $(tail -1 "$log" 2>/dev/null | cut -c1-120)"
     mark_broken "$name"
   fi
@@ -238,7 +238,7 @@ step 17 eval-full-volume needs:ingest-full -- $PY -u eval/run_eval.py --label "f
 # Mechanical: pairing each experiment against the baseline and building the Phase 10
 # page. Doing it here rather than by hand costs minutes at the end of a night that has
 # already run for hours, and means the morning starts with the comparisons already
-# made. It decides nothing — reading them and writing down what they mean is still
+# made. It decides nothing, reading them and writing down what they mean is still
 # section 4 of docs/local/mac-mini-overnight.md, and still needs a person.
 
 step 18 comparisons needs:eval-baseline -- bash scripts/compare_runs.sh

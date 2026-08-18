@@ -4,7 +4,7 @@ Written 16 August 2026 from `scriptAI.sql`, the sample export. This is the summa
 section 6.2 of the implementation plan asks for, and it is the document every later
 decision depends on.
 
-**Short version.** The data is real, large, and genuinely Arabic — 77 percent of task
+**Short version.** The data is real, large, and genuinely Arabic, 77 percent of task
 content contains Arabic, which is the premise the whole design rests on and it holds.
 But the shape is materially different from what the design document assumed, in five
 ways that change code, and one of them changes the privacy rule itself.
@@ -53,8 +53,8 @@ TaskGroups  ← the task: Title, Description, DefinitionOfDone, creator, dates
 172,062 task groups produce 402,644 assignments, an average of **2.35 people per
 task**, and one task group has 399. 22,872 groups have more than one assignee.
 
-This is a better fit for the design than a flat table would have been — the content
-lives in one place and permissions come from the rows beneath it — but every field
+This is a better fit for the design than a flat table would have been: the content
+lives in one place and permissions come from the rows beneath it, but every field
 name and both joins are different from what the code assumes today.
 
 ### 2.2 There is a third kind of access: reporters
@@ -71,7 +71,7 @@ in the project. The rule becomes:
 > A task group is visible to its creator, to anyone assigned to any of its tasks, and
 > to anyone listed as one of its reporters.
 
-Reporters are rare — 446 groups out of 172,062, about a quarter of one percent — but
+Reporters are rare, 446 groups out of 172,062, about a quarter of one percent, but
 rare is not the same as unimportant. Omitting them means those people are told
 nothing about work they are attached to. Inventing them means showing work to people
 who should not see it. **This needs confirming with whoever owns the product before
@@ -85,7 +85,7 @@ Firebase. What is here are the keys, and they are **inconsistent**:
 
 | Column | Populated | Format |
 | --- | ---: | --- |
-| `TaskGroups.TaskGroupChatId` | 94,254 of 172,062 (55%) | Often just the row id as text, e.g. `'2640'` — 16,501 are exactly that |
+| `TaskGroups.TaskGroupChatId` | 94,254 of 172,062 (55%) | Often just the row id as text, e.g. `'2640'`, 16,501 are exactly that |
 | `Tasks.TaskChatId` | 29,295 of 402,644 (7%) | A different scheme entirely, e.g. `'TaskedInV2-77198-5b323138-1f52-…'` |
 
 Two things follow. **Nearly half of task groups have no chat id at all**, so for those
@@ -100,7 +100,7 @@ verified until the Firebase export arrives.
 ### 2.4 `CreationDate` cannot be used as the creation date
 
 It is **null in 58,373 task groups**, and where present it only spans 1 January to 16
-August 2026 — clearly reset or backfilled at some point.
+August 2026, clearly reset or backfilled at some point.
 
 `StartDate` is populated on every row and spans **6 November 2011 to 16 August 2026**.
 
@@ -171,13 +171,13 @@ the version of this file kept on the working machine.
 
 | What it was | The shape, which is the part that matters |
 | --- | --- |
-| A recurring daily report | Pure Egyptian dialect, two colleagues named in the middle of the sentence, one instruction spanning a single unpunctuated line. No structure to parse — the meaning is entirely in the prose |
+| A recurring daily report | Pure Egyptian dialect, two colleagues named in the middle of the sentence, one instruction spanning a single unpunctuated line. No structure to parse: the meaning is entirely in the prose |
 | An operations task about hardware in two countries | Dialect again, with the same noun repeated in different grammatical positions. A keyword search on the root form alone would miss most of it |
 | A change to a mobile application | **The mixed case the design worries about:** Arabic sentence structure with English product and platform names sitting inline, untransliterated |
 
 That third shape is the one to design for. Keyword search finds the Latin product and
 platform names exactly; meaning-based search has to handle the Arabic around them.
-Running both together, which is what the system does, is the right answer here — and
+Running both together, which is what the system does, is the right answer here, and
 it is why `use_hybrid` is on and why it is worth measuring on its own.
 
 ---
@@ -199,7 +199,7 @@ The schema description currently tells the model the statuses are
 | 5 | Draft | 0 |
 
 Note that status is an **integer foreign key**, not a string, so counting questions
-need a join to `TaskStates`. And "closed" does not exist — the equivalent is
+need a join to `TaskStates`. And "closed" does not exist: the equivalent is
 **Completed**, with **Ended** as a separate thing that needs explaining by someone who
 knows the product. Getting this wrong makes every "how many did we close" answer
 wrong.
@@ -212,7 +212,7 @@ the state is not maintained, or "New" means something broader than it sounds.
 ## 5. Data quality
 
 **Soft deletes.** Every table has `IsDeleted`. 6,224 task groups and 13,337 tasks are
-deleted. **These must be excluded everywhere** — from indexing, from search, and from
+deleted. **These must be excluded everywhere**, from indexing, from search, and from
 counting. A deleted task appearing in an answer is both wrong and potentially a
 disclosure of something withdrawn on purpose.
 
@@ -276,7 +276,7 @@ These cannot be settled from the data, and each one blocks something:
 
 One thing worth recording, per ground rule 6. The first version of that loader read
 the file line by line and reported success while **silently dropping 68,384 of
-172,062 task groups** — 40 percent of the content table. Task descriptions contain
+172,062 task groups**, 40 percent of the content table. Task descriptions contain
 line breaks, so a single `INSERT` spans many lines, and every one of those was
 skipped. It was caught only by comparing the loaded row count against the number of
 `INSERT` statements in the file. Any loader for this data must be checked that way.

@@ -8,7 +8,7 @@ for one answer, which is nine hours for fifty-five questions, and a queue of six
 would not finish in a week.
 
 So the choice is made by measurement rather than by assumption. Each candidate is
-given a realistic prompt — a full set of retrieved records, not "hello" — and the
+given a realistic prompt, a full set of retrieved records, not "hello", and the
 first that answers fast enough to finish the queue wins.
 """
 
@@ -33,8 +33,8 @@ CANDIDATES = ["gemma3:12b", "gemma3:4b"]
 BUDGET_SECONDS = 20.0
 
 # Synthetic records, deliberately. What is being timed is how long the model takes on
-# a prompt of realistic shape and length — three records, mixed script, an Arabic
-# question — and none of that needs real content.
+# a prompt of realistic shape and length: three records, mixed script, an Arabic
+# question, and none of that needs real content.
 PROMPT = """You are answering from company task records.
 
 Records:
@@ -57,7 +57,7 @@ def main() -> int:
 
     # A model far too slow for this machine must not hold the probe up: the whole
     # point is to find that out quickly. Loading is allowed generous time, the timed
-    # call is not — anything past this is "too slow" regardless of the exact figure.
+    # call is not, anything past this is "too slow" regardless of the exact figure.
     load_budget = max(180.0, args.budget * 6)
     client = ollama.Client(
         host=os.environ.get("OLLAMA_HOST", "http://localhost:11434"),

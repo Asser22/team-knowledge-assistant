@@ -18,8 +18,8 @@ from eval import judge
 
 # The pair that caused the third occurrence. Both refuse; they differ only in the
 # gender the Arabic verb agrees with, because the noun that follows differs.
-#   لا توجد معلومات  — "there is no information", feminine
-#   لا يوجد إجابة    — "there is no answer",      masculine
+#   لا توجد معلومات, "there is no information", feminine
+#   لا يوجد إجابة, "there is no answer",      masculine
 FEMININE = "لا توجد معلومات حول باسورد الواي فاي الخاص بالمكتب في السجلات المتاحة."
 MASCULINE = "لا يوجد إجابة مباشرة في السجلات حول باسورد الواي فاي الخاص بالمكتب."
 

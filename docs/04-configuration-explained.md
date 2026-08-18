@@ -5,7 +5,7 @@ system does, what every setting in `config.yaml` means, why it has the value it 
 and what would be different if this were serving the whole company instead of proving
 a point.
 
-If you only read one section, read section 3 — it is the one that explains why a
+If you only read one section, read section 3: it is the one that explains why a
 results file can say `"query_rewriting": false` while `config.yaml` says `true`, which
 is not a contradiction and not a mistake.
 
@@ -19,7 +19,7 @@ Somebody asks a question in Egyptian Arabic, English, or both mixed together:
 
 The system finds the company task records that answer it, and writes an answer
 citing them. It never invents an answer, it never shows a person records they are not
-allowed to see, and everything runs on our own hardware — no company data goes to
+allowed to see, and everything runs on our own hardware: no company data goes to
 OpenAI or anyone else.
 
 The technique is called **RAG**, retrieval-augmented generation. The name says the
@@ -52,37 +52,19 @@ question
    └─ 5. VERIFY     a second pass checks every statement is supported by a record
 ```
 
-### The words you need
+### One piece of project vocabulary
 
-**Piece.** We do not store whole task records; we store *pieces* of them. A piece is
-one searchable chunk of text with its labels attached (who created it, when, which
-task it came from). One task group usually becomes one piece; long ones become
-several. Everything in the index is a piece. The system currently averages 1.12
-pieces per task group.
-
-**Embedding.** Turning text into numbers so a computer can compare meaning. Two
-sentences that mean the same thing get similar numbers, even in different languages.
-
-**Dense vector.** One list of 1,024 numbers representing *meaning*. Finds
-"التسليم خلص؟" when the record says "delivery completed", with no shared
-words. Bad at exact rare strings — it has no idea what "task 2800" is.
-
-**Sparse vector.** A weighted list of the *actual words* present, like a smarter
-keyword search. Finds `odoo`, a product name, a person's name, a task number
-exactly. Bad at paraphrase.
-
-**Hybrid.** Doing both and merging the results. Your questions need both: they are
-conversational (needs dense) and full of specific Arabic task names (needs sparse).
-
-**Re-ranker.** A slower, more accurate model that takes ~20 candidates and re-orders
-them properly. Search is fast and rough; the re-ranker is slow and precise, so it is
-only run on the shortlist.
+**Piece.** The unit stored in the index: one searchable chunk of a task record with its
+labels attached (creator, timestamp, source task). One task group usually becomes one
+piece and long ones become several; the corpus averages 1.12 pieces per group. Recall,
+precision and the permission filter all operate on pieces, not on task groups, and the
+distinction matters whenever a count looks wrong by a small factor.
 
 ---
 
 ## 2. The three places settings live
 
-This trips people up, so it is worth being explicit.
+The distinction matters when a result cannot be reproduced.
 
 | Where | What it means | Example |
 | --- | --- | --- |
@@ -105,7 +87,7 @@ setup.
 `"query_rewriting": false`. Both are correct.
 
 **Ground rule: change one thing at a time.** If you turn on re-ranking and query
-rewriting together and the score improves, you do not know which one helped — and you
+rewriting together and the score improves, you do not know which one helped, and you
 cannot undo the one that hurt. So the measurement works like this:
 
 1. Run a **baseline** with the techniques being tested switched **off**.
@@ -119,7 +101,7 @@ Tonight's queue does exactly that:
 
 | Run | What changed vs baseline | Question it answers |
 | --- | --- | --- |
-| `mini-baseline` | nothing — both off | the number everything else is measured against |
+| `mini-baseline` | nothing, both off | the number everything else is measured against |
 | `reranking-on` | re-ranking **on** | is the slow precise re-ranker worth its cost? |
 | `rewriting-on` | query rewriting **on** | does rewriting the question help Arabic? |
 | `hybrid-off` | sparse search **off** | what is exact-word search actually contributing? |
@@ -145,7 +127,7 @@ somebody noticed.
 | `sql_generation` | `gemma3:12b` | Writes the SQL for counting questions | Separate setting because the best model at Arabic is not always the best at SQL |
 | `judge` | `gemma3:12b` | Grades answers during evaluation | Deliberately separate: a 4B judge was too generous and passed answers it should not have |
 
-### `chunking` — how records are cut into pieces
+### `chunking`, how records are cut into pieces
 
 | Setting | Value | What it means |
 | --- | --- | --- |
@@ -157,7 +139,7 @@ somebody noticed.
 | `transcript_seconds_per_piece` | 45 | For audio transcripts, if they ever arrive |
 
 **Why overlap exists.** If you cut text at a hard boundary, a sentence that straddles
-the cut is destroyed — half in one piece, half in the next, and neither piece makes
+the cut is destroyed, half in one piece, half in the next, and neither piece makes
 sense on its own. Overlap means the end of piece 1 is repeated at the start of piece
 2, so a sentence spanning the boundary survives intact in at least one of them. 10%
 is the standard trade-off: enough to protect boundaries, little enough that you are
@@ -165,7 +147,7 @@ not storing everything twice.
 
 **Important, and slightly surprising: for your data none of this fires.** Of the 3,000
 longest task descriptions, **zero** exceed the 600-token threshold once HTML markup is
-stripped — the longest is 292 tokens. Task descriptions are long because of markup,
+stripped: the longest is 292 tokens. Task descriptions are long because of markup,
 not because of content. So task chunking never triggers, and `chunk_overlap_pct: 10`
 in the results file is currently describing something that does not happen. It will
 matter when the Firebase chat export arrives, because conversations *are* long.
@@ -173,47 +155,46 @@ matter when the Firebase chat export arrives, because conversations *are* long.
 That is a genuine finding, not an oversight: it is why "tune the chunk size" is
 explicitly **not** on tonight's list. There is nothing to tune yet.
 
-### `retrieval` — finding the right records
+### `retrieval`, finding the right records
 
 | Setting | Value | What it means | Why this value |
 | --- | --- | --- | --- |
-| `dense_limit` | 40 | Take 40 results from meaning-search | Wide enough to catch the answer, small enough to stay fast |
-| `sparse_limit` | 40 | Take 40 from exact-word search | Same |
-| `fusion` | `rrf` | How the two lists are merged | **Reciprocal Rank Fusion** — merges by *position* not score, so two incomparable scoring scales can be combined honestly |
-| `candidates_for_rerank` | 20 | Shortlist handed to the re-ranker | The re-ranker is slow; 20 is the affordable shortlist |
-| `final_pieces` | 5 | How many records the model finally reads | More context is not better — it dilutes attention and invites the model to wander |
+| `dense_limit` | 120 | Take 40 results from meaning-search | Wide enough to catch the answer, small enough to stay fast |
+| `sparse_limit` | 120 | Take 40 from exact-word search | Same |
+| `fusion` | `rrf` | How the two lists are merged | **Reciprocal Rank Fusion**, merges by *position* not score, so two incomparable scoring scales can be combined honestly |
+| `candidates_for_rerank` | **60** | Shortlist handed to the re-ranker | Was 20, and that was the binding constraint on retrieval. On a held-out question the right record was absent from a 20-candidate shortlist and came back at rank 1 from a 60-candidate one. Flat above 60 |
+| `final_pieces` | **3** | How many records the model finally reads | Three with a 60-candidate shortlist beats five on every measure on both test sets. A wide shortlist finds the record, few final pieces give the model less noise to repeat |
 | `parent_pieces_each_side` | 1 | Also include the piece before and after | Context: a message alone can be meaningless without the one before it |
 | `search_ef` | 256 | How hard the index searches before settling | **Raised from the default because of a real bug.** See below |
 | `use_hybrid` | true | Use both searches | Your data needs both |
 | `use_reranking` | true | Use the re-ranker | **Measured: keep it.** Recall 0.91 → 0.95, time questions 0.40 → 0.60, at 2.5× the runtime |
-| `use_query_rewriting` | true | Rephrase the question before searching | On in the design; being measured now |
+| `use_query_rewriting` | false | Rephrase the question before searching | On in the design; being measured now |
 | `use_parent_expansion` | true | Include neighbours | Being measured now |
-| `use_date_filter` | true | "in May 2019" restricts by date | **Measured: it helps** — 0.40 recall with, 0.30 without |
+| `use_date_filter` | true | "in May 2019" restricts by date | **Measured: it helps**, 0.40 recall with, 0.30 without |
 | `recency_weight` | 0.0 | Prefer recent records | Off by default; being measured now |
 
 One switch that is missing from this table and should not be: **`use_model_router`
 has no entry in `config.yaml`.** It is a `True` default in `src/pipeline.py`, so it
 cannot be overridden with `--set` and every run so far has used it. It has now been
-measured on its own — the rules alone route 54 of 55 questions correctly, the rules
-plus the model 51 of 55 at 0.58 seconds a question — so it should be turned off and
+measured on its own: the rules alone route 54 of 55 questions correctly, the rules
+plus the model 51 of 55 at 0.58 seconds a question, so it should be turned off and
 given a switch like everything else here. Held until the current experiment queue
 finishes, for the one-change-at-a-time reason in the section above.
 
 **`search_ef: 256` deserves its own paragraph**, because it fixed something nasty.
-The vector index does an approximate search — it explores part of the graph and stops.
+The vector index does an approximate search: it explores part of the graph and stops.
 With the default setting and a permission filter applied, *the same question returned
 different records on different runs*: a matching record appeared in three runs out of
 five. Every A/B comparison would have been meaningless, because the baseline moved on
 its own. Raising `search_ef` makes it explore more before settling, and the fusion was
 rewritten with a defined tie-break. Retrieval is now repeatable.
 
-**Query rewriting** means: before searching, ask the model to rephrase the question —
-into formal Arabic, into English — and search with all versions. The theory is that
+**Query rewriting** means: before searching, ask the model to rephrase the question, into formal Arabic, into English, and search with all versions. The theory is that
 people ask casually while records are written formally. On the laptop it produced
 nonsense like *"<the task name> in the sense of modern standard Arabic"* and cost a correct
 answer. Tonight re-tests it with a 12B model, which may do it properly.
 
-### `generation` — writing the answer
+### `generation`, writing the answer
 
 | Setting | Value | What it means |
 | --- | --- | --- |
@@ -227,7 +208,7 @@ answer. Tonight re-tests it with a 12B model, which may do it properly.
 remove it. Without a fixed seed, running the same test twice gives slightly different
 scores, and a real improvement of 2 points cannot be told apart from noise.
 
-### `sql` — the counting path
+### `sql`: the counting path
 
 | Setting | Value | Why |
 | --- | --- | --- |
@@ -242,7 +223,7 @@ query, with the permission condition verified present on the executed statement.
 
 ### `permissions`
 
-`include_reporters: false` — being listed as a *reporter* on a task does not grant
+`include_reporters: false`, being listed as a *reporter* on a task does not grant
 read access. Creators and assignees only.
 
 This is a deliberate, reversible choice, and it is the single most important open
@@ -278,11 +259,11 @@ for. The four failures are not random:
 | Question | Expected | Got | What it looks like |
 | --- | --- | --- | --- |
 | q037 | 622 | **237** | 237 is the correct answer to **q038**, and 622 is the correct answer to **q039**. The same question is deliberately asked by two different identities, and the generated SQL scoped it to the wrong one |
-| q033 | 7,890 | 155 | Wrong filter — counted a much narrower set |
+| q033 | 7,890 | 155 | Wrong filter, counted a much narrower set |
 | q042 | 225 | 135 | Date-range boundary |
 | q041 | 714 | *refused* | Routed to search instead of counting, then honestly said it could not answer |
 
-Three of the four are **SQL generation**, not counting logic — the scope condition
+Three of the four are **SQL generation**, not counting logic: the scope condition
 and the date boundary. One is a routing miss. None of them is the arithmetic. That is
 a much more actionable finding than "counting is 0.60", and it is the kind of thing
 only a full run surfaces.
@@ -327,7 +308,7 @@ system for the whole company differs in ways that are mostly *not* about the AI.
 | **Database access** | SQLite file, read-only by convention | A real `chatbot_ro` account that *cannot* write |
 | **Conversation memory** | In memory, lost on restart | Stored properly |
 | **Concurrency** | One question at a time | Many users at once; needs queuing |
-| **Chat messages** | Not included — the Firebase export has not arrived | Included, and this is where chunking finally matters |
+| **Chat messages** | Not included: the Firebase export has not arrived | Included, and this is where chunking finally matters |
 | **Attachments** | Splitter written, nothing calls it | Decision needed: do spreadsheet contents need answering from? |
 | **Monitoring** | Log files you read yourself | Alerting, dashboards, audit retention |
 | **The judge** | A local model grading answers | Only ever a development tool. Never grades production traffic |
@@ -339,7 +320,7 @@ Those are the parts being proven now.
 ### The honest limits
 
 1. **`answer_correctness` and `groundedness` depend on a model grading another
-   model.** That judge failed its own check on the laptop — it agreed with a human 6
+   model.** That judge failed its own check on the laptop: it agreed with a human 6
    times out of 10, and every disagreement was the judge being too generous. It has
    not yet been re-checked with the 12B model. Until it is, quote those two numbers
    with that caveat. Recall, counting and privacy do **not** depend on the judge.

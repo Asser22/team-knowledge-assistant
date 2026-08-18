@@ -5,7 +5,7 @@
 
 Shows what section 16.1 asks a demonstration to show: an Egyptian dialect question, a
 mixed language question, a counting question with an exact number, a question the data
-cannot answer, and the one that matters most — the same question asked by two people
+cannot answer, and the one that matters most: the same question asked by two people
 returning different results, because the content the second person may not see was
 removed before any model was involved.
 
@@ -103,7 +103,7 @@ def demo_questions() -> tuple[str, str, str, str]:
     for the same reason nothing else under data/ is. Write the four keys below into
     it after reading the records of whichever two people the demonstration uses.
     Without that file the defaults run, and they are generic enough that they may
-    match little — which the demonstration will show honestly rather than hide.
+    match little, which the demonstration will show honestly rather than hide.
     """
     questions = dict(DEFAULT_QUESTIONS)
     if QUESTIONS_PATH.exists():
@@ -240,7 +240,7 @@ def show_count(engine, question: str, sql: str, identities: list[str]) -> None:
         scoped = scope.has_permission_condition(result.sql_executed or "")
         if result.succeeded:
             number = result.single_number
-            shown = f"{int(number):,}" if number is not None else "-"
+            shown = f"{int(number):}" if number is not None else "-"
             print(
                 f"    user {user_id:<8} {shown:>9}"
                 f"   ({elapsed:.2f}s, permission condition present: {scoped})"
@@ -302,7 +302,7 @@ def main() -> int:
         args,
     )
 
-    heading("TaskedIn internal chatbot — proof of concept, on real company data")
+    heading("TaskedIn internal chatbot, proof of concept, on real company data")
     print(f"  {indexed} content pieces indexed from the real task database")
     print(f"  demonstrating with users {first} and {second}, who both have work in this slice")
     print("  no company data leaves this machine; every model runs locally")

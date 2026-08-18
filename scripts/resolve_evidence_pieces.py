@@ -5,7 +5,7 @@
 
 `context_precision` is the one metric in section 17 that has never been measured. It
 needs to know which *pieces* contain the answer, and the test set records evidence per
-*task group* — which is the right thing for a person to write down, because that is
+*task group*, which is the right thing for a person to write down, because that is
 what they read. Nobody can reasonably be asked to write out chunk identifiers by hand.
 
 They do not need to. Piece identifiers are derived from the task group during
@@ -21,7 +21,7 @@ produces 1.11 pieces per task group, so most evidence groups have exactly one pi
 and there is nothing to distinguish.
 
 But precision is `relevant retrieved / total retrieved`, and retrieval always returns
-`final_pieces` of them — five by default — however many are actually relevant. A
+`final_pieces` of them, five by default, however many are actually relevant. A
 question with one evidence piece therefore has a **ceiling of 0.20**, and a perfect
 system scores 0.20 on it. So a low average precision here is arithmetic, not a
 diagnosis, and quoting it without the ceiling beside it would be misleading.

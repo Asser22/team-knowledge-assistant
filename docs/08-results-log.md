@@ -38,12 +38,12 @@ regardless of how good the other numbers are.
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 2026-08-16 | Baseline on real data | 0.70 | – | 0.80 | 0.50 | 0.62 | **1.00** | 55 real questions, 6,668 task groups. 2 counting questions crashed on a `[user_id]` placeholder |
 | 2026-08-16 | SQL placeholder fix | 0.75 | – | 0.83 | 0.55 | 0.70 | **1.00** | Both crashes fixed. Measured before retrieval was made repeatable, so treat the change as approximate |
-| 2026-08-17 | **Mac mini baseline, gemma3:12b** | **0.91** | – | **0.90** | **0.85** | 0.60 | **1.00** | Step 9 of the overnight queue, 28 min. Four of five targets met. The first run on the configured model, 100% on GPU. Routing accuracy 0.95. Counting fell from the 1.00 measured directly on the laptop — see below |
+| 2026-08-17 | **Mac mini baseline, gemma3:12b** | **0.91** | – | **0.90** | **0.85** | 0.60 | **1.00** | Step 9 of the overnight queue, 28 min. Four of five targets met. The first run on the configured model, 100% on GPU. Routing accuracy 0.95. Counting fell from the 1.00 measured directly on the laptop, see below |
 | 2026-08-17 | Query rewriting on | 0.89 | – | 0.91 | 0.79 | 0.60 | **1.00** | Step 11, 30 min. Worse on recall and correctness, and costs a model call per question. **Keep off** |
-| 2026-08-17 | Keyword search off, dense only | 0.95 | – | 0.89 | 0.83 | 0.60 | **1.00** | Step 12, 38 min. Recall up, correctness down. The design did not expect this — see below |
+| 2026-08-17 | Keyword search off, dense only | 0.95 | – | 0.89 | 0.83 | 0.60 | **1.00** | Step 12, 38 min. Recall up, correctness down. The design did not expect this, see below |
 | 2026-08-17 | Parent expansion off | 0.91 | – | 0.90 | 0.85 | 0.60 | **1.00** | Step 13, 30 min. **No change in any measure, in any category** |
 | 2026-08-17 | Recency weighting at 0.1 | 0.91 | – | 0.90 | 0.83 | 0.60 | **1.00** | Step 14, 31 min. Costs correctness, gains nothing. Keep off on this corpus |
-| 2026-08-17 | Re-ranking on | **0.95** | – | **0.93** | 0.84 | 0.60 | **1.00** | Step 10, 70 min. **The first valid re-ranking measurement in this project** — every earlier one was void, see `docs/01-status.md`. Retrieval clearly better; the correctness change is judge noise, worked below |
+| 2026-08-17 | Re-ranking on | **0.95** | – | **0.93** | 0.84 | 0.60 | **1.00** | Step 10, 70 min. **The first valid re-ranking measurement in this project**: every earlier one was void, see `docs/01-status.md`. Retrieval clearly better; the correctness change is judge noise, worked below |
 
 The mini changes what these numbers mean. gemma3:12b runs entirely on the GPU here
 and answers 55 questions in 28 minutes, so the generation model, the judge and
@@ -68,8 +68,8 @@ rather than the system:
   not contain information about the next official holiday." → 1.0. Re-ranking: "The
   records do not cover information about the next official holiday," with citations
   attached → 0.0. The same refusal, scored oppositely.
-- **q031** gave a strictly more complete answer with re-ranking on — the two English
-  task titles plus a third Arabic one — and scored 0.5 instead of 1.0.
+- **q031** gave a strictly more complete answer with re-ranking on: the two English
+  task titles plus a third Arabic one, and scored 0.5 instead of 1.0.
 
 This is the fourth instance of the judge misjudging a correct refusal, and it is why
 the judge check gates everything: a ±0.03 movement in `answer_correctness` cannot
@@ -91,7 +91,7 @@ the question did not ask for.
 | q041 "how many of my tasks started in 2019?" | 714 | refused | query rejected, fell back to search |
 
 The permission scope is creator **or** assignee and is added by our own code. Adding
-`AssigneeId` on top narrows it, so every wrong answer is **too small** — the safe
+`AssigneeId` on top narrows it, so every wrong answer is **too small**: the safe
 direction, and no privacy consequence. But it is still a wrong number presented
 confidently, and it is the one target missed.
 
@@ -102,7 +102,7 @@ Two things make this more interesting than a missing instruction:
   is a negative instruction ("never restrict by identity unless the question says
   'assigned to me' or 'I created'; the scope is added for you") or a check that
   rejects a generated query which adds an identity condition the question did not ask
-  for — not another example.
+  for: not another example.
 - **q041 is in the prompt verbatim.** Line 111 of `schema_description.py` is the same
   string as the test set question. It therefore measures nothing about
   generalisation, and it failed regardless. One of the two should change.
@@ -117,7 +117,7 @@ Two things make this more interesting than a missing instruction:
 | Rules then the model | 51/55 (0.93) | 0.58s per question |
 
 The pipeline scored 0.95 routing accuracy, and the misrouted questions are the model
-router's, not the rules': q027 (mixed) and q043, q046 — two of the five time
+router's, not the rules': q027 (mixed) and q043, q046: two of the five time
 questions, sent to the SQL counting path. That is a direct cause of the time
 category being the weakest one.
 
@@ -179,7 +179,7 @@ Arabic.
 
 **Fanar hedges, and the hedges are what cost it groundedness.** Asked what happened
 with the camera commissions, it gave the correct fact and then added "the specific
-details of how this change occurred are not provided" — an accurate statement that
+details of how this change occurred are not provided": an accurate statement that
 answers nothing and is not supported by anything. That pattern repeats and explains
 0.79 groundedness against 0.94 better than any single wrong answer would.
 
@@ -190,8 +190,8 @@ Side by side on the same question, *what does the Bentley matter need*:
 
 | | |
 | --- | --- |
-| **gemma3:12b** | "موضوع البينتلى تم إنجازه خلال ٣ ايام [task_db:2799]" — one sentence, in the question's language, cited |
-| Fanar-1-9B | Two sentences of English quoting Arabic fragments, then "what specifically was needed is not explicitly mentioned" — groundedness 0.40 |
+| **gemma3:12b** | "موضوع البينتلى تم إنجازه خلال ٣ ايام [task_db:2799]": one sentence, in the question's language, cited |
+| Fanar-1-9B | Two sentences of English quoting Arabic fragments, then "what specifically was needed is not explicitly mentioned", groundedness 0.40 |
 
 **One caveat, stated because it is the strongest argument against this evidence.** The
 comparison ran before the language fix, so both models were still being asked to infer
@@ -220,7 +220,7 @@ refusal phrase in the answer. Two common phrasings were missing:
 
 The effect concentrated at full volume, and looked exactly like a regression at scale.
 With 25 times more content the model nearly always finds something adjacent, so it
-refuses and then says what it did find — which is what prompt rule 5 asks for and is
+refuses and then says what it did find, which is what prompt rule 5 asks for and is
 more useful than a bare refusal. **Those answers scored zero.** The full-volume run
 with the chosen configuration recorded unanswerable correctness at 0.33 and appeared
 to show the system inventing answers at scale. Every one of the three refusals was
@@ -246,7 +246,7 @@ the person created that have **no undeleted row in `Tasks`**. The model wrote
 query with `LEFT JOIN` returns 714 exactly.
 
 The worked examples already contain this question verbatim, written without a join, and
-the model joined anyway — the same lesson as the identity filter. So the schema
+the model joined anyway: the same lesson as the identity filter. So the schema
 description now carries an explicit rule: join `Tasks` only when the question is about
 state or assignment, and use `LEFT JOIN` if it is needed for any other reason.
 
@@ -284,7 +284,7 @@ the expected record appear as the shortlist grows?
 | *What KPI work happened in July 2025?* | absent | rank 9 |
 
 **The re-ranker was ordering well and was not being shown the document.** On the first
-of those the right record went from missing entirely to first place — the shortlist
+of those the right record went from missing entirely to first place: the shortlist
 handed to it was simply too small. `candidates_for_rerank` was 20, and the design
 anticipated exactly this under Phase 9 Step 3, "more candidates before re-ranking".
 
@@ -304,7 +304,7 @@ Flat after 60, and re-ranking cost grows with the shortlist, so 60.
 
 | Measure | 20 candidates | **60 candidates** | Target |
 | --- | --- | --- | --- |
-| Context recall | 0.77 | **0.81** | 0.80 — now met |
+| Context recall | 0.77 | **0.81** | 0.80, now met |
 | Groundedness | 0.97 | 0.91 | 0.90 |
 | Answer correctness | 0.85 | 0.85 | 0.80 |
 | Counting accuracy | 0.88 | 0.88 | 0.85 |
@@ -325,7 +325,7 @@ re-ranker now scores 60 passages per question instead of 20.
 ### The held-out set is the important row
 
 26 questions the system had never been evaluated against, different identities,
-written against 2025–2026 records — the years dense with pasted HTML that the tuning
+written against 2025–2026 records: the years dense with pasted HTML that the tuning
 set contains none of. No decision anywhere in this log was informed by it.
 
 **Four of five measures hold. Recall does not, and misses target: 0.94 → 0.77.**
@@ -370,9 +370,9 @@ none of them needs the 50-minute evaluation.
 | Task chunking | never triggers | Of the 3,000 longest descriptions, zero exceed the chunk threshold after cleaning. The largest is 292 tokens against a 600 limit |
 | **Routing, rules only** | **54/55 = 0.98** | Only "How much is the CEO paid?" misroutes to counting, and the search fallback now covers it |
 | **Routing, model router** | 5/6 on a sample, **76s per question** | Misrouted a mixed-language "is X finished or not?" question to counting, which the rules got right. Slower and, on this evidence, no better |
-| **Judge agreement** | **6/10 — fails** | See `docs/09-judge-check.md`. Four disagreements, three severe, all leniency |
+| **Judge agreement** | **6/10, fails** | See `docs/09-judge-check.md`. Four disagreements, three severe, all leniency |
 
-### context_precision, measured at last — and it needs its ceiling quoted beside it
+### context_precision, measured at last, and it needs its ceiling quoted beside it
 
 Measured 17 August 2026, and **it never needed a run**. The test set records evidence
 per task group, which is what a person can reasonably write down; precision needs it
@@ -393,7 +393,7 @@ computed **retroactively, offline, on all six completed runs, with no GPU**.
 
 **A perfect system scores 0.24 here, not 1.00**, and the raw figure must never be
 quoted without that. Precision is relevant-retrieved over total-retrieved; retrieval
-always returns `final_pieces` — five — however many are actually relevant, and only
+always returns `final_pieces`, five, however many are actually relevant, and only
 1.22 pieces per question are. A question with one evidence piece therefore has a
 ceiling of 0.20 and a flawless system scores 0.20 on it.
 
@@ -438,8 +438,8 @@ it were. On this 8GB laptop:
 | Query rewriting | off | on |
 | Corpus | 6,668 groups, all 2019–2021 | 165,838 groups |
 
-Three of those five push the numbers down, and the fourth — a 4B model judging a 4B
-model's answers — makes every number less trustworthy in both directions. The one
+Three of those five push the numbers down, and the fourth: a 4B model judging a 4B
+model's answers, makes every number less trustworthy in both directions. The one
 result that does not depend on any of this is the privacy pass rate, because it is
 decided by what retrieval returned, not by what any model said about it.
 
@@ -462,12 +462,12 @@ theory was that date filtering removed answers before ranking. Measured directly
 recall is **0.40 with the filter on and 0.30 with it off**, so the filter helps.
 What actually fails is two questions where the right records are never retrieved at
 all, filter or no filter. That is a retrieval problem in a small category, not a
-date problem, and it needs the re-ranker — which cannot be measured on this machine.
+date problem, and it needs the re-ranker, which cannot be measured on this machine.
 
 **Unanswerable questions, correctness 0.00.** Every one of them refused, which is
 the behaviour we want. The judge scored the refusals as wrong answers. Before
 reading this as a failure, check whether the judge is grading "did it refuse" or
-"did it match my expected wording" — `eval/check_judge.py` exists for exactly this,
+"did it match my expected wording", `eval/check_judge.py` exists for exactly this,
 and the design requires that check before trusting any judged number.
 
 ## What each Phase 5 technique contributed
@@ -487,7 +487,7 @@ a time from the baseline. Runs 28 to 38 minutes each.
 | Technique | Switch | Recall | Grounded | Correct | Verdict |
 | --- | --- | --- | --- | --- | --- |
 | Re-ranking **on** | `use_reranking` | **+0.04** | **+0.03** | −0.01 | **Keep on.** The clearest win in the set |
-| Keyword search **off**, dense only | `use_hybrid` | **+0.04** | −0.01 | −0.02 | **Undecided.** See below — it is the most surprising result here |
+| Keyword search **off**, dense only | `use_hybrid` | **+0.04** | −0.01 | −0.02 | **Undecided.** See below: it is the most surprising result here |
 | Question rewriting **on** | `use_query_rewriting` | −0.02 | +0.01 | **−0.05** | **Keep off.** It costs a model call per question and makes answers worse |
 | Surrounding conversation **off** | `use_parent_expansion` | 0.00 | −0.01 | 0.00 | **No measurable effect either way** |
 | Recency weighting at 0.1 | `recency_weight` | 0.00 | 0.00 | −0.02 | **Keep off**, on this corpus |
@@ -498,7 +498,7 @@ a time from the baseline. Runs 28 to 38 minutes each.
 
 Design section 9 treats hybrid search as necessary for Arabic, on the reasoning that
 dense vectors miss exact rare strings. Dense-only retrieval scored **+0.04 recall**
-against the hybrid baseline — the same gain re-ranking produced — while costing 0.02
+against the hybrid baseline, the same gain re-ranking produced, while costing 0.02
 of correctness and 0.01 of groundedness.
 
 The per-category numbers say where it came from, and they are the interesting part:
@@ -513,7 +513,7 @@ The per-category numbers say where it came from, and they are the interesting pa
 **Dense-only and re-ranking improve exactly the same two categories by exactly the
 same amounts.** That is unlikely to be coincidence. The most plausible reading is that
 sparse retrieval is promoting weak lexical matches into the top five, and that
-re-ranking already removes them — in which case the two are one fix found twice, and
+re-ranking already removes them, in which case the two are one fix found twice, and
 combining them gains nothing over re-ranking alone. Re-ranking would then be the one
 to keep, because it costs recall nothing elsewhere and does not throw away exact
 matching that a larger or noisier corpus may need.
@@ -525,7 +525,7 @@ until it has.
 ### Parent expansion changed nothing at all
 
 Not a small effect: zero, in recall, groundedness and correctness, overall and in
-every category. On this corpus that is explicable — 1.11 pieces are produced per task
+every category. On this corpus that is explicable, 1.11 pieces are produced per task
 group, so most pieces have no neighbours to expand into. It will matter when the chat
 export arrives, which is exactly the content it was built for. Left on, because the
 question worth asking is whether it can be dropped for the compute it costs, and step
@@ -550,7 +550,7 @@ Why it is worth its own entry:
 
 - **Groundedness cannot catch it.** Every statement is supported by the cited record.
   The verification pass removes statements the records do not support, and this one is
-  supported — it is just not an answer.
+  supported: it is just not an answer.
 - **The coverage heuristic cannot catch it.** `detect_coverage` reads the answer for
   phrases like "does not contain". This answer contains no hedge, because the model was
   not hedging. It would be classified `full`, correctly, and still be wrong.
@@ -562,7 +562,7 @@ answer recorded as "the records do not contain the reply itself", and every run 
 it 0. So the measurement is honest. What did not exist until now is the diagnosis.
 
 **Not fixed, deliberately.** Three prompt changes are already queued for measurement in
-the second queue — the counting rule, the language rule, and the router — and a fourth
+the second queue, the counting rule, the language rule, and the router, and a fourth
 simultaneous change would leave none of them attributable. A candidate fix is a rule
 distinguishing a record's dates and status from its content, but it should be written
 after the queued changes are measured, and it needs its own run.
@@ -584,5 +584,5 @@ These notes become the most valuable part of the final report.
 | 2026-08-12 | SQLite optimises `COUNT(*)` over a cross join without materialising rows, so a "runaway query" of 16 million rows returns in 0.13 seconds. Testing a timeout needs a query that forces per-row work, not just a large row count. |
 | 2026-08-12 | Gemma-3-12B on an 8 GB machine runs 68 percent on CPU and takes minutes per answer, and one request monopolises the API worker. Correctness work is fine here; every timing number must come from the server in section 16. |
 | 2026-08-12 | Relevance scores from the cross-encoder are around 0.08, not the 0.8 that reads naturally. A recency weight of 0.1 added to a raw score of 0.08 does not nudge the ranking, it replaces it. The tests had used convenient scores near 0.8 and so passed while the behaviour was wrong. Any weight combined with a model's score must be relative to the observed spread, and any test of it must use the magnitudes the model actually produces. |
-| 2026-08-16 | `ollama list` listed `gemma3:12b`, and it was unusable. `ollama show` said "model not found" and every call returned `does not support generate`: a manifest left stale by an older Ollama. Listing a model and being able to call it are different facts, and only the first was ever checked. The probe treats an erroring model as "too slow" and moves on, so the night would have silently run on `gemma3:4b` — the exact caveat the move to the mini was meant to remove — and the Phase 8 comparison, ten hours in, would have refused to start. Preflight now asks every required model to answer a prompt. Same lesson as the re-ranker: a component nobody called is not a working component. |
-| 2026-08-16 | The virtual environment was copied from the laptop with the project folder. It records the absolute path of the interpreter that built it, so on the mini every entry point under `.venv/bin` failed with "no such file or directory" — which reads as a broken project rather than a broken symlink. Copying a project is not moving it; `.venv` has to be rebuilt. |
+| 2026-08-16 | `ollama list` listed `gemma3:12b`, and it was unusable. `ollama show` said "model not found" and every call returned `does not support generate`: a manifest left stale by an older Ollama. Listing a model and being able to call it are different facts, and only the first was ever checked. The probe treats an erroring model as "too slow" and moves on, so the night would have silently run on `gemma3:4b`, the exact caveat the move to the mini was meant to remove, and the Phase 8 comparison, ten hours in, would have refused to start. Preflight now asks every required model to answer a prompt. Same lesson as the re-ranker: a component nobody called is not a working component. |
+| 2026-08-16 | The virtual environment was copied from the laptop with the project folder. It records the absolute path of the interpreter that built it, so on the mini every entry point under `.venv/bin` failed with "no such file or directory", which reads as a broken project rather than a broken symlink. Copying a project is not moving it; `.venv` has to be rebuilt. |

@@ -24,7 +24,7 @@ retrieval:
   # and came back at rank 1 from a 60-candidate one: the re-ranker was ordering well
   # and simply was not being shown the document. Swept over the held-out search and
   # time questions, recall at five pieces goes 0.55 at 20 candidates to 0.64 at 60,
-  # then flat at 100 and 150 — so 60, since re-ranking cost grows with this and the
+  # then flat at 100 and 150, so 60, since re-ranking cost grows with this and the
   # curve stops paying after it.
   #
   # This is a judgement, not a clean win, and the next person deserves the whole of it.
@@ -50,7 +50,7 @@ retrieval:
   # Three, and this was the last experiment the project ran. Three had been rejected
   # earlier because at a 20-candidate shortlist it dropped groundedness below target.
   # That verdict was made before the shortlist was widened to 60, and nobody had
-  # measured the combination — a wide shortlist to find the right record, then few
+  # measured the combination: a wide shortlist to find the right record, then few
   # final pieces so the model is handed less noise to repeat.
   #
   # Measured on both test sets, and it is better or equal on every single measure:
@@ -87,7 +87,7 @@ routing:
   # Whether to ask the model when the rules cannot decide, rather than defaulting to
   # search. Measured over all 55 questions by scripts/check_routing.py: the rules
   # alone route 54 correctly at no cost, the rules plus the model route 51 at 0.58
-  # seconds each. It is worse, not merely more expensive — and the questions it breaks
+  # seconds each. It is worse, not merely more expensive, and the questions it breaks
   # are two of the five time questions, which it sends to the counting path.
   #
   # Off, therefore. It was a True default in src/pipeline.py with no switch here,
@@ -124,7 +124,7 @@ qdrant:
   # taskedin_content, which nothing ever built: the ingestion commands and both
   # experiment queues pass --collection explicitly, so the mismatch stayed invisible
   # until the API was started against real data and reported an empty index while
-  # answering counting questions correctly — counting reads the database, not the
+  # answering counting questions correctly, counting reads the database, not the
   # index, so only the search half was broken and only the health endpoint said so.
   #
   # It now names the full corpus, which is what a served instance should answer from.

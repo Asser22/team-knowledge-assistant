@@ -14,7 +14,7 @@ failures.**
 | 4. Privacy | All privacy tests pass. Filter in one place. Search cannot run unfiltered | **Verified on real data.** Privacy pass rate **1.00 in every run ever taken**; every retrieved piece in the demonstration checked back against the database independently; two identities return disjoint results. Re-verification at full volume is step 17 |
 | 5. Search accuracy | Context recall 0.80 or above. Each technique measured separately | **Met on both test sets: 0.96 tuning, 0.81 held-out.** All six techniques measured one at a time, then two configuration changes measured on top: a 60-candidate shortlist (the re-ranker was being starved) and three final pieces rather than five, which improved every measure on both sets |
 | 6. Counting | Counting accuracy 0.85 or above. All safety tests pass | **Met: 0.90**, up from 0.60. The cause was an ambiguous prompt rule the model was obeying, fixed in the rule and again deterministically in `src/sql/identity_filter.py`. One question remains, off by 13 of 714, diagnosed as an inner join dropping task groups with no live assignment |
-| 7. Grounding | Groundedness 0.90 or above. Citations on every answer | **Met on both: 0.92 tuning, 0.93 held-out.** A scoring bug was found and corrected along the way, in the direction that had been flattering the system — see `docs/00-report.md` section 3 |
+| 7. Grounding | Groundedness 0.90 or above. Citations on every answer | **Met on both: 0.92 tuning, 0.93 held-out.** A scoring bug was found and corrected along the way, in the direction that had been flattering the system, see `docs/00-report.md` section 3 |
 | 8. Model comparison | Two or more models compared identically. Decision recorded with numbers | **Complete, including Step 4.** `gemma3:12b` over Fanar-1-9B on groundedness 0.94 against 0.79. Ten answers from each read side by side: Fanar answered four of ten Arabic questions in English or bilingually, which is the worst failure mode for this use and is not captured by any metric here |
 | 9. Full data | All targets met on full data. Privacy re-verified | **Met. All five targets hold at 165,838 task groups**, and hold again on 26 held-out questions the system was never tuned on. Privacy re-verified at full volume as its own step |
 | 10. Demonstration | Demonstration prepared. Results summary written. Limits stated | **Done.** `scripts/demo_poc.py` runs end to end on the full corpus, `docs/14-results-summary.md` is generated from the shipped configuration's run, and `docs/00-report.md` states every limit and open question with its verdict |
@@ -27,7 +27,7 @@ check failed at 6 of 10 with a 4B judge, every disagreement too lenient. **Re-ru
 instrument.
 
 Two limits on how far to carry that. Nine answers is a small sample, and it checks the
-judge against one run. And it has not been shown to agree on hard cases — the one
+judge against one run. And it has not been shown to agree on hard cases: the one
 category where scoring went wrong at full volume turned out not to be the judge at all
 but a marker list in our own code, which is a reminder that "the judge passes" is not
 the same as "every number is right".
@@ -46,14 +46,13 @@ judge, so phases 4, 5 and 6 stand on their own.
 
 ## Phase 0 gate, section 6.3
 
-- [x] You can state the permission rule in terms of actual field names —
-      `TaskGroups.TaskGroupCreatorId`, or `Tasks.AssigneeId` on an undeleted task in
+- [x] You can state the permission rule in terms of actual field names, `TaskGroups.TaskGroupCreatorId`, or `Tasks.AssigneeId` on an undeleted task in
       the group. Reporters (`TaskGroupReporters.ReporterId`) exist as a third role
       and are excluded pending a decision
-- [x] You can link a chat message to its task in code — `TaskGroupId` on
+- [x] You can link a chat message to its task in code, `TaskGroupId` on
       `Tasks.StateReason` and `TaskGroupTodoList`. For real chat, `TaskGroupChatId`
       is the key the Firebase export will join on
-- [x] ~~You have read at least 30 real chat threads yourself~~ — **out of scope.**
+- [x] ~~You have read at least 30 real chat threads yourself~~, **out of scope.**
       The POC answers from task records only; chat and voice are excluded by decision,
       not deferred. This criterion was written for a system that included chat.
 
@@ -64,15 +63,15 @@ it is not how people write to each other.
 
 ## Phase 1 gate, section 7.4
 
-- [x] At least 50 questions exist — 55
+- [x] At least 50 questions exist, 55
 - [x] Every question has a verified correct answer, read from the record it comes from
 - [x] Every search question has evidence identifiers
-- [x] At least 5 privacy tests exist with two distinct identities — 5, using 9001 and
+- [x] At least 5 privacy tests exist with two distinct identities, 5, using 9001 and
       9002, each naming the exact task groups that must not be returned. That those
       identities cannot see them was confirmed by query, not assumed
-- [x] At least 8 counting questions have verified numbers — 10, each with a
+- [x] At least 8 counting questions have verified numbers, 10, each with a
       `verification_query` so the expected number can be re-derived
-- [x] The majority of questions are in Arabic or mixed language — 37 of 55
+- [x] The majority of questions are in Arabic or mixed language, 37 of 55
 
 `python eval/validate_testset.py` checks all six mechanically.
 
@@ -100,7 +99,7 @@ This is a blocking phase. Do not proceed with any failing privacy test.
 
 ## Phase 6 gate, section 12.2
 
-- [ ] Counting accuracy at 0.85 or above — **measured at 0.60.** Recall on the
+- [ ] Counting accuracy at 0.85 or above, **measured at 0.60.** Recall on the
       counting path is 1.00, so the records are always found; three of the four
       failures add an identity condition the permission scope already covers, and
       every wrong count is too small rather than too large

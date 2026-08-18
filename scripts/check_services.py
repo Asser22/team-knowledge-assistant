@@ -63,7 +63,7 @@ def answers_a_prompt(model: str) -> str | None:
     have failed one question at a time, in every run, for hours.
 
     So each required model is asked to answer something. It is the same distinction
-    the project makes everywhere else — a number nobody checked is not a result, and a
+    the project makes everywhere else: a number nobody checked is not a result, and a
     model nobody called is not a working model.
     """
     from src.generate import llm
@@ -98,7 +98,7 @@ def check_ollama() -> tuple[str, str]:
     broken = {m: reason for m in REQUIRED_MODELS if (reason := answers_a_prompt(m))}
     if broken:
         return FAIL, "\n         ".join(
-            [f"listed but will not answer: {model} — {reason}" for model, reason in broken.items()]
+            [f"listed but will not answer: {model}, {reason}" for model, reason in broken.items()]
             + [f"Re-pull it: ollama rm {next(iter(broken))} && ollama pull {next(iter(broken))}"]
         )
 
@@ -132,7 +132,7 @@ def check_comparison_models() -> tuple[str, str]:
     broken = {m: reason for m in wanted if (reason := answers_a_prompt(m))}
     if broken:
         return FAIL, "\n         ".join(
-            f"step 15 would compare {model}, which will not answer — {reason}"
+            f"step 15 would compare {model}, which will not answer, {reason}"
             for model, reason in broken.items()
         )
 
@@ -184,7 +184,7 @@ def check_database() -> tuple[str, str]:
     if groups == 0:
         return FAIL, "data/taskedin.db has no task groups, so every run would score zero"
     size_gb = database.stat().st_size / 1e9
-    return PASS, f"{groups:,} task groups and {tasks:,} tasks in {size_gb:.2f}GB"
+    return PASS, f"{groups:} task groups and {tasks:} tasks in {size_gb:.2f}GB"
 
 
 def check_testset() -> tuple[str, str]:

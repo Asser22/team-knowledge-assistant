@@ -82,14 +82,14 @@ def correctness(question: str, expected: str, actual: str) -> float:
 
 
 # Arabic agrees its verb with the gender of the noun that follows, so a refusal is
-# "لا توجد معلومات" but "لا يوجد إجابة" — same statement, different letter. A literal
+# "لا توجد معلومات" but "لا يوجد إجابة", same statement, different letter. A literal
 # list of phrases caught the first and missed the second, and scored two correct
 # refusals at full volume as wrong. That is the third time a marker list here has been
 # wrong because a real phrasing was missing from it, so this is a pattern rather than
 # a list: the verb stem varies, the negation does not.
 #
 # Every alternative below appears in output the model actually produced. The cost of a
-# missing one is not a small error — an unanswerable question is scored 0 or 1 with
+# missing one is not a small error: an unanswerable question is scored 0 or 1 with
 # nothing in between, so one missing phrasing is a whole question scored backwards.
 REFUSAL = re.compile(
     "|".join(

@@ -23,10 +23,10 @@ The privacy target has no tolerance. It is a blocking measure, not a number to o
 | Search questions in Egyptian dialect | 0.97 | 0.94 | 0.97 |
 | Search questions in English | 0.81 | 0.88 | 1.00 |
 | Search questions mixing both languages | 1.00 | 0.90 | 1.00 |
-| Counting questions | — | — | 1.00 |
+| Counting questions |, |, | 1.00 |
 | Time period questions | 0.90 | 0.68 | 0.90 |
-| Privacy tests | — | — | 1.00 |
-| Questions the data cannot answer | 1.00 | — | 1.00 |
+| Privacy tests |, |, | 1.00 |
+| Questions the data cannot answer | 1.00 |, | 1.00 |
 
 A dash means the measure does not apply to that category, not that it scored zero. Counting questions have no evidence records to find, and a privacy test passes by returning nothing at all.
 
@@ -77,6 +77,6 @@ Voice processing, sizing for the full company, and the three remaining AI system
 
 ## Evidence behind this page
 
-- `docs/08-results-log.md` — every run from baseline to final, with what changed
-- `eval/results/` — the recorded result of each run, including this one
-- `docs/10-phase-checklist.md` — every phase gate and its state
+- `docs/08-results-log.md`: every run from baseline to final, with what changed
+- `eval/results/`: the recorded result of each run, including this one
+- `docs/10-phase-checklist.md`: every phase gate and its state

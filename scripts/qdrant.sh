@@ -38,7 +38,7 @@ start() {
 
   # When launchd owns Qdrant, ask launchd. Starting a second copy here would race the
   # one launchd is already spawning, and whichever loses the bind on 6333 exits with
-  # EX_CONFIG — which reads as a configuration error rather than as two processes
+  # EX_CONFIG, which reads as a configuration error rather than as two processes
   # wanting the same port.
   if [ -f "$AGENT" ]; then
     launchctl kickstart -k "gui/$(id -u)/com.taskedin.qdrant" 2>/dev/null \

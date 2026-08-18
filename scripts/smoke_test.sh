@@ -7,7 +7,7 @@
 # The overnight queue's own gates check that the services are up and that the models
 # load. They do not check that a question can travel from the test set through
 # routing, retrieval, permission filtering, generation and judging and come back
-# scored — and that is the path that breaks when a package version changes underneath
+# scored, and that is the path that breaks when a package version changes underneath
 # the project, which is exactly what happens when it moves to a new machine.
 #
 # So this indexes a small slice into a scratch collection and runs a five-question

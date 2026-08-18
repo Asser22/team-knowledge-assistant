@@ -44,7 +44,7 @@ _COMMENT_PATTERN = re.compile(r"(--[^\n]*|/\*.*?\*/)", re.DOTALL)
 # A model told not to write user filtering sometimes writes it anyway, leaving a
 # placeholder where the identity would go: "WHERE TaskGroupCreatorId = [user_id]".
 # Two real counting questions failed this way. The database rejected them, which is
-# the lucky outcome — a placeholder that happened to name a real column would have
+# the lucky outcome: a placeholder that happened to name a real column would have
 # executed and answered a different question than the one asked. Identity is
 # substituted by src/permissions/filter.py and never written by the model, so any
 # placeholder left in a generated statement means the statement is wrong.
@@ -59,7 +59,7 @@ _UNFILLED_PLACEHOLDER = re.compile(
 )
 
 # Literals are removed before the placeholder check so that content merely shaped
-# like a placeholder — a title matching '%[draft]%' — is not mistaken for one.
+# like a placeholder, a title matching '%[draft]%', is not mistaken for one.
 _STRING_LITERAL = re.compile(r"'(?:[^']|'')*'")
 
 

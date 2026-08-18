@@ -20,7 +20,7 @@ loaded, and once with the language model resident.
 The second is the one that matters. An evaluation run holds the language model, the
 embedding model and the re-ranker at the same time, so a re-ranker that passes on an
 idle machine and fails under that load would produce a whole night of plausible,
-wrong re-ranking results — which is exactly what happened on the laptop.
+wrong re-ranking results, which is exactly what happened on the laptop.
 
 Exit code 0 means the re-ranker can be trusted on this machine, under the load it
 was tested with.

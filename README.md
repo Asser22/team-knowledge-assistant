@@ -60,7 +60,7 @@ Two structural rules from the plan:
 
 ## Getting started
 
-**Python 3.11 or later is required** — the code uses `datetime.UTC`, which does not
+**Python 3.11 or later is required**: the code uses `datetime.UTC`, which does not
 exist before it. On a Mac, `python3` is often still 3.9, and the failure is an
 `ImportError` on an unrelated-looking line rather than anything about the version.
 
@@ -83,7 +83,7 @@ is not installed.
 ## Current state
 
 Measured 18 August 2026 on **all 165,838 live task groups**, with the model the design
-specifies. **Every target is met on both test sets** — the one it was tuned on, and 26
+specifies. **Every target is met on both test sets**: the one it was tuned on, and 26
 held-out questions on later records with different identities that no decision in the
 project was informed by.
 
@@ -138,7 +138,7 @@ works, what data it works on, how it is configured, how to run it, what it measu
 and what is left.
 
 **The first four are the ones that make the system make sense.** About two hours.
-Everything after 09 is reference — read it when you need it.
+Everything after 09 is reference, read it when you need it.
 
 | | File | What it is for | Time |
 | --- | --- | --- | --- |
@@ -156,15 +156,46 @@ Everything after 09 is reference — read it when you need it.
 | 11 | [what is left](docs/11-plan-to-ready.md) | The remaining work, each item costed in hours, and what is blocked on whom | 20 min |
 | 12 | [operations](docs/12-operations.md) | Scheduled updates, backups, monitoring, log retention, and the security controls still needed before real employees use it | 15 min |
 | 13 | [troubleshooting](docs/13-troubleshooting.md) | Every symptom mapped to the file or switch that owns it | reference |
-| 14 | [results summary](docs/14-results-summary.md) | The Phase 10 one-page summary: every metric against its target, by category, with the limits stated. **Generated** by `make summarise` (or `bash scripts/build_summary.sh`), not written by hand — so edit the results log, not this page. Two spots are marked for a human to fill in | 5 min |
+| 14 | [results summary](docs/14-results-summary.md) | The Phase 10 one-page summary: every metric against its target, by category, with the limits stated. **Generated** by `make summarise` (or `bash scripts/build_summary.sh`), not written by hand, so edit the results log, not this page. Two spots are marked for a human to fill in | 5 min |
 
 If you only have twenty minutes before meeting somebody about this, read 01, then
 the results table in 08.
 
-`docs/local/` holds notes tied to one particular machine — moving the project
+`docs/local/` holds notes tied to one particular machine, moving the project
 between them, and the overnight experiment queue. They are excluded from source
 control because they are operational notes about a laptop and a Mac mini rather than
 anything about the system, and a reader would spend time on them for nothing.
+
+## What is not in this repository
+
+Sample data is covered by a signed non-disclosure agreement, so the boundary is drawn
+in the file tree rather than in a warning somebody has to remember.
+
+| Excluded | Why |
+| --- | --- |
+| `data/` | The SQL dump, the database, request logs, demonstration output |
+| `eval/testset.json`, `eval/testset-recent.json` | The two real test sets. Their questions and verified answers quote real task records |
+| `eval/results/*.json` | Every run's stored answers |
+| `qdrant_storage/` | The built index is the data in another shape |
+| `docs/local/` | Notes tied to one machine |
+| `*.pdf` | The design document and implementation plan |
+
+**Every Arabic string in this repository is invented.** The fixtures, the worked
+examples and the test questions were written to exercise dialect, mixed script and
+Arabic date handling; none is a real task record. Identity numbers and record ids in
+tests and documentation are synthetic. Verify with:
+
+```bash
+git ls-files | xargs grep -l $'[\u0600-\u06ff]'
+```
+
+What remains committed is the whole method: the Phase 1 gate criteria and the script
+enforcing them, a skeleton generator that builds a test set from a database,
+`eval/testset.example.json` for the shape, and `eval/testset.fixtures.json`, which runs
+the entire evaluation harness against synthetic fixtures. Neither committed set meets
+the Phase 1 gate, and neither is meant to: that gate needs answers read out of real
+records, which is exactly the part that cannot be shared. Point the harness at a real
+database and it produces a real test set.
 
 ## Handling data
 

@@ -21,7 +21,7 @@ venv/
 
 # Qdrant local storage. An index built from the sample data contains the sample
 # data, so the pattern has to cover anything derived from it and not just the one
-# folder the compose file happens to mount — a storage folder moved aside during an
+# folder the compose file happens to mount. A storage folder moved aside during an
 # upgrade is exactly as confidential as the one in use.
 qdrant_storage*/
 .qdrant-initialized

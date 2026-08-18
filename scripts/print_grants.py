@@ -8,7 +8,7 @@ first, but that is the second line of defence; the first is an account that phys
 cannot modify anything and cannot read outside the allow list.
 
 This is generated rather than written down because the written-down version was wrong.
-It granted SELECT on `tasks` and `task_assignees` — the schema the design assumed
+It granted SELECT on `tasks` and `task_assignees`: the schema the design assumed
 before Phase 0, tables that do not exist in the real database. An account created from
 it would have had no access to anything the system actually reads, and the failure
 would have appeared as an empty answer rather than as a permission error.

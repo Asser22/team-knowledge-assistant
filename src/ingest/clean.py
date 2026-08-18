@@ -60,7 +60,7 @@ def strip_html(text: str) -> str:
     """Remove markup an editor added, keeping the text and its line structure.
 
     The design document says to keep the original so a citation shows exactly what
-    was written. Markup is not what a person wrote — the editor added it — so
+    was written. Markup is not what a person wrote, the editor added it, so
     removing it makes the citation closer to their words, not further from them.
     """
     if "<" not in text and "&" not in text and "{" not in text:

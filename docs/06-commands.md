@@ -26,7 +26,7 @@ colima start                  # only if Docker Desktop is not installed
 The native binary is preferred on a development machine: Docker Desktop puts Qdrant
 in a virtual machine that claims several gigabytes, which on a 16GB machine is memory
 the language model and the re-ranker need. `docker-compose.yml` stays because the
-TaskedIn server will use it. Storage is `qdrant_storage/` in both cases — a folder
+TaskedIn server will use it. Storage is `qdrant_storage/` in both cases: a folder
 written by one Qdrant version may refuse to open under an older one, so rebuild the
 index rather than copying the folder between machines.
 
@@ -51,7 +51,7 @@ bash scripts/smoke_test.sh           # one question of every kind, end to end
 `check_setup` is the gate before a phase. `check_services` is the gate before an
 unattended run: services up, models on disk, data present, disk space, and whether
 the machine is going to fall asleep. `smoke_test.sh` is the one that catches a
-package version changing underneath the project — it indexes 400 groups into a
+package version changing underneath the project: it indexes 400 groups into a
 scratch collection, runs a search, counting, privacy, unanswerable and time question
 through the whole pipeline, and deletes everything it made.
 
@@ -92,7 +92,7 @@ python eval/validate_testset.py --database data/taskedin.db
 the Phase 1 composition rules, it confirms every asker can actually see the evidence
 their question depends on, and that the privacy questions name tasks the asker really
 cannot see. Both mistakes are easy to make by hand and neither shows up as an error
-when the evaluation runs — the first reads as a retrieval failure, and the second
+when the evaluation runs: the first reads as a retrieval failure, and the second
 reports the privacy filter working when nothing was ever withheld.
 
 ## Ingestion
@@ -267,7 +267,7 @@ does not swap the judge between candidates, so every candidate is marked by the 
 yardstick.
 
 Fanar is QCRI's Arabic-first model, which is the point of the comparison. It is not
-in the Ollama library, so it comes from the Hugging Face GGUF build at Q4_K_M — the
+in the Ollama library, so it comes from the Hugging Face GGUF build at Q4_K_M, the
 same quantisation class as `gemma3:12b`, so what is compared is the models rather
 than the quantisations.
 
@@ -371,8 +371,7 @@ bash scripts/build_summary.sh  # rebuild the summary on its own
 
 To run the API against the real data on this machine, all three matter. Without the
 collection the API searches an empty index and answers everything with "I found
-nothing", which looks like a broken system rather than a misconfigured one —
-`/health` reports the collection as `empty` rather than `ok` for exactly that case.
+nothing", which looks like a broken system rather than a misconfigured one, `/health` reports the collection as `empty` rather than `ok` for exactly that case.
 
 ```bash
 TASKEDIN_DEV_AUTH=1 \
@@ -388,13 +387,13 @@ curl -s localhost:8000/ask -H 'x-taskedin-dev-user: 9001' \
 
 The identity header is `x-taskedin-dev-user` and only works with `TASKEDIN_DEV_AUTH`
 set. `TASKEDIN_MODEL` moves generation, SQL writing and judging onto one model
-without editing `config.yaml`, which records what the server runs — the 12B model
+without editing `config.yaml`, which records what the server runs: the 12B model
 takes over ten minutes per answer on a small machine.
 
 ## Measuring one thing without an evaluation run
 
 A full run is fifty minutes and touches retrieval, generation and judging. When the
-change can only affect one of those, that is the wrong instrument — slow enough that
+change can only affect one of those, that is the wrong instrument, slow enough that
 you stop iterating.
 
 ```bash
@@ -423,16 +422,19 @@ Each corrected file keeps its original figures under a `rescored` key. Results a
 never overwritten here, so a run whose numbers were quoted somewhere stays
 reconcilable with what was quoted.
 
-## The two experiment queues
+## The experiment queue
 
 ```bash
-bash scripts/overnight.sh          # queue one: the Phase 5 single-variable experiments
+bash scripts/overnight.sh          # the Phase 5 single-variable experiments
 bash scripts/overnight.sh --resume # continue after an interruption
-bash scripts/phase2.sh             # queue two: waits for queue one, then the fixes
-bash scripts/install_services.sh   # hand both to launchd so neither needs a shell
+bash scripts/install_services.sh   # hand Qdrant and the queue to launchd
 ```
 
-Queue two sleeps until queue one writes `logs/queue-finished.txt`. Two evaluations must
-not overlap: each holds the language model, BGE-M3 and the re-ranker at once, and the
-memory pressure of running two is what made the re-ranker return silently wrong scores
-on the laptop.
+Each step logs to `logs/NN-name.log` and appends a line to `logs/summary.txt`, so a
+night that ran unattended is read from one file. A step declares what it needs and is
+skipped if that failed, so a broken index costs the runs that needed it rather than the
+night.
+
+Two evaluations must not overlap: each holds the language model, BGE-M3 and the
+re-ranker at once, and that memory pressure is what made the re-ranker return silently
+wrong scores on the 8GB machine.

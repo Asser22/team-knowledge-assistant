@@ -91,7 +91,7 @@ python -m scripts.print_grants --dialect mssql # SQL Server
 ```
 
 It reads `sql.allowed_tables` from `config.yaml`, so the grants and the allow list
-cannot drift apart again — a query that somehow gets past the allow list still
+cannot drift apart again: a query that somehow gets past the allow list still
 cannot read anything else, because the account has no rights to it.
 
 Put the connection string in `.env` as `TASKEDIN_DB_URL`.

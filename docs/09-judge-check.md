@@ -1,12 +1,12 @@
 # The judge check, Phase 3 Step 4
 
-## The 12B judge passes. Run 17 August 2026 — this supersedes everything below
+## The 12B judge passes. Run 17 August 2026: this supersedes everything below
 
 Against `eval/results/2026-08-17-mini-baseline.json`, ten answers sampled with seed 0,
 judged by `gemma3:12b`. One was skipped, so nine were scored.
 
 **Agreement: 9 of 9.** The session printed 8 of 9 because one keystroke was corrected
-immediately afterwards — on q026 the scorer entered 1 and meant 0, which is the score
+immediately afterwards, on q026 the scorer entered 1 and meant 0, which is the score
 the judge gave. Recorded honestly here because it is the difference between "passes"
 and "passes with one disagreement", and the raw session output says the latter.
 
@@ -28,13 +28,13 @@ caveat was never decoration: with a 4B judge the real correctness was known to b
 *lower* than recorded, and by an unknown amount.
 
 Two limits on how far to carry it. Nine answers is a small sample, and it checks the
-judge against **one** run — if a later configuration changes the answers materially,
+judge against **one** run, if a later configuration changes the answers materially,
 the check is worth repeating on the run being quoted. And a judge that agrees on nine
 straightforward cases has not been shown to agree on hard ones.
 
 ### The judge caught two real defects, and was right both times
 
-Worth recording, because on 16 August the failures ran the other way — the judge
+Worth recording, because on 16 August the failures ran the other way: the judge
 scoring wrong answers as correct.
 
 - **q026**, "what is the last update on the mismon landing page?" The records do not
@@ -43,7 +43,7 @@ scoring wrong answers as correct.
   though it were the update**. The judge scored it 0. That is a distinct failure from
   inventing content: reading a record's metadata as an answer to a question the record
   does not answer. It is not covered by any test.
-- **q027**, "is the 3d max render finished or not?" — a search question that came back
+- **q027**, "is the 3d max render finished or not?": a search question that came back
   as `7890` with a SQL criteria line attached. Scored 0. This is the model router
   misrouting to the counting path, which is now measured at 51/55 against the rules'
   54/55 and switched off in `config.yaml`. The same question appeared in the 16 August
@@ -102,7 +102,7 @@ not for resemblance. A 4B model appears to be reading them for resemblance.
 
 One caution. The judge prompt was recently changed to say that when the correct
 answer states the records do not contain the information, a refusal is correct. That
-fixed a real failure — three refusals had been scored wrong. But **q032 suggests it
+fixed a real failure: three refusals had been scored wrong. But **q032 suggests it
 may have over-corrected**: the system refused, the records did contain the answer,
 and the judge still scored 1.0. The rule as written does not apply there, so the
 model is over-applying it. Before concluding the prompt is wrong, re-run this check
@@ -129,7 +129,7 @@ the answers.
    **Both halves are now closed.** `routing_accuracy` is a reported metric, and
    `scripts/check_routing.py` measures the router over all 55 questions in seconds
    rather than through hour-long pipeline runs. It found that the model router is
-   worse than the rules alone — 51/55 against 54/55 — and that **q027 is one of the
+   worse than the rules alone, 51/55 against 54/55, and that **q027 is one of the
    questions it breaks and the rules get right.** So this bug had a general cause, and
    the one-example patch would have been the wrong fix.
 
@@ -139,7 +139,7 @@ the answers.
    correctness number from any run.
    `python eval/check_judge.py --results eval/results/2026-08-17-mini-baseline.json`.
 2. If a 12B judge also disagrees more than three times in ten, the judge prompt needs
-   work — start with the refusal rule and q032. Add q055 to the list to check: two
+   work, start with the refusal rule and q032. Add q055 to the list to check: two
    near-identical correct refusals scored 1.0 and 0.0 across the two mini runs, and
    the one that scored 0.0 was the one carrying citations.
 3. ~~Add routing accuracy to the metrics.~~ **Done.** Reported in every results file

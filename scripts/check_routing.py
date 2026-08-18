@@ -9,7 +9,7 @@ the rules got right, which is the worst of both: slower and less accurate.
 
 That question does not need a full evaluation run to answer. Routing is one decision
 per question, decided before retrieval and before generation, so it can be measured on
-its own in minutes rather than in the hour an evaluation costs — which is habit one in
+its own in minutes rather than in the hour an evaluation costs, which is habit one in
 docs/local/mac-mini-handoff.md, measure the layer rather than the pipeline.
 
 Both settings are run over the same 55 questions and the disagreements are printed,
@@ -55,7 +55,7 @@ def report(label: str, total: int, correct: int, seconds: float, wrong: list) ->
     print(f"  {correct}/{total} routed correctly ({correct / total:.2f})")
     print(f"  {seconds:.1f}s for {total} questions, {seconds / total:.2f}s each")
     for question_id, question, expected, actual in wrong:
-        print(f"    {question_id}: wanted {expected}, got {actual} — {question[:60]}")
+        print(f"    {question_id}: wanted {expected}, got {actual}, {question[:60]}")
 
 
 def main() -> int:

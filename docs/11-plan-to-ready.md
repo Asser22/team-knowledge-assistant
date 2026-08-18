@@ -1,6 +1,6 @@
 # What is left to do before the POC is ready
 
-Rewritten 18 August 2026, after both experiment queues finished — 34 steps, no
+Rewritten 18 August 2026, after both experiment queues finished, 34 steps, no
 failures. Every duration below is either **measured on the mini** or marked
 **estimated**.
 
@@ -11,7 +11,7 @@ numbers. This file is only about what remains.
 
 ## 1. The verdict, in one paragraph
 
-**Every target is met on both test sets** — the 55 questions the system was tuned on
+**Every target is met on both test sets**: the 55 questions the system was tuned on
 and 26 held-out questions on later records with different identities that informed no
 decision here. Tuning set: recall 0.96, groundedness 0.92, correctness 0.98, counting
 1.00, privacy 1.00. Held-out: 0.81, 0.93, 0.85, 0.88, 1.00. Four experiment queues, 44
@@ -42,14 +42,14 @@ Three things that table hides and are worth saying out loud:
 
 - **The jump from 0.75 to 0.91 was the machine, not the system.** Nothing in the
   pipeline changed between those two runs.
-- **Full volume with the old configuration missed two targets** — recall 0.79 and
+- **Full volume with the old configuration missed two targets**, recall 0.79 and
   groundedness 0.85. The fixes are what carry it at scale, not the slice being easy.
 - **`context_precision` was measured for the first time**, having read "not measured"
   since the project began. 0.24 at five pieces, 0.40 at three.
 
 ---
 
-## 2. Built but never run — all of it now run
+## 2. Built but never run, all of it now run
 
 Every one of these was a place nobody had checked, and between them they found the
 language defect, the refusal-scoring bug and a configured collection that did not
@@ -107,8 +107,8 @@ iterable at all.
 
 | # | What | Blocked by | Effort |
 | --- | --- | --- | --- |
-| 3.2a | **Firebase chat ingestion** | The export has not arrived. `FirebaseChatSource.chat_for_tasks` raises `NotImplementedError` on purpose rather than guessing the layout | **1–2 days** once the export exists (estimated). The pipeline door already exists; this is the source behind it |
-| 3.2b | **Attachment contents** | Nothing. The splitter is written and tested, but nothing calls it | **2–4 hours** (estimated). Section 20 asks whether spreadsheet contents need answering from — that is a decision, not code |
+| 3.2a | ~~Firebase chat ingestion~~ | **Out of scope.** Task records only; the stub was deleted | n/a |
+| 3.2b | **Attachment contents** | Nothing. The splitter is written and tested, but nothing calls it | **2–4 hours** (estimated). Section 20 asks whether spreadsheet contents need answering from: that is a decision, not code |
 | 3.2c | ~~Conversation history survives restart~~ | **Done.** SQLite-backed, keyed by user and conversation, bounded, and a write failure cannot take an answer down with it |
 | 3.2d | ~~Piece-level evidence in the test set~~ | **Done.** `context_precision` is measured for the first time: 0.24 at five pieces, **0.40 at three** |
 
@@ -138,8 +138,8 @@ Answered on the mini, and it overrides everything the laptop implied. Recall 0.9
 a reason to turn it off. **Keep it.**
 
 The laptop could not measure this at all: under memory pressure the re-ranker
-returned silently wrong scores — the English filler "The quick brown fox…"
-outranking an exact Arabic match — with no exception raised, just a Metal
+returned silently wrong scores: the English filler "The quick brown fox…"
+outranking an exact Arabic match, with no exception raised, just a Metal
 `kIOGPUCommandBufferCallbackErrorOutOfMemory` on stderr. `scripts/check_reranker.py`
 now gates it, twice, once idle and once under the night's real load.
 
@@ -156,7 +156,7 @@ Recall 0.40, and 0.60 with re-ranking. Two theories were wrong and one is right:
 
 ### 4.3 Counting: the SQL path finds the records and then over-restricts them
 
-Counting recall is 1.00 — the right records are always found. Accuracy is 0.60
+Counting recall is 1.00: the right records are always found. Accuracy is 0.60
 because three of the four failures add an identity condition the permission scope
 already covers, and one has its query rejected and falls back to search. Every wrong
 count is **too small**, never too large. Section 3.1a has the fix.
@@ -176,7 +176,7 @@ Everything measurable has been measured: three queues, 42 steps, no failures, pl
 judge check, the generalisation run and the API verification. What remains is in four
 groups, and the first is now a real engineering task rather than a formality.
 
-### The one measured weakness — retrieval on dense recent data
+### The one measured weakness, retrieval on dense recent data
 
 Held-out recall is 0.77 against a 0.80 target, and the entire time-questions category
 scores 0.00. The cause is density, not dates: 1,188 task groups fall inside a single
@@ -194,7 +194,7 @@ Two directions, neither tried, neither claimed:
 **This should be settled before anyone relies on the search path for recent work**,
 which is most work.
 
-### Needs a person at the machine — about 35 minutes
+### Needs a person at the machine, about 35 minutes
 
 | # | What | Why it cannot be automated |
 | --- | --- | --- |
@@ -210,7 +210,7 @@ which is most work.
 ### Out of scope, so not waiting on anything
 
 - **Firebase chat and voice recordings.** Excluded from the POC by decision on
-  18 August. `FirebaseChatSource` stays as an unimplemented door for a later phase.
+  18 August. The unimplemented source stub was deleted with the rest of the dead code.
 - **Reading 30 real chat threads**, the Phase 0 criterion. It was written for a system
   that included chat; this one does not.
 
@@ -218,7 +218,7 @@ which is most work.
 
 ## 5a. So how many hours are left?
 
-**One engineering task of unknown size** — retrieval on dense recent data, where the
+**One engineering task of unknown size**, retrieval on dense recent data, where the
 first experiment is an hour and the answer may be a design decision rather than a
 parameter. Then **35 minutes of reading** that no queue can do, and three decisions.
 
@@ -230,7 +230,7 @@ Everything else is done.
 
 **93% of task groups share a title with another one.** 165,838 groups, 14,394
 distinct titles; the most common single title appears 7,321 times. These are
-recurring operational tasks — the same work raised daily, weekly or monthly.
+recurring operational tasks: the same work raised daily, weekly or monthly.
 
 The design document does not anticipate this, and it changes what good retrieval
 means. A question matching a recurring title has thousands of near-identical
@@ -239,11 +239,11 @@ nothing.
 
 This needs a decision, not just a parameter:
 
-- **Option A — recency weighting.** Already implemented, off by default. Cheapest.
+- **Option A, recency weighting.** Already implemented, off by default. Cheapest.
   Step 14 of the queue measures it. Right when the person means "the latest one".
-- **Option B — collapse duplicates at retrieval.** Return one representative per
+- **Option B, collapse duplicates at retrieval.** Return one representative per
   recurring title plus a count. Not implemented. **1–2 days** (estimated).
-- **Option C — treat these as counting questions.** The router already sends "how
+- **Option C, treat these as counting questions.** The router already sends "how
   many times did we do X" to SQL, which is exactly right for this data shape. Costs
   nothing; worth stating explicitly as a design strength.
 
@@ -304,7 +304,7 @@ wrong with them.
 ## 10. Housekeeping
 
 The `docs/` files are numbered in reading order; the README carries the table. If you
-add one, number it and add the row — an unnumbered doc will not get read.
+add one, number it and add the row: an unnumbered doc will not get read.
 
 Commit before starting any experiment, so that a bad one can be undone without losing
 the fixes. The pre-commit hook blocks anything staged under `data/`, which is where

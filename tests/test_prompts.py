@@ -1,7 +1,7 @@
 """Tests for the prompt templates, Appendix C.
 
 Prompts are content rather than logic, so there is not much to assert about what they
-say. But a template with a mistyped placeholder — `{contex}` for `{context}` — imports
+say. But a template with a mistyped placeholder, `{contex}` for `{context}`, imports
 perfectly and fails only when a real question is asked, which is the worst time to
 find out. These tests make that a test failure instead.
 

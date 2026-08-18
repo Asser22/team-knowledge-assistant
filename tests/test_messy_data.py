@@ -4,7 +4,7 @@ Every case here was confirmed against the code's real behaviour before the fix, 
 imagined. They fall into two groups, and the second is the dangerous one:
 
 Loud failures stop the run and get investigated. A numeric id column, an empty
-closed_at cell, a Firebase timestamp object — each of these rejected every record.
+closed_at cell, a Firebase timestamp object: each of these rejected every record.
 
 Silent failures are worse. An Excel date serial read as a Unix timestamp lands in
 1970: nothing errors, no record is rejected, and every date question is simply wrong
