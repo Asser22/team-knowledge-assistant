@@ -24,7 +24,7 @@ TEMPLATES = {
     "QUESTION_REWRITING": {"history", "question"},
     "ROUTER": {"question"},
     "CONTEXT_DESCRIPTION": {"task_title", "source_type", "date", "participants"},
-    "SQL_GENERATION": {"schema_description", "worked_examples", "question"},
+    "SQL_GENERATION": {"schema_description", "worked_examples", "question", "today"},
     "GROUNDEDNESS_VERIFICATION": {"context", "answer"},
 }
 

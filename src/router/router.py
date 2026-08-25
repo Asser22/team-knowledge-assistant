@@ -33,6 +33,34 @@ _COUNTING_PATTERNS = [
     re.compile(r"\bمتوسط\b"),
 ]
 
+# Questions whose answer is a field in the database rather than a sentence in a
+# description. Version 1.0 section 5 names this case directly: "what is the status of
+# this task" and "list my open tasks" are answered better by a query than by searching
+# text. Only the counting half of that was ever implemented.
+#
+# Every pattern here was added after a real question failed. Asked for the title of a
+# specific task, the system searched 290,903 pieces of prose for a number, found
+# unrelated records, and said it did not know, while a one line query would have
+# returned the answer. Asked for the most recent task, it has no way to express "most
+# recent" by searching, because ordering is a property of the database and not of the
+# text.
+_FIELD_LOOKUP_PATTERNS = [
+    # A specific record named by its id.
+    re.compile(r"\btask\s*#?\s*\d{2,}", re.IGNORECASE),
+    re.compile(r"\bتاسك\s*(رقم\s*)?\d{2,}"),
+    # A field of a task, asked directly.
+    re.compile(
+        r"\b(what|which)\s+is\s+the\s+(title|name|status|state|owner|creator|"
+        r"assignee|due date|start date|deadline)\b",
+        re.IGNORECASE,
+    ),
+    re.compile(r"\b(title|status|state|due date|deadline)\s+of\s+(the\s+)?task\b", re.IGNORECASE),
+    # Ordering, which searching text cannot express.
+    re.compile(r"\b(last|latest|most recent|newest|oldest|first)\s+task", re.IGNORECASE),
+    re.compile(r"\b(اخر|آخر|احدث|أحدث|اول|أول)\s+(تاسك|مهمة|مهمه)"),
+    re.compile(r"\btask\s+(i|we)\s+(last|most recently)\b", re.IGNORECASE),
+]
+
 _EXPLANATION_PATTERNS = [
     re.compile(r"\bwhy\b", re.IGNORECASE),
     re.compile(r"\bwhat (were|was) the reason", re.IGNORECASE),
@@ -50,10 +78,16 @@ def route(question: str, use_model: bool = True) -> Route:
     """
     counting_signal = any(p.search(question) for p in _COUNTING_PATTERNS)
     explanation_signal = any(p.search(question) for p in _EXPLANATION_PATTERNS)
+    field_signal = any(p.search(question) for p in _FIELD_LOOKUP_PATTERNS)
 
     if counting_signal and explanation_signal:
         return "both"
     if counting_signal:
+        return "counting"
+    # A field lookup goes to the database too. It is not a count, but the answer is a
+    # stored value, and the counting path already returns rows rather than only
+    # numbers.
+    if field_signal:
         return "counting"
 
     if not use_model:

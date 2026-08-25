@@ -25,7 +25,7 @@ def engine(fixture_paths):
 def fixed_sql(monkeypatch):
     """Pin the generated SQL so the test measures the path, not the model's wording."""
 
-    def generate(question: str) -> str:
+    def generate(question: str, today=None) -> str:
         return "SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups JOIN Tasks t ON t.TaskGroupId=TaskGroups.Id JOIN TaskStates s ON s.Id=t.TaskStateId WHERE s.Title='Completed'"
 
     monkeypatch.setattr(counting, "generate_sql", generate)
@@ -84,13 +84,15 @@ def test_with_no_services_at_all_the_answer_says_it_found_nothing(user_a):
     )
 
     assert result.coverage == "none"
-    assert "could not find" in result.answer.lower()
+    assert "nothing in the tasks you have access to" in result.answer.lower()
     assert result.citations == []
 
 
 def test_a_rejected_query_says_so_rather_than_reporting_a_number(engine, monkeypatch, user_a):
     """A model that writes a forbidden statement must not produce a figure."""
-    monkeypatch.setattr(counting, "generate_sql", lambda question: "DELETE FROM TaskGroups")
+    monkeypatch.setattr(
+        counting, "generate_sql", lambda question, today=None: "DELETE FROM TaskGroups"
+    )
 
     result = pipeline.ask(
         "How many tasks did we close?",
@@ -110,7 +112,9 @@ def test_the_reason_a_query_was_rejected_is_not_shown_to_the_person_asking(
     engine, monkeypatch, user_a
 ):
     """It describes our internals and gives them nothing to act on."""
-    monkeypatch.setattr(counting, "generate_sql", lambda question: "DELETE FROM TaskGroups")
+    monkeypatch.setattr(
+        counting, "generate_sql", lambda question, today=None: "DELETE FROM TaskGroups"
+    )
 
     result = pipeline.ask(
         "How many tasks did we close?",

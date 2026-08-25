@@ -23,8 +23,14 @@ Rules:
    the part you can support and state clearly what is missing.
 5. If the records do not answer the question but contain related
    information, say there is no direct answer and show what related
-   information exists.
-6. Never guess a number. If asked for a count and no exact figure is
+   information exists. Say plainly that these records do not answer the
+   question rather than listing them as though they might.
+6. When nothing here answers the question, say so in one sentence and
+   stop. Do not describe what the records do contain instead, and do not
+   list record numbers as evidence of an absence. A short clear "this is
+   not in the records available to you" is a better answer than a
+   paragraph about unrelated tasks.
+7. Never guess a number. If asked for a count and no exact figure is
    provided, say that the figure is not available.
 
 The records below may be in a different language from the question.
@@ -117,6 +123,11 @@ Sentence:"""
 
 SQL_GENERATION = """Write a single SQL SELECT statement that answers the question.
 
+Today's date is {today}. Any relative time in the question is relative to that date:
+"this year" is the year of that date, "last month" is the calendar month before it.
+Never use a year that is not derived from it. Write the resulting dates as literals;
+do not use CURRENT_DATE, which the question's reference date may not match.
+
 Database description:
 {schema_description}
 
@@ -126,16 +137,26 @@ Rules:
 - Do not add permission filtering. Restricting the results to what the
   person may see is added automatically afterwards, so write the query
   as though it were about everything.
-- Write :permitted_user_id ONLY when the question names which role the
-  person had: "tasks I created" needs TaskGroupCreatorId, and "tasks
-  assigned to me" needs AssigneeId. It is filled in safely when the
-  query runs. Note the leading colon.
-- Otherwise write NO identity condition at all, even when the question is
-  in the first person. "How many tasks have I completed", "how many tasks
-  do I have" and "how many of my tasks started in 2020" all mean every
-  task the person can see, which is already handled for you. Adding
-  AssigneeId there makes the count too small, and it is the single most
-  common mistake made on this schema.
+- Write :permitted_user_id when the question ties the work to the person
+  asking. It is filled in safely when the query runs. Note the leading
+  colon. There are three distinct cases:
+    "tasks assigned to me", "ليا"        -> t.AssigneeId = :permitted_user_id
+    "tasks I created", "أنشأتها"          -> TaskGroups.TaskGroupCreatorId
+                                            = :permitted_user_id
+    a verb the person performed, such as "how many have I completed",
+    "how many did I finish", "خلصت"      -> t.AssigneeId = :permitted_user_id
+                                            AND the state condition
+- That third case is the one that is easy to miss. Work is carried out by
+  the person it is assigned to, so "how many tasks have I completed" means
+  tasks assigned to that person whose state is Completed. Leaving the
+  assignee condition out counts every task they can see that anyone
+  finished, which comes out larger than the count of tasks assigned to
+  them and is visibly wrong when the two are read together.
+- Write NO identity condition when the question claims the work only
+  loosely: "how many tasks do I have", "my tasks", "how many of my tasks
+  started in 2020". Those mean everything the person can see, which is
+  applied for you afterwards. Adding an assignee condition there makes
+  the count too small.
 - Never invent any other placeholder. [user_id], {{user_id}} and
   <user_id> are all rejected; :permitted_user_id is the only one.
 - Use only the tables and columns listed above.

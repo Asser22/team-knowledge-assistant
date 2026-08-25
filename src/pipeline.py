@@ -18,6 +18,7 @@ from src import config
 from src.generate import answer as answer_module
 from src.logging.audit import RequestLog, detect_language
 from src.models import Citation
+from src.permissions import identity
 from src.router import router
 from src.search import retrieve
 
@@ -75,13 +76,22 @@ def ask(
     # still leaves a log line with its error. A failure nobody can see is worse
     # than a failure, and routing is one of the things that can fail.
     try:
+        # An identity nobody recognises is answered here, before any model call. A
+        # confident "0" for a person who does not exist is worse than no answer.
+        if not identity.is_known(engine, user_id):
+            log.route = "rejected"
+            result.route = "rejected"
+            result.answer = identity.unknown_identity_message(user_id)
+            result.coverage = "none"
+            return result
+
         chosen_route = router.route(question, use_model=use_model_router)
         log.route = chosen_route
         result.route = chosen_route
 
         counting_output = None
         if chosen_route in ("counting", "both"):
-            counting_output = _run_counting(engine, question, user_id, log)
+            counting_output = _run_counting(engine, question, user_id, log, today)
 
         search_output = None
         # Search also runs when the count did not work out. A rejected or failed
@@ -130,13 +140,13 @@ def ask(
     return result
 
 
-def _run_counting(engine, question: str, user_id: str, log: RequestLog):
+def _run_counting(engine, question: str, user_id: str, log: RequestLog, today: date | None = None):
     if engine is None:
         return None
 
     from src.sql import counting
 
-    output = counting.answer_counting_question(engine, question, user_id)
+    output = counting.answer_counting_question(engine, question, user_id, today=today)
     log.sql_generated = output.sql_generated
     log.sql_executed = output.sql_executed
     log.sql_rejected_reason = output.rejected_reason

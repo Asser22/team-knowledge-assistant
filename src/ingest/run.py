@@ -142,6 +142,13 @@ def main() -> None:
     )
     parser.add_argument("--chat-field-map", help="The same, for the chat export")
     parser.add_argument("--since", help="Only process records changed on or after this date")
+    parser.add_argument(
+        "--since-last-run",
+        action="store_true",
+        help="Process everything changed since the previous run finished. This is the "
+        "form a scheduled job should use: the watermark comes from the recorded run "
+        "rather than from a date somebody has to remember to update",
+    )
     parser.add_argument("--limit", type=int, help="Maximum number of tasks to process")
     parser.add_argument(
         "--full-rebuild",
@@ -177,7 +184,23 @@ def main() -> None:
             field_map=_load_field_map(args.field_map),
             chat_field_map=_load_field_map(args.chat_field_map),
         )
+    if args.since and args.since_last_run:
+        parser.error("give either --since or --since-last-run, not both")
+
     since = datetime.fromisoformat(args.since) if args.since else None
+    if args.since_last_run:
+        previous = state.last_run()
+        if previous is None:
+            parser.error(
+                "no previous run is recorded, so there is no watermark to work from. "
+                "Run once without --since-last-run first"
+            )
+        # The moment the previous run finished, not the moment it started. A task
+        # changed while that run was in progress may or may not have been read, so it
+        # is processed again; ingestion is idempotent because piece ids are derived
+        # from the source ids, and re-processing a task rewrites its pieces in place.
+        since = datetime.fromisoformat(previous["finished_at"]).replace(tzinfo=None)
+        print(f"processing everything changed since {since.isoformat(sep=' ')}")
 
     report = run_ingestion(
         source,

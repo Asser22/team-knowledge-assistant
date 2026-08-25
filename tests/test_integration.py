@@ -154,7 +154,7 @@ def test_with_nothing_retrieved_the_answer_says_so_rather_than_inventing():
     generated = answer.generate_answer("what is the recipe for koshari?", [])
 
     assert generated.coverage == "none"
-    assert "could not find" in generated.answer.lower()
+    assert "nothing in the tasks you have access to" in generated.answer.lower()
     assert generated.citations == []
 
 

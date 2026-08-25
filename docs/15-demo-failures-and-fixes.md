@@ -1,0 +1,477 @@
+# What went wrong in the demonstration, and what changed
+
+A live demonstration on 25 August 2026 produced counts that contradicted one another
+and answers that avoided the question. This records every fault found, what caused
+it, what changed, and how to check the change yourself. Nothing here is a plan. All
+of it is in the code and covered by tests.
+
+The short version: one missing database maintenance command caused most of the
+visible damage, and a semantic decision recorded in the wrong direction caused the
+rest. Both were verifiable at any point and neither was verified, because the system
+reported its numbers without saying what they counted.
+
+---
+
+## 1. The count that was cancelled and never mentioned
+
+**Symptom.** Questions that should have produced a number produced prose instead,
+and the route was logged as `both`.
+
+**Cause.** SQLite chooses how to run a query from statistics about the indexes. Those
+statistics are produced by `ANALYZE`, which had never been run. The indexes existed,
+so nothing looked wrong, but the planner had no idea what was in them and guessed. It
+drove the join from `TaskStates`, a table with six useful values across 389,000 rows,
+instead of from the assignee index.
+
+One counting query took **18.5 seconds** against a **10 second** budget. It was
+cancelled. The pipeline then fell back to the search path, which answered a counting
+question out of retrieved text. That is where the invented and inconsistent numbers
+came from.
+
+The `both` route in the log did not mean two paths agreed. It meant counting was
+attempted, failed, and was silently replaced.
+
+**Change.** `scripts/load_sqlserver_dump.py` now runs `ANALYZE` as its final step, so
+a database rebuilt from the dump is fast from the moment it is created. The same
+query now takes **0.03 seconds**, a factor of roughly 600.
+
+This is in the loader rather than in a setup note because the failure is invisible
+from outside: a rebuilt database looks perfectly correct until a question is asked,
+and then the fault appears as a bad answer rather than as an error.
+
+**Check it.** `tests/test_load_sqlserver_dump.py` loads a dump and asserts
+`sqlite_stat1` exists afterwards.
+
+---
+
+## 2. Counts that contradicted each other
+
+**Symptom.** One person was reported as having 622 completed tasks and 238 tasks
+assigned to them. Nobody completes more tasks than they hold.
+
+**Cause.** Two separate faults that reinforced each other.
+
+### 2.1 The wrong reading of "I completed"
+
+Every task is visible to the person who created it or is assigned to it. That is the
+permission scope and it is applied by our own code to every query.
+
+The question "how many tasks have I completed" was treated as though it meant
+"everything I can see, in which anything is complete". So the query counted task
+groups within the person's permission scope containing at least one completed task,
+including work completed by other people and tasks the person had only created. That
+is 622. It is an arithmetically correct answer to a question nobody asked.
+
+This was not an accident of the model. It was written down. `SQL_GENERATION`
+instructed the model that "how many tasks have I completed" means every task the
+person can see, and warned that adding an assignee condition "makes the count too
+small, and it is the single most common mistake made on this schema".
+`src/sql/identity_filter.py` then enforced that instruction deterministically,
+stripping the assignee condition whenever the model added it. Its own docstring
+recorded the correct answer, 237, as a bug.
+
+The reasoning behind the original decision was sound as far as it went. Under-counting
+is a real failure and it had been measured. What it missed is that first person covers
+two different meanings:
+
+| Wording | Means | Query |
+|---|---|---|
+| "my tasks", "how many tasks do I have" | everything visible | permission scope only |
+| "assigned to me" | formally assigned | `AssigneeId = :permitted_user_id` |
+| "I completed", "خلصت", "I finished" | an act the person performed | `AssigneeId = :permitted_user_id` **and** the state |
+
+Work is carried out by the person it is assigned to, so a verb the asker performed is
+a request for the assignee condition exactly as much as the phrase "assigned to me"
+is. Loose possession is not.
+
+**Change.** All three layers now agree.
+
+- `src/generate/prompts.py` states the three cases separately.
+- `src/sql/schema_description.py` gains a "who did the work" rule, and its worked
+  example for `كام تاسك خلصت؟` now carries the assignee condition it was previously
+  teaching the model to omit.
+- `src/sql/identity_filter.py` treats performed verbs, in both languages, as
+  requests for the assignee condition rather than as model error.
+
+### 2.2 The description that hid the difference
+
+Each count was displayed beside a sentence saying what it counted. That sentence was
+generated from the permission scope alone, so **every** count printed the same
+words regardless of what the query actually did. 622 and 238 appeared under identical
+criteria. Nothing on screen distinguished them.
+
+This is the fault that made the others unrecoverable. Each individual number could
+have been checked in seconds. None of them could be checked as displayed.
+
+**Change.** `describe_criteria` in `src/sql/counting.py` now reads both the query as
+written and the query as executed, and reports the question's own conditions first,
+then the permission boundary. The order matters: it is the order a person checks a
+figure, first what they asked for, then what they were allowed to see.
+
+**Result.** For the same person, now:
+
+| Question | Count | Displayed as |
+|---|---|---|
+| how many tasks are assigned to me | 238 | tasks assigned to you; within the tasks you can see, meaning you created them or they are assigned to you; deleted rows excluded |
+| how many tasks have I completed | 237 | tasks assigned to you, with state Completed; within the tasks you can see ...; deleted rows excluded |
+| أنا خلصت كام تاسك؟ | 237 | as above |
+| how many tasks do I have | 622 | within the tasks you can see ...; deleted rows excluded |
+
+237 of 238, and both languages agree. The figures are now consistent with each other
+and each one says what it is.
+
+---
+
+## 3. A test set that encoded the mistake
+
+The corrected reading was already in the test set, and so was the wrong one.
+
+- q038, "How many tasks assigned to me were completed?", expected 237.
+- q037, "أنا خلصت كام تاسك؟", asked by the same person, expected 622.
+
+Those are the same question in two languages with two different expected answers. The
+evaluation could not fail, because whichever reading the system used, one of the two
+entries would confirm it.
+
+**Change.** q033 and q037 now expect 155 and 237, with a hand-written reference query
+and a note recording what they used to expect and why it was wrong.
+
+Every counting question in the test set carries a `verification_query`: SQL written by
+hand, independent of anything the model produces. `eval/counting_precision.py` runs
+each one against the database on every evaluation, so an expectation that stops
+matching the data is reported as a stale test set rather than as a system failure.
+
+---
+
+## 4. Answers with no number and no query behind them
+
+**Symptom.** "What is the title of task <id>" returned prose about unrelated tasks.
+
+**Two causes.**
+
+The router had no pattern for looking up a field of a named task, so those questions
+went to search, which retrieves passages and cannot answer "what is the title of".
+`_FIELD_LOOKUP_PATTERNS` in `src/router/router.py` now routes task-by-number
+questions, field lookups, and ordering questions ("last task", "most recent",
+"اخر تاسك") to the counting path.
+
+Then the counting path discarded the answer it had. `format_counting_answer` returned
+a value only when the single cell was numeric, so a query that correctly fetched the
+title `50 000` threw it away and fell through. It now returns any single value.
+
+Both together: a question naming a task by its number now returns that task's title.
+
+---
+
+## 4b. Counts that quietly lost 13 task groups
+
+Found by the precision metric in section 10 rather than in the demonstration, which
+is the point of having it.
+
+`TaskGroups` holds the task; `Tasks` holds one row per assigned person. A query that
+joins the two with an inner join loses every task group with no undeleted assignment
+row. Asked "how many tasks of mine started in 2019", the system returned **701**. The
+correct answer is **714**.
+
+701 is the dangerous kind of wrong. It is close, it is stable across runs, and nothing
+about it suggests anything was dropped.
+
+`SCHEMA_DESCRIPTION` already warned about this in prose, gave the figure, and asked
+for a left join. The model wrote the inner join anyway, which is the same lesson
+`identity_filter` records: a rule checkable only by measurement gets broken silently,
+so it belongs in code.
+
+**Change.** `src/sql/unnecessary_join.py`. When a query joins `Tasks` but asks nothing
+about assignment or state, the join cannot contribute anything except lost rows, so it
+becomes a left join.
+
+A left join alone is not enough, and this is worth stating because it is the part that
+is easy to get wrong. A left join produces a null row only when nothing matched at
+all. Every one of the 13 missing task groups **has** assignment rows; they are all
+deleted. So the group still joins, to rows with `IsDeleted = 1`, and a deleted-row
+test sitting in the `WHERE` discards it exactly as the inner join did. The test has to
+move into the join condition, and that is what the module does.
+
+Confirmed against the database: of the 13, zero lack a `Tasks` row and all 13 have
+only deleted ones.
+
+**Result.** 714, matching the hand-written reference query.
+
+**Check it.** `tests/test_unnecessary_join.py` builds a small database containing one
+assigned group, one whose assignment row is deleted, and one never assigned, and
+asserts the count goes from 1 to 3.
+
+---
+
+## 5. A confident answer about a person who does not exist
+
+**Symptom.** A made-up employee number was accepted and answered with `0`.
+
+That number is worse than an error. It says the person exists and has no tasks.
+
+**Change.** `src/permissions/identity.py` checks the asking identity against the
+database before anything else happens. An identity that appears as neither a creator
+nor an assignee is refused in both languages, the route is logged as `rejected`, and
+no model is called at all. Elapsed time is 0.0 seconds.
+
+The check is cached, so a real identity costs one query per process.
+
+---
+
+## 6. Refusals that did not say what they meant
+
+**Symptom.** Asked about a colleague's work, the answer was "no information found in
+the available records", followed by three unrelated task numbers as sources.
+
+Two problems. The wording described an absence rather than a boundary. And the
+citations came from retrieval, which always returns its quota whether or not the
+answer rests on any of it, so a refusal arrived with evidence attached.
+
+**Change.**
+
+Refusals now cite nothing (`citations_for` in `src/generate/answer.py`). Partial and
+related coverage still cite, because there the records genuinely carry part of the
+answer.
+
+The message now states the boundary:
+
+> Nothing in the tasks you have access to answers this.
+>
+> Every search runs only over the tasks you created or are assigned to, so if this
+> concerns work you are not part of, it would not appear here whether or not it
+> exists.
+
+**One deliberate limit.** It does not say "you do not have access to that task",
+because that would confirm the task exists. Asked about a colleague's work, a person
+could learn what that work is called by watching which questions produce a refusal.
+The wording explains the boundary without confirming anything on the other side of
+it. This is why the answer is phrased as a scope rather than as a denial.
+
+---
+
+## 7. States that cannot occur
+
+**Symptom.** Questions about "ended" tasks behaved oddly.
+
+`TaskStates` defines eight states. Two of them, `Ended` and `Draft`, are defined and
+never used: zero tasks are in either. `Ended` is an older name for finished work.
+The schema description told the model that `Ended` "also means the work stopped",
+which invites a query that returns zero, and a zero looks like an answer.
+
+**Change.** The schema description now separates the six states in use from the two
+that are not, and states that finished work is `Completed` and nothing else.
+
+Verify with `python -m scripts.db states`:
+
+```
+Id  Title                Tasks
+1   New                  221759
+2   Completed            166697
+8   Rejected                442
+7   Waiting for approve     297
+3   In Progress             108
+6   Cancelled                 4
+4   Ended                     0
+5   Draft                     0
+```
+
+---
+
+## 8. The index is a snapshot, and incremental updates were broken
+
+This was raised as a production question: the index is built once, so what happens
+when tasks keep changing.
+
+Incremental ingestion existed. `python -m src.ingest.run --since <date>` reprocesses
+changed tasks, and piece identifiers are derived from source identifiers, so
+reprocessing a task rewrites its pieces in place rather than duplicating them.
+
+**The fault.** `--since` filtered on `StartDate`, the day the work began. So an
+incremental run saw newly created tasks and nothing else. A task edited or completed
+today but started in 2019 never came back.
+
+The scale of that, measured on the loaded data: **123,097 of 165,838** task groups
+were modified after the day they started. Three quarters of all updates would have
+been skipped, and the index would have drifted further from the database on every
+run, silently.
+
+**Change.** The predicate now considers everything that can change a task's indexed
+text: its own modification date, its start date, and the most recent state change
+from the `Tasks` table, since state is part of what gets indexed. `COALESCE` on each,
+because `LastModificationDate` is null on 42,264 rows and without it the whole
+comparison returns null and those rows vanish.
+
+Measured on the same data, for a run covering the current year:
+
+| Predicate | Task groups picked up |
+|---|---|
+| `StartDate` alone, as it was | 35,459 |
+| any change, as it is now | 113,764 |
+
+**Also added.** `--since-last-run` takes the watermark from the recorded previous run
+rather than from a date somebody has to remember to type, which is the form a
+scheduled job should use. It works from the moment the previous run *finished*, so a
+task changed while that run was in progress is processed again rather than missed.
+
+**Check it.** Three tests in `tests/test_taskedin_source.py` cover a task edited after
+it started, a task whose state changed, and a task with no modification date.
+
+---
+
+## 9. Nothing could be verified
+
+The request behind most of the above was to be able to open the database and check an
+answer by hand. `scripts/db.py` does this.
+
+```
+python -m scripts.db schema                 tables, columns, row counts
+python -m scripts.db states                 which states are actually used
+python -m scripts.db user <user-b>              one person's totals
+python -m scripts.db sql "SELECT ..."       any read-only query
+python -m scripts.db check "<question>" --user <user-b>
+```
+
+`check` is the important one. It prints the query the model wrote, the query that
+actually ran after the permission scope was added, the result, and the plain-language
+description. The second query can be pasted into `sql` unchanged to reproduce the
+number independently.
+
+`user` computes the same totals from queries written by hand, so the two can be
+compared without trusting any part of the pipeline:
+
+```
+user <user-b>
+  task groups created                     388
+  task groups assigned                    238
+  visible (created or assigned)           622
+  assigned and completed                  237
+
+  assigned and completed must never exceed task groups assigned.
+```
+
+Everything is read-only. Statements other than `SELECT` are refused here as they are
+in the pipeline, so it is safe to hand to somebody who wants to explore.
+
+---
+
+## 10. Measuring precision, not only accuracy
+
+Accuracy on a counting question is a weak signal. A query with the wrong conditions
+can land on the right number by coincidence, and a query with the right conditions can
+be reported under a description that says something else. Both happened.
+
+`eval/counting_precision.py` measures three things per question and reports them
+separately:
+
+- **number** matches the hand-written reference query, which is itself re-checked
+  against the database on every run
+- **conditions** the query that ran carries the same identity role, state filter and
+  date bounds as the reference, and no extras
+- **criteria** the sentence shown beside the number names those conditions
+
+A question is precise only when all three hold. The gap between accuracy and precision
+is the useful figure: it counts answers that were right by luck or right but
+unverifiable.
+
+```
+python -m eval.counting_precision
+```
+
+Result on the ten counting questions, after every change above:
+
+| Measure | Before | After |
+|---|---|---|
+| number correct | 9/10 | **10/10** |
+| conditions correct | 5/10 | **10/10** |
+| criteria adequate | 5/10 | **10/10** |
+| precise, all three | 5/10 | **10/10** |
+
+The "before" column is the first run of this metric, taken after the criteria and
+identity fixes but before the join guard in section 4b, so it understates the
+starting position. On the day of the demonstration the counting path was timing out
+and most of these questions produced no number at all.
+
+The gap between 9/10 accurate and 5/10 precise in that first run is the figure worth
+looking at. Nine answers were arithmetically right; four of them could not be
+verified from what was displayed, and one of the nine was right for a reason nobody
+could see.
+
+---
+
+## 11. What the model is given, and what it is not
+
+This was asked directly and is worth stating plainly, since none of it was derived
+from documentation that was ever provided.
+
+**The schema was deduced from the database**, by reading the tables and measuring the
+columns. Nothing was supplied. What the model is told is in one file,
+`src/sql/schema_description.py`, as a literal string. There is no hidden context and
+no other source of schema knowledge anywhere in the system.
+
+**The model sees four tables**, not the database. `SCHEMA_DESCRIPTION` describes
+`TaskGroups`, `Tasks`, `TaskStates` and `TaskGroupReporters` and nothing else, and
+that list matches `sql.allowed_tables` in `config.yaml`, so a query written against
+any other table is rejected before it runs.
+
+**It is told what is true and surprising**, because those are the facts that produce
+wrong answers otherwise: that a task is two tables rather than one; that `CreationDate`
+is empty on a third of rows and `StartDate` must be used instead; that datetimes are
+stored as `'2019-04-08T23:20:00.0000000'`, so equality against a plain date never
+matches; that two of the eight states never occur; that joining `Tasks` unnecessarily
+drops task groups with no undeleted assignment row, which on one question was 13 of
+714.
+
+**The model never sees anyone's identity.** It writes `:permitted_user_id`, a bind
+parameter. The real value is substituted by our code when the query runs. A literal
+identifier written by the model is rejected.
+
+**The model does not apply the permission scope, and cannot.** It is told to write the
+query as though it were about everything. `scope.add_permission_condition` wraps
+whatever it wrote in the permission subquery afterwards, in our code, unconditionally.
+The order is fixed in `answer_counting_question`: identity guard, safety check, scope,
+row limit, execute. A query that reaches the database has been through all five.
+
+**The model does not choose which data to read.** It writes SQL that is checked and
+rewritten before it runs, or it receives passages that were filtered by permission
+before retrieval ranked them. In neither path does it reach the database itself.
+
+---
+
+## 12. What this cost, and what it says
+
+Eight faults. Six of them were visible in the output at the time and none was caught,
+for one shared reason: the system reported figures without reporting what they
+counted. A count displayed with its conditions is checkable by anybody in a few
+seconds. The same count displayed alone is not checkable at all, and an unverifiable
+number that happens to be right is worth very little, because nothing distinguishes it
+from an unverifiable number that is wrong.
+
+The two faults that were not visible, the missing statistics and the incremental
+predicate, share the other half of the pattern: both fail silently and both look
+correct from outside.
+
+So the changes fall into two groups. Some fix behaviour. The rest, the criteria
+sentence, `scripts/db.py`, the precision metric, and the reference queries in the test
+set, exist so that the next fault of this kind is visible when it happens rather than
+in a meeting.
+
+---
+
+## Files changed
+
+| File | Change |
+|---|---|
+| `scripts/load_sqlserver_dump.py` | run `ANALYZE` after loading |
+| `src/generate/prompts.py` | three identity cases stated separately; refusals kept short |
+| `src/sql/schema_description.py` | who-did-the-work rule; unused states; corrected worked example |
+| `src/sql/identity_filter.py` | performed verbs keep the assignee condition |
+| `src/sql/counting.py` | criteria read both queries; question conditions reported first |
+| `src/sql/unnecessary_join.py` | new: an inner join the question did not need becomes a left join |
+| `src/router/router.py` | field lookup, task-by-number and ordering patterns |
+| `src/generate/answer.py` | refusals cite nothing; refusal wording states the boundary |
+| `src/permissions/identity.py` | unknown identity refused before any model call |
+| `src/ingest/taskedin.py` | incremental predicate covers every change, not just start date |
+| `src/ingest/run.py` | `--since-last-run` |
+| `scripts/db.py` | new: query the database and verify any answer |
+| `eval/counting_precision.py` | new: number, conditions and criteria measured separately |
+| `eval/testset.json` | q033 and q037 corrected; reference queries checked every run |

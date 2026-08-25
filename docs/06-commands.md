@@ -226,6 +226,31 @@ Both run the Phase 10 demonstration shape: a dialect question, a mixed language
 question, a counting or time question, a question the data cannot answer, and the
 same question asked by two identities returning different results.
 
+## Querying the database, and checking an answer by hand
+
+Nothing here calls a model except `check`, and nothing here can write.
+
+```bash
+python -m scripts.db schema                       # tables, columns, row counts
+python -m scripts.db states                       # which states are used, and which never are
+python -m scripts.db user <id>                    # one person's totals, from hand-written queries
+python -m scripts.db sql "SELECT ..."             # any read-only query
+python -m scripts.db sql --file question.sql
+python -m scripts.db check "<question>" --user <id>
+```
+
+`check` is the one to reach for when a number looks wrong. It prints the query the
+model wrote, the query that actually ran once the permission scope was added, the
+result, and the plain description shown beside it. The second query pastes straight
+into `sql` with the identifier substituted, so any answer can be reproduced without
+trusting the pipeline.
+
+`--user` defaults to the identity with the most completed work in whatever database
+is loaded, so no employee number appears anywhere in this repository.
+
+`user <id>` computes the same totals independently and states the invariant that
+holds between them: work completed can never exceed work assigned.
+
 ## Evaluation
 
 ```bash
@@ -233,6 +258,27 @@ python eval/run_eval.py --label "added reranking"
 python eval/compare.py baseline.json 2026-08-20-added-reranking.json
 python eval/check_judge.py --results eval/results/2026-08-20-baseline.json
 ```
+
+### Counting precision
+
+Accuracy alone is a weak signal on a counting question. A query with the wrong
+conditions can reach the right number by coincidence, and a query with the right
+conditions can be reported under a description that says something else. Both have
+happened here, which is what this measures.
+
+```bash
+python -m eval.counting_precision
+python -m eval.counting_precision --out eval/results/counting-precision.json
+```
+
+Three measures per question, reported separately: whether the number matches a
+reference query written by hand, whether the query that ran carries the same
+conditions as that reference, and whether the sentence displayed beside the number
+names them. A question is precise only when all three hold.
+
+The reference queries are re-checked against the database on every run, so an
+expectation that no longer matches the data is reported as a stale test set rather
+than as a failure of the system.
 
 ### Checking the harness itself
 

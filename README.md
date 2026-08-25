@@ -157,13 +157,22 @@ Everything after 09 is reference, read it when you need it.
 | 12 | [troubleshooting](docs/12-troubleshooting.md) | Every symptom mapped to the file or switch that owns it | reference |
 | 13 | [results summary](docs/13-results-summary.md) | The Phase 10 one-page summary: every metric against its target, by category, with the limits stated. **Generated** by `make summarise` (or `bash scripts/build_summary.sh`), not written by hand, so edit the results log, not this page. Two spots are marked for a human to fill in | 5 min |
 | **14** | **[reproducing the results](docs/14-reproducing-the-results.md)** | **Read this to re-run any published number.** What you need that is not in this repository, the exact commands, and which measures should reproduce exactly against which will vary and by how much | 10 min |
+| **15** | **[what went wrong, and what changed](docs/15-demo-failures-and-fixes.md)** | **Read this after 00.** Eight faults found by demonstrating the system rather than by measuring it: counts that contradicted each other, a query cancelled without saying so, an incremental update that skipped three quarters of all changes. What caused each, what changed, and how to check it | 20 min |
+
 For the short version: 00 states the result and the reasoning behind it; 08 has every
 measurement it rests on.
 
 `docs/local/` holds notes tied to one particular machine, moving the project
-between them, and the overnight experiment queue. They are excluded from source
-control because they are operational notes about a laptop and a Mac mini rather than
-anything about the system, and a reader would spend time on them for nothing.
+between them, the overnight experiment queue, and working copies of the demonstration
+notes that name real identifiers. They are excluded from source control because they
+are operational notes about particular hardware and a particular extract rather than
+anything about the system.
+
+Two tools are worth knowing about before reading any of the above, because most
+questions about a number are answered faster by running them than by reading:
+
+    python -m scripts.db check "<question>"     the query behind an answer, and how to rerun it
+    python -m eval.counting_precision           whether counts are right, and right for the right reason
 
 ## What is not in this repository
 

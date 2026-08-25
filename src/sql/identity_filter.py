@@ -5,9 +5,22 @@ of 0.85, and three of the four failures were the same mistake: the model added
 `AssigneeId = :permitted_user_id` to a query whose scope our own code already covers.
 
 The permission scope is creator **or** assignee. Adding an assignee condition on top
-narrows it, so the count comes back too small, 155 instead of 7,890 on one question,
-237 instead of 622 on another. Every wrong count was too small rather than too large,
-which is the safe direction, but a confidently wrong number is worse than a refusal.
+narrows it, so the count comes back too small, 155 instead of 7,890 on one question.
+Every wrong count was too small rather than too large, which is the safe direction,
+but a confidently wrong number is worse than a refusal.
+
+One of the four was misdiagnosed, and it took a demonstration to find out. "How many
+tasks have I completed" was recorded as 237-instead-of-622, and 622 was taken as the
+right answer. It is not. 622 counts every task the person can see in which anybody
+finished a task, including work assigned to other people and tasks the person merely
+created. Shown next to "how many are assigned to me", which is 238, it reads as
+nonsense: nobody completes more tasks than they hold. 237 was right all along.
+
+The distinction the module now draws is between claiming work loosely and naming an
+act performed. "My tasks" and "how many tasks do I have" are the permission scope,
+everything a person can see. "How many have I completed" names something the person
+did, and work is carried out by the person it is assigned to, so it needs the assignee
+condition. Both readings are first person; only one of them is about the individual.
 
 The model was not disobeying. `SQL_GENERATION` told it to write `:permitted_user_id`
 "when the question is specifically about the person asking, such as 'tasks I created'
@@ -60,6 +73,7 @@ _IDENTITY_PREDICATE = re.compile(
 # them as the permission scope, which is what a person means by "my tasks", everything
 # they can see, not only what was formally assigned to them.
 _ASSIGNEE_MARKERS = (
+    # The work was formally assigned to them.
     "assigned to me",
     "assigned me",
     "i am assigned",
@@ -69,6 +83,24 @@ _ASSIGNEE_MARKERS = (
     "مسندة",
     "مكلف",
     "متكلف",
+    # A verb the person performed themselves. Work is carried out by the person it is
+    # assigned to, so these are requests for the assignee condition just as much as
+    # the phrases above, and this module originally missed that. See the note on 622
+    # in the module docstring.
+    "i completed",
+    "i have completed",
+    "i've completed",
+    "i finished",
+    "i have finished",
+    "i've finished",
+    "did i complete",
+    "did i finish",
+    "i closed",
+    "i have closed",
+    "خلصت",
+    "أنهيت",
+    "انهيت",
+    "قفلت",
 )
 _CREATOR_MARKERS = (
     "i created",

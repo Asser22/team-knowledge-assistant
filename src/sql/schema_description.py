@@ -40,10 +40,14 @@ three rows here. This table does not hold the title or description.
   IsDeleted     bit       1 when deleted. Deleted rows must never be counted.
 
 Table: TaskStates
-The eight possible states. Always join to this rather than using a number.
+The eight defined states. Always join to this rather than using a number. Only six
+of the eight are ever used. Ended and Draft are defined but no task is in either of
+them, so a query that filters on one of those names returns zero every time, and the
+zero looks like an answer.
   Id     int     Matches Tasks.TaskStateId.
-  Title  text    One of: New, Completed, In Progress, Ended, Draft, Cancelled,
-                 Waiting for approve, Rejected.
+  Title  text    In use: New, Completed, Rejected, Waiting for approve,
+                 In Progress, Cancelled.
+                 Defined but unused: Ended, Draft.
 
 Table: TaskGroupReporters
 Extra people attached to a task group, beyond its creator and assignees.
@@ -61,15 +65,25 @@ Rules that matter for counting:
   A task group assigned to three people is one task, not three. Counting rows in
   Tasks answers "how many assignments", which is a different question.
 
-  FINISHED WORK. There is no status called "closed". Finished work is
-  TaskStates.Title = 'Completed'. 'Ended' is a separate state that also means the
-  work stopped. When a question says closed, finished, or done, use 'Completed'.
+  FINISHED WORK. Finished work is TaskStates.Title = 'Completed', and nothing else.
+  There is no status called "closed". "Ended" is an older name for the same idea that
+  survives in the lookup table but was never applied to a task, so a question that
+  says ended, closed, finished, or done means 'Completed'. Do not write
+  Title = 'Ended' or Title IN ('Completed','Ended'): the first returns zero and the
+  second is misleading about what was counted.
 
   DATES. Use StartDate for when a task happened. There is a CreationDate column but
   it is empty on a third of rows and must not be used. Compare with a half-open
   range, StartDate >= start AND StartDate < the day after the end. The stored values
   look like '2019-04-08T23:20:00.0000000', so an equality test against a plain date
   never matches anything.
+
+  WHO DID THE WORK. A task is carried out by the person it is assigned to. When a
+  question uses a verb the asker performed themselves, "how many have I completed",
+  "how many did I finish", "خلصت", that means tasks assigned to them in that state,
+  so the query needs both the assignee condition and the state condition. Loose
+  possession is different: "my tasks" and "how many tasks do I have" mean everything
+  the person can see and take no assignee condition.
 
   ONLY FILTER BY STATE WHEN THE QUESTION ASKS. "How many tasks started in 2019" is
   about every task in that period, whatever state it is in. Adding a state filter
@@ -96,7 +110,10 @@ WORKED_EXAMPLES = """Question: How many tasks do I have?
 SQL: SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups WHERE (TaskGroups.IsDeleted = 0 OR TaskGroups.IsDeleted IS NULL)
 
 Question: كام تاسك خلصت؟
-SQL: SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups JOIN Tasks t ON t.TaskGroupId = TaskGroups.Id JOIN TaskStates s ON s.Id = t.TaskStateId WHERE s.Title = 'Completed' AND (t.IsDeleted = 0 OR t.IsDeleted IS NULL) AND (TaskGroups.IsDeleted = 0 OR TaskGroups.IsDeleted IS NULL)
+SQL: SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups JOIN Tasks t ON t.TaskGroupId = TaskGroups.Id JOIN TaskStates s ON s.Id = t.TaskStateId WHERE t.AssigneeId = :permitted_user_id AND s.Title = 'Completed' AND (t.IsDeleted = 0 OR t.IsDeleted IS NULL) AND (TaskGroups.IsDeleted = 0 OR TaskGroups.IsDeleted IS NULL)
+
+Question: How many tasks have I completed?
+SQL: SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups JOIN Tasks t ON t.TaskGroupId = TaskGroups.Id JOIN TaskStates s ON s.Id = t.TaskStateId WHERE t.AssigneeId = :permitted_user_id AND s.Title = 'Completed' AND (t.IsDeleted = 0 OR t.IsDeleted IS NULL) AND (TaskGroups.IsDeleted = 0 OR TaskGroups.IsDeleted IS NULL)
 
 Question: How many tasks did we complete in 2025?
 SQL: SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups JOIN Tasks t ON t.TaskGroupId = TaskGroups.Id JOIN TaskStates s ON s.Id = t.TaskStateId WHERE s.Title = 'Completed' AND (t.IsDeleted = 0 OR t.IsDeleted IS NULL) AND TaskGroups.StartDate >= '2025-01-01' AND TaskGroups.StartDate < '2026-01-01' AND (TaskGroups.IsDeleted = 0 OR TaskGroups.IsDeleted IS NULL)
@@ -105,7 +122,7 @@ Question: List my tasks that are still new
 SQL: SELECT TaskGroups.Id, TaskGroups.Title, TaskGroups.StartDate FROM TaskGroups JOIN Tasks t ON t.TaskGroupId = TaskGroups.Id JOIN TaskStates s ON s.Id = t.TaskStateId WHERE s.Title = 'New' AND (t.IsDeleted = 0 OR t.IsDeleted IS NULL) AND (TaskGroups.IsDeleted = 0 OR TaskGroups.IsDeleted IS NULL)
 
 Question: عندي كام تاسك متأخرة؟
-SQL: SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups JOIN Tasks t ON t.TaskGroupId = TaskGroups.Id JOIN TaskStates s ON s.Id = t.TaskStateId WHERE (t.IsDeleted = 0 OR t.IsDeleted IS NULL) AND TaskGroups.EndDate < CURRENT_DATE AND s.Title NOT IN ('Completed','Ended','Cancelled') AND (TaskGroups.IsDeleted = 0 OR TaskGroups.IsDeleted IS NULL)
+SQL: SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups JOIN Tasks t ON t.TaskGroupId = TaskGroups.Id JOIN TaskStates s ON s.Id = t.TaskStateId WHERE (t.IsDeleted = 0 OR t.IsDeleted IS NULL) AND TaskGroups.EndDate < CURRENT_DATE AND s.Title NOT IN ('Completed','Cancelled') AND (TaskGroups.IsDeleted = 0 OR TaskGroups.IsDeleted IS NULL)
 
 Question: How many tasks is each person assigned?
 SQL: SELECT t.AssigneeId, COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups JOIN Tasks t ON t.TaskGroupId = TaskGroups.Id WHERE (t.IsDeleted = 0 OR t.IsDeleted IS NULL) AND (TaskGroups.IsDeleted = 0 OR TaskGroups.IsDeleted IS NULL) GROUP BY t.AssigneeId

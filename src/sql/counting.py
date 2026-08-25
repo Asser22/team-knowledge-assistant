@@ -7,7 +7,9 @@ the model.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
+from datetime import date
 from typing import Any
 
 from sqlalchemy import text
@@ -15,7 +17,7 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.exc import DatabaseError
 
 from src import config
-from src.sql import identity_filter, safety, schema_description, scope, timeout
+from src.sql import identity_filter, safety, schema_description, scope, timeout, unnecessary_join
 
 
 @dataclass
@@ -46,7 +48,15 @@ class CountingResult:
         return float(value) if isinstance(value, (int, float)) else None
 
 
-def generate_sql(question: str) -> str:
+def generate_sql(question: str, today: date | None = None) -> str:
+    """Turn the question into SQL.
+
+    `today` is required for any question with a relative time in it. Without it the
+    model has no reference date and picks a year from its training data: asked "how
+    many tasks did I complete this year" against a 2026 reference date, it wrote a
+    2024 range. That answer happened to be right, because the person had no tasks in
+    either year, which is the worst way for a defect to present itself.
+    """
     from src.generate import llm, prompts
 
     raw = llm.generate(
@@ -54,6 +64,7 @@ def generate_sql(question: str) -> str:
             schema_description=schema_description.schema_description(),
             worked_examples=schema_description.worked_examples(),
             question=question,
+            today=(today or date.today()).isoformat(),
         ),
         model=config.get("models", "sql_generation"),
         temperature=0.0,
@@ -67,12 +78,13 @@ def answer_counting_question(
     question: str,
     user_id: str,
     generated_sql: str | None = None,
+    today: date | None = None,
 ) -> CountingResult:
     """Generate, check, scope, and run a counting query.
 
     Every step that could disclose data is enforced here in our own code.
     """
-    sql = generated_sql if generated_sql is not None else generate_sql(question)
+    sql = generated_sql if generated_sql is not None else generate_sql(question, today)
     result = CountingResult(sql_generated=sql)
 
     # Before anything else, and before scoping. The model adds identity restrictions
@@ -83,6 +95,13 @@ def answer_counting_question(
     sql, dropped_note = identity_filter.drop_unrequested_identity_filter(sql, question)
     if dropped_note:
         result.notes.append(dropped_note)
+
+    # Same reasoning, different mistake. A query that joins Tasks without asking
+    # anything of it silently loses every task group with no undeleted assignment
+    # row, which is 13 of 714 on one question here. See src/sql/unnecessary_join.py.
+    sql, join_note = unnecessary_join.widen_unnecessary_join(sql)
+    if join_note:
+        result.notes.append(join_note)
 
     try:
         checked = safety.check_query(sql)
@@ -121,26 +140,86 @@ def answer_counting_question(
 
         raise
 
-    # Described from the query as written, not the scoped one. The scoped version
-    # carries the permission subquery, and taking its WHERE clause put the whole of
-    # it, ":permitted_user_id", the assignee subquery, the closing parentheses, # into the sentence shown beside the number. The person asking gains nothing
-    # from reading our permission internals, and it is always applied anyway.
-    result.criteria = describe_criteria(question, checked)
+    # Both queries are needed. The question's own conditions are only in the query as
+    # written, and the permission boundary is only in the scoped one; describing
+    # either alone has been shipped and each was wrong in its own direction.
+    result.criteria = describe_criteria(question, checked, limited)
     return result
 
 
-def describe_criteria(question: str, sql: str) -> str:
-    """State the conditions used along with the number, so the figure can be checked.
+def describe_criteria(question: str, sql: str, scoped_sql: str | None = None) -> str:
+    """State in plain words what was counted, in the order a person would check it.
 
-    Showing what was counted serves the same purpose as showing a source
-    (design doc 12.2).
+    This used to describe the model's query before the permission condition was added,
+    on the reasoning that nobody gains from reading our internals. In practice that
+    made every number unverifiable and several of them look wrong. Then it described
+    the scoped query instead, which fixed the missing scope but introduced the mirror
+    of the same fault: the permission clause matched first and the question's own
+    conditions were never mentioned, so "how many are assigned to me" and "how many
+    have I completed" printed the same criteria under two different numbers.
+
+    So it reads both. The question's own conditions come from the model's query, and
+    the permission scope is stated afterwards, because that is the order in which a
+    person checks a figure: first what they asked for, then what they were allowed to
+    see. A number that cannot be checked is worth less than no number.
     """
-    where = ""
     lowered = sql.lower()
+    conditions = []
+
+    if re.search(r"assigneeid\s*=\s*:permitted_user_id", lowered):
+        conditions.append("assigned to you")
+    if re.search(r"taskgroupcreatorid\s*=\s*:permitted_user_id", lowered):
+        conditions.append("created by you")
+
+    state = re.search(r"s\.title\s*(=|<>)\s*'([^']+)'", sql, re.IGNORECASE)
+    if state:
+        conditions.append(
+            f"with state {state.group(2)}"
+            if state.group(1) == "="
+            else f"with state other than {state.group(2)}"
+        )
+    excluded = re.search(r"s\.title\s+not\s+in\s*\(([^)]*)\)", sql, re.IGNORECASE)
+    if excluded:
+        names = ", ".join(v.strip().strip("'") for v in excluded.group(1).split(","))
+        conditions.append(f"with state other than {names}")
+
+    dates = re.findall(r"startdate\s*(>=|<)\s*'([0-9]{4}-[0-9]{2}-[0-9]{2})", lowered)
+    if dates:
+        conditions.append("starting " + " and ".join(f"{op} {d}" for op, d in dates))
+
+    scope = _describe_scope(scoped_sql if scoped_sql is not None else sql)
+
+    parts = []
+    if conditions:
+        parts.append("tasks " + ", ".join(conditions))
+    if scope:
+        parts.append(scope)
+    if "isdeleted" in lowered:
+        parts.append("deleted rows excluded")
+    if parts:
+        return "; ".join(parts)
+
+    where = ""
     if " where " in lowered:
-        start = lowered.index(" where ") + len(" where ")
-        where = sql[start:].split(" LIMIT ")[0].strip()
+        begin = lowered.index(" where ") + len(" where ")
+        where = sql[begin:].split(" LIMIT ")[0].strip()
     return where or f"all records matching: {question}"
+
+
+def _describe_scope(scoped_sql: str) -> str:
+    """The permission boundary that ran, as a phrase to append to the criteria."""
+    lowered = scoped_sql.lower()
+    if (
+        "taskgroupcreatorid" in lowered
+        and "assigneeid" in lowered
+        and "permitted_user_id" in lowered
+    ):
+        return "within the tasks you can see, meaning you created them or they are assigned to you"
+    if re.search(r"assigneeid\s*=\s*:permitted_user_id", lowered):
+        return "within the tasks assigned to you"
+    if re.search(r"taskgroupcreatorid\s*=\s*:permitted_user_id", lowered):
+        return "within the tasks you created"
+    return ""
 
 
 def _strip_code_fences(raw: str) -> str:

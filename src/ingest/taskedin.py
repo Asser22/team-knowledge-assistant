@@ -72,8 +72,29 @@ class TaskedInSource:
         params: list[object] = []
 
         if since is not None:
-            where.append("g.StartDate >= ?")
-            params.append(since.isoformat(sep=" "))
+            # Anything whose indexed text could have changed, not anything that
+            # started recently. Keying this on StartDate alone, as it once did, meant
+            # an incremental run saw only newly created work: 123,097 of the 165,838
+            # task groups here were edited after the day they started, so three
+            # quarters of all updates would have been silently skipped, and the index
+            # would have drifted further from the database with every run.
+            #
+            # A task's text changes when its own fields change and when its state
+            # changes, and the state lives in another table, so all three timestamps
+            # are considered. Compared as strings, which is sound because every value
+            # is stored in the same ISO layout, and COALESCE keeps a NULL in one
+            # column from voiding the comparison: LastModificationDate is null on
+            # 42,264 rows.
+            where.append(
+                """MAX(
+                    COALESCE(g.LastModificationDate, ''),
+                    COALESCE(g.StartDate, ''),
+                    COALESCE((SELECT MAX(t.TaskStateDate) FROM Tasks t
+                              WHERE t.TaskGroupId = g.Id AND (t.IsDeleted = 0
+                                    OR t.IsDeleted IS NULL)), '')
+                ) >= ?"""
+            )
+            params.append(since.isoformat(sep="T"))
 
         clause = f"WHERE {' AND '.join(where)}" if where else ""
         # Most recent state wins when a group's assignments disagree, which happens on

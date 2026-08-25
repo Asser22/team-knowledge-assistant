@@ -12,7 +12,8 @@ from __future__ import annotations
 
 import pytest
 
-from src.generate.answer import detect_coverage
+from src.generate.answer import citations_for, detect_coverage
+from src.search.retrieve import RetrievedPiece
 
 
 @pytest.mark.parametrize(
@@ -113,3 +114,42 @@ def test_a_real_answer_is_still_full_coverage():
     assert (
         detect_coverage("The insurance task was completed on 2019-05-24. [task_db:4130]") == "full"
     )
+
+
+# ------------------------------------------------------- citations on a refusal
+
+# Retrieval always returns its quota, so an answer resting on none of it used to
+# arrive with sources attached anyway. On a question about somebody else's work that
+# reads as though the system is displaying what it just declined to discuss.
+
+
+def _piece(piece_id: str = "p1"):
+    return RetrievedPiece(
+        piece_id=piece_id,
+        text_for_search="unrelated content",
+        text_for_display="unrelated content",
+        task_id="999",
+        source_type="task",
+        timestamp=None,
+        author_id=None,
+        task_status="New",
+        parent_ref="task:999",
+        original_ref="task:999",
+        score=0.4,
+    )
+
+
+def test_a_refusal_cites_nothing():
+    assert citations_for("none", [_piece(), _piece("p2")]) == []
+
+
+def test_partial_coverage_still_cites():
+    assert len(citations_for("partial", [_piece()])) == 1
+
+
+def test_related_coverage_still_cites():
+    assert len(citations_for("related", [_piece(), _piece("p2")])) == 2
+
+
+def test_full_coverage_still_cites():
+    assert len(citations_for("full", [_piece(), _piece("p2")])) == 2

@@ -10,6 +10,7 @@ have, and present a state reason as something a person said in conversation.
 from __future__ import annotations
 
 import sqlite3
+from datetime import datetime
 
 import pytest
 
@@ -113,3 +114,69 @@ def test_deleted_task_groups_are_not_read(database):
     connection.close()
 
     assert TaskedInSource(database).tasks() == []
+
+
+# ------------------------------------------------- what an incremental run picks up
+
+# The predicate behind --since. It once read StartDate alone, which meant a scheduled
+# run saw newly created work and nothing else: a task edited or completed today but
+# started years ago never came back, so the index drifted from the database a little
+# further on every run. On the loaded data that is 123,097 of 165,838 task groups.
+
+
+def _source_with(tmp_path, rows, state_dates=()):
+    """rows: (id, StartDate, LastModificationDate). state_dates: (id, TaskStateDate)."""
+    path = tmp_path / "incremental.db"
+    connection = sqlite3.connect(path)
+    connection.executescript(SCHEMA)
+    connection.execute("INSERT INTO TaskStates (Id, Title) VALUES (1, 'New')")
+    for group_id, start, modified in rows:
+        connection.execute(
+            "INSERT INTO TaskGroups (Id, Title, StartDate, LastModificationDate, "
+            "TaskGroupCreatorId, IsDeleted) VALUES (?, 'task', ?, ?, 901, 0)",
+            (group_id, start, modified),
+        )
+    for group_id, state_date in state_dates:
+        connection.execute(
+            "INSERT INTO Tasks (TaskGroupId, AssigneeId, TaskStateId, TaskStateDate, "
+            "IsDeleted) VALUES (?, 901, 1, ?, 0)",
+            (group_id, state_date),
+        )
+    connection.commit()
+    connection.close()
+    return TaskedInSource(str(path))
+
+
+def _picked(source, since):
+    return {task.task_id for task in source.tasks(since=since)}
+
+
+def test_incremental_run_includes_a_task_edited_after_it_started(tmp_path):
+    source = _source_with(
+        tmp_path,
+        [
+            (1, "2019-04-01T00:00:00.0000000", "2026-08-01T00:00:00.0000000"),
+            (2, "2019-04-01T00:00:00.0000000", "2019-04-02T00:00:00.0000000"),
+        ],
+    )
+    picked = _picked(source, datetime(2026, 1, 1))
+    assert "1" in picked, "a task edited this year has to be reindexed"
+    assert "2" not in picked, "an untouched task must not be reprocessed"
+
+
+def test_incremental_run_includes_a_task_whose_state_changed(tmp_path):
+    # State lives in another table and forms part of the indexed text, so a task
+    # moving to Completed must come back even when its own columns are untouched.
+    source = _source_with(
+        tmp_path,
+        [(3, "2019-04-01T00:00:00.0000000", "2019-04-02T00:00:00.0000000")],
+        state_dates=[(3, "2026-08-05T00:00:00.0000000")],
+    )
+    assert "3" in _picked(source, datetime(2026, 1, 1))
+
+
+def test_a_null_modification_date_does_not_void_the_comparison(tmp_path):
+    # LastModificationDate is null on 42,264 of the loaded rows. Without COALESCE the
+    # comparison returns NULL and every one of them drops out of incremental runs.
+    source = _source_with(tmp_path, [(4, "2026-08-10T00:00:00.0000000", None)])
+    assert "4" in _picked(source, datetime(2026, 1, 1))

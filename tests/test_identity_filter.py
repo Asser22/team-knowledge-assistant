@@ -23,9 +23,11 @@ def note_for(sql: str, question: str) -> str | None:
 
 # ---------------------------------------------------------------- the real failures
 
-# q033 and q037: "how many tasks have I completed?", asked by two identities. The
-# model added an assignee restriction; the expected answers, 7,890 and 622, come from
-# the permission scope, which is creator OR assignee.
+# q033 and q037: "how many tasks have I completed?", asked by two identities. This
+# pair was the module's original misdiagnosis. The assignee restriction the model
+# added was treated as an error and removed, which is how the demo produced 622
+# completed tasks for a person holding 238. The verb names an act the person
+# performed, so the restriction is theirs to keep.
 Q033_SQL = (
     "SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups "
     "JOIN Tasks t ON t.TaskGroupId = TaskGroups.Id "
@@ -36,15 +38,30 @@ Q033_SQL = (
 )
 
 
-def test_removes_the_assignee_restriction_from_i_completed():
+def test_keeps_the_assignee_restriction_when_the_question_names_an_act_performed():
     result = dropped(Q033_SQL, "أنا خلصت كام تاسك؟")
+    assert "AssigneeId = :permitted_user_id" in result
+    assert "s.Title = 'Completed'" in result
+
+
+def test_keeps_it_for_the_english_wording_too():
+    for question in ("how many tasks have I completed?", "how many did I finish?"):
+        assert "AssigneeId = :permitted_user_id" in dropped(Q033_SQL, question)
+
+
+def test_nothing_is_reported_when_nothing_was_removed():
+    assert note_for(Q033_SQL, "أنا خلصت كام تاسك؟") is None
+
+
+def test_still_removes_it_when_the_question_only_claims_the_work_loosely():
+    result = dropped(Q033_SQL, "how many tasks do I have that are done?")
     assert "AssigneeId = :permitted_user_id" not in result
     assert "s.Title = 'Completed'" in result
     assert "IsDeleted" in result
 
 
 def test_the_removal_is_reported_so_it_appears_in_the_log():
-    note = note_for(Q033_SQL, "أنا خلصت كام تاسك؟")
+    note = note_for(Q033_SQL, "how many tasks do I have that are done?")
     assert note is not None
     assert "AssigneeId" in note
 

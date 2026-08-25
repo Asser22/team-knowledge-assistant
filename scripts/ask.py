@@ -2,7 +2,7 @@
 
     python -m scripts.ask                          # interactive, ask anything
     python -m scripts.ask "ايه موضوع التأمين؟"      # one question and exit
-    python -m scripts.ask --user 4371 "..."        # ask as somebody else
+    python -m scripts.ask --user <id> "..."         # ask as somebody else
 
 Built for demonstrating the system to a person sitting beside you. It prints the
 answer, the sources behind it, which path the question took, and how long it took,
@@ -26,6 +26,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from qdrant_client import QdrantClient
 from sqlalchemy import create_engine
 
+from scripts import identities
 from src import pipeline
 
 RULE = "─" * 74
@@ -66,7 +67,10 @@ def ask_one(question: str, user_id: str, qdrant, engine, today: date, collection
 def main() -> int:
     parser = argparse.ArgumentParser(description="Ask the chatbot a question")
     parser.add_argument("question", nargs="*", help="The question. Omit for interactive mode")
-    parser.add_argument("--user", default="4352", help="Ask as this employee")
+    parser.add_argument(
+        "--user",
+        help="Ask as this employee. Defaults to the busiest identity in the database",
+    )
     parser.add_argument("--collection", default="taskedin_full")
     parser.add_argument("--database", default="data/taskedin.db")
     parser.add_argument(
@@ -80,13 +84,21 @@ def main() -> int:
     qdrant = QdrantClient(url="http://localhost:6333")
     engine = create_engine(f"sqlite:///{args.database}")
 
+    user = args.user or identities.default_identity(engine)
+
     if args.question:
-        ask_one(" ".join(args.question), args.user, qdrant, engine, today, args.collection)
+        ask_one(" ".join(args.question), user, qdrant, engine, today, args.collection)
         return 0
 
-    print("Ask a question and press enter. Type 'user 4371' to switch identity, 'q' to quit.")
+    other = identities.second_identity(engine)
+    switch = (
+        f"Type 'user {other}' to switch identity"
+        if other
+        else "Type 'user <id>' to switch identity"
+    )
+    print(f"Ask a question and press enter. {switch}, 'q' to quit.")
     print("The first question loads the models and is slower than the rest.")
-    user_id = args.user
+    user_id = user
     while True:
         try:
             line = input(f"\n[{user_id}] > ").strip()

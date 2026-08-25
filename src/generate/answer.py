@@ -92,10 +92,11 @@ def generate_answer(
         model=model,
     )
 
+    coverage = detect_coverage(draft)
     result = GeneratedAnswer(
         answer=draft,
-        citations=build_citations(pieces),
-        coverage=detect_coverage(draft),
+        citations=citations_for(coverage, pieces),
+        coverage=coverage,
     )
 
     if verification_pass:
@@ -108,6 +109,7 @@ def generate_answer(
                 question, context, draft, result.unsupported_statements, model=model
             )
             result.coverage = detect_coverage(result.answer)
+            result.citations = citations_for(result.coverage, pieces)
 
     return result
 
@@ -172,6 +174,29 @@ _NONE = re.compile(
 )
 
 
+def citations_for(coverage: Coverage, pieces: list[RetrievedPiece]) -> list[Citation]:
+    """The records behind an answer, and nothing when there is no answer to support.
+
+    Citations used to be built from whatever retrieval returned, whether or not the
+    answer rested on any of it. Retrieval always returns its quota, so a refusal came
+    back as "there is nothing about this" followed by three task numbers, which reads
+    as a contradiction and invites the reader to go and check sources that were never
+    consulted.
+
+    It is worse on a question about somebody else's work. Those refusals are correct
+    and the reasoning behind them is sound, but printing the tasks that happened to
+    score highest underneath makes the system look as though it is showing what it
+    was not allowed to say. The listed pieces are inside the asker's own permission
+    scope, so nothing leaks, but a person reading it has no way to know that.
+
+    So a refusal cites nothing. Partial and related coverage still cite, because
+    there the records genuinely carry part of the answer.
+    """
+    if coverage == "none":
+        return []
+    return build_citations(pieces)
+
+
 def detect_coverage(answer: str) -> Coverage:
     """Classify how completely the records answered the question.
 
@@ -227,18 +252,27 @@ def detect_coverage(answer: str) -> Coverage:
 
 
 def _no_content_message(question: str) -> str:
-    """Nothing relevant at all: say so, and suggest how to rephrase.
+    """Nothing relevant at all: say so, and say why the boundary exists.
 
-    Note this is a statement of fact about what the filtered index contained, not
-    a judgement the model was trusted to make (design doc 13.2).
+    A statement of fact about what the filtered index contained, not a judgement the
+    model was trusted to make (design doc 13.2).
+
+    The wording is deliberate on one point. It does not say "you do not have access to
+    that task", because that would confirm the task exists, which is a disclosure in
+    itself: asked about a colleague's work, a person could learn what that work is
+    called by watching which questions produce a refusal. It says instead that the
+    search covers only their own tasks, which explains the boundary without confirming
+    anything on the other side of it.
     """
     return (
-        "I could not find any records you have access to that relate to this question. "
-        "This means either the information is not in the tasks and chat available to you, "
-        "or it is recorded in wording quite different from the question. "
-        "Try naming the task, the client, or the time period directly.\n\n"
-        "لم أجد أي سجلات لديك صلاحية الوصول إليها تتعلق بهذا السؤال. "
-        "جرّب تحديد اسم التاسك أو العميل أو الفترة الزمنية."
+        "Nothing in the tasks you have access to answers this.\n\n"
+        "Every search runs only over the tasks you created or are assigned to, so if "
+        "this concerns work you are not part of, it would not appear here whether or "
+        "not it exists. If it is your own work, try naming the task or the time "
+        "period directly.\n\n"
+        "مفيش في التاسكات اللي ليك صلاحية عليها أي حاجة تجاوب على السؤال ده.\n"
+        "البحث بيتم فقط في التاسكات اللي أنت منشئها أو متسند ليك، فلو ده شغل مش أنت "
+        "طرف فيه، مش هيظهر هنا أصلاً."
     )
 
 
@@ -251,7 +285,18 @@ def format_counting_answer(
     """Present a counted result with the conditions used, so it can be checked."""
     if single_number is not None:
         number = int(single_number) if float(single_number).is_integer() else single_number
-        return f"{number}\n\nCounted using: {criteria}"
+        return f"{number}\n\nCounted: {criteria}"
+
+    # One row, one column, and not a number: the answer is a stored value such as a
+    # title or a state. The query found it and this used to throw it away, because
+    # only numbers were considered answers. Asked for the title of a task the system
+    # ran the right query, received the title, discarded it, and fell back to
+    # searching prose for a number.
+    if len(rows) == 1 and len(rows[0]) == 1:
+        value = next(iter(rows[0].values()))
+        if value is None or str(value).strip() == "":
+            return f"That field is empty on this record. Looked at: {criteria}"
+        return f"{value}\n\nFrom: {criteria}"
 
     if not rows:
         return f"No records match this. Conditions used: {criteria}"

@@ -205,3 +205,55 @@ def test_the_criteria_shown_do_not_contain_the_permission_internals():
         assert internal not in result.criteria, f"{internal!r} leaked into what the user sees"
     # It should still say what was counted.
     assert "Completed" in result.criteria
+
+
+# ------------------------------------------------------- what the number counted
+
+# The criteria line is the only thing standing between a number and a person who
+# cannot check it. Both halves have been missing at different times: first the
+# permission scope, then the question's own conditions.
+
+SCOPED = (
+    "SELECT COUNT(DISTINCT TaskGroups.Id) FROM (SELECT * FROM TaskGroups WHERE "
+    "((TaskGroups.TaskGroupCreatorId = :permitted_user_id OR TaskGroups.Id IN "
+    "(SELECT TaskGroupId FROM Tasks WHERE AssigneeId = :permitted_user_id))) ) "
+    "AS TaskGroups JOIN Tasks t ON t.TaskGroupId = TaskGroups.Id"
+)
+
+
+def test_criteria_names_the_questions_own_assignee_condition():
+    draft = (
+        "SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups "
+        "JOIN Tasks t ON t.TaskGroupId = TaskGroups.Id "
+        "WHERE t.AssigneeId = :permitted_user_id AND (t.IsDeleted = 0)"
+    )
+    described = counting.describe_criteria("how many are assigned to me", draft, SCOPED)
+    assert "assigned to you" in described
+    assert "you can see" in described
+
+
+def test_criteria_separates_completed_by_me_from_completed_anywhere():
+    mine = (
+        "SELECT COUNT(*) FROM TaskGroups JOIN Tasks t ON t.TaskGroupId = TaskGroups.Id "
+        "JOIN TaskStates s ON s.Id = t.TaskStateId "
+        "WHERE t.AssigneeId = :permitted_user_id AND s.Title = 'Completed'"
+    )
+    anywhere = (
+        "SELECT COUNT(*) FROM TaskGroups JOIN Tasks t ON t.TaskGroupId = TaskGroups.Id "
+        "JOIN TaskStates s ON s.Id = t.TaskStateId WHERE s.Title = 'Completed'"
+    )
+    a = counting.describe_criteria("how many have I completed", mine, SCOPED)
+    b = counting.describe_criteria("how many tasks are completed", anywhere, SCOPED)
+    assert a != b, "two different counts must not print the same criteria"
+    assert "tasks assigned to you" in a
+    assert "tasks assigned to you" not in b
+    assert "with state Completed" in a and "with state Completed" in b
+
+
+def test_criteria_reports_a_date_range():
+    draft = (
+        "SELECT COUNT(*) FROM TaskGroups WHERE TaskGroups.StartDate >= '2025-01-01' "
+        "AND TaskGroups.StartDate < '2026-01-01'"
+    )
+    described = counting.describe_criteria("how many in 2025", draft, SCOPED)
+    assert "starting >= 2025-01-01 and < 2026-01-01" in described

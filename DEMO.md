@@ -1,167 +1,190 @@
 # Running the demonstration
 
-Everything is already running on this machine. Qdrant is up, the model is loaded, and
-all 290,903 pieces from the full seven years are indexed.
+Everything runs in a terminal on this machine. There is no web interface.
 
-**It is a terminal, not a web interface.** There is a JSON API, but no screen was built
-for the proof of concept.
+No employee number appears anywhere below. The tools pick an identity from whatever
+database is loaded and print it, so nothing here has to be edited to work.
 
 ---
 
-## Before they arrive, run this once
-
-It loads the models so the first question in front of them is not the slow one.
+## Before anybody arrives
 
 ```bash
-cd /Users/deathcode22/ChatBot/taskedin-chatbot
-source .venv/bin/activate
-python -m scripts.ask "ايه موضوع التأمين؟"
+curl -s localhost:6333/readyz && ollama ps
 ```
 
-If that prints an answer with sources, everything works.
+Qdrant should answer, and `gemma3:12b` should be listed. If the model is not listed it
+was unloaded for idleness and the first question reloads it, which costs about 30
+seconds on top of the timings below.
 
-**Then pin the model in memory.** Ollama unloads it after about five minutes idle, and
-reloading costs roughly 100 seconds. If he talks for five minutes between questions, the
-next one is slow for a reason that has nothing to do with the system. This keeps it
-resident for two hours:
+Warm it up so the first question in front of an audience is not the slow one:
 
 ```bash
-curl -s http://localhost:11434/api/generate \
-  -d '{"model":"gemma3:12b","prompt":"hi","keep_alive":"2h","stream":false}' -o /dev/null
+python -m scripts.ask "how many tasks are assigned to me"
 ```
-
-Confirm with `ollama ps`. The right-hand column should say hours, not minutes.
 
 ---
 
 ## How long a question takes
 
-**About 60 seconds cold, 25 to 40 seconds once the model is warm.** Counting questions
-are quicker than search questions.
+| Kind of question | Time | What it is doing |
+| --- | --- | --- |
+| an identity that does not exist | 0s | refused before any model runs |
+| a count | 25 to 35s | writing SQL, checking it, scoping it, running it |
+| a search | 70 to 140s | embedding, hybrid retrieval, re-ranking, generation |
 
-This is worth saying out loud before the first question rather than letting silence
-happen. The honest framing:
-
-> This is a desktop machine running the model locally, and every question re-reads the
-> records from scratch. On the server it will be faster, and we have deliberately not
-> measured speed yet because the proof of concept was about whether the answers are
-> correct.
-
-While it runs, that is the moment to say what is happening: it is searching 290,903
-pieces, filtering out everything this person may not see, re-ranking what is left, and
-only then writing an answer.
+Say this out loud before the first question. A search question sitting silent for two
+minutes reads as a hang if nobody has been told.
 
 ---
 
-## The demonstration, in order
-
-### 1. The scripted one, if you want structure
+## The two commands
 
 ```bash
-python -m scripts.demo_poc --collection taskedin_full --with-answers
+python -m scripts.ask          # interactive, ask anything
+python -m scripts.db check     # show the query behind any number
 ```
 
-Runs a dialect question, a mixed-language question, a counting question, a question the
-data cannot answer, and the privacy comparison. Takes several minutes and prints its own
-commentary.
-
-### 2. Interactive, so he can ask his own
-
-```bash
-python -m scripts.ask
-```
-
-Then type questions. `user 4371` switches identity. `q` quits.
+`scripts.ask` prints the identity it chose. Type `user <id>` to switch, `q` to quit.
 
 ---
 
-## Questions that are ready to ask
+## A sequence that holds together
 
-These are verified: the records exist and the answers are checked.
-
-**Start here. Arabic, and it answers in Arabic.**
-```
-ايه موضوع التأمين؟
-```
-Answers that the insurance matter had to be finished in five working days with three
-quotes, citing the task.
-
-**A counting question. This is the one that impresses people.**
-```
-كام تاسك ليا بدأت في 2019؟
-```
-Returns **714**, and prints the exact database conditions it used. Say clearly: *this
-number came from a database query, not from the model guessing.* It is verifiable, and
-the model never estimates a number.
-
-**Mixed Arabic and English, which is how people actually type.**
-```
-الـ business model بتاع الصيادلة اتعمل؟
-```
-
-**A question the data cannot answer.**
-```
-ايه باسورد الواي فاي بتاع المكتب؟
-```
-It says the records do not contain it, in Arabic, rather than inventing something. Worth
-pausing on: refusing correctly is a feature, and most systems do not.
-
-**The privacy demonstration. This is the most important thing you will show.**
-
-Ask the same question as two different people:
+### 1. A count, and what it counted
 
 ```
-ايه موضوع لمبات دبى؟
+how many tasks are assigned to me
 ```
-then
-```
-user 4371
-```
-then ask the identical question again.
 
-The first person gets the answer. The second is told there is nothing available to them,
-because the records were removed before the model saw anything. Say it plainly:
+The answer arrives with the conditions underneath it:
+
+> tasks assigned to you; within the tasks you can see, meaning you created them or they
+> are assigned to you; deleted rows excluded
+
+That sentence is the point. Every number the system produces says what it counted.
+
+### 2. A second count that has to agree with the first
+
+```
+how many tasks have I completed
+```
+
+This must come out **at or below** the first number. Nobody completes more tasks than
+they hold. Say the invariant before the answer appears, then let it land.
+
+The two counts are different queries. The first is everything assigned; the second adds
+the state and keeps the assignee condition, because work is carried out by the person it
+is assigned to.
+
+### 3. The same question in Arabic
+
+```
+أنا خلصت كام تاسك لحد دلوقتي
+```
+
+Same number as step 2. The language of the question does not change what is counted.
+
+### 4. Prove the number without trusting the system
+
+Second terminal:
+
+```bash
+python -m scripts.db user <the identity the tool printed>
+```
+
+Four totals, each from a query written by hand, and the invariant stated at the bottom.
+They match what the chatbot said.
+
+Then show where the number actually came from:
+
+```bash
+python -m scripts.db check "how many tasks have I completed" --user <id>
+```
+
+This prints the query the model wrote, the query that ran after the permission scope was
+added, the result, and the description. The second query can be pasted into
+`python -m scripts.db sql` unchanged.
+
+This is the answer to "can you see the database and verify it". Yes, and so can they.
+
+### 5. An identity that does not exist
+
+```bash
+python -m scripts.ask --user 99887766 "how many tasks do I have"
+```
+
+Returns in **0 seconds**, in both languages, saying no such employee is in the records
+and that this is not the same as an employee with no tasks. No model is called.
+
+The point: a made-up number used to come back as `0`, which is worse than an error,
+because zero reads as a fact about a person who exists.
+
+### 6. The permission boundary
+
+Ask a search question, then switch identity with `user <id>` and ask the identical
+question. Different people get different answers.
 
 > The filter runs in our code before the model is involved. It is not an instruction the
-> model could ignore. It has never failed in twenty-six evaluation runs.
+> model could ignore, because the records are gone before the model sees anything.
+
+If the second person has nothing, the refusal says why:
+
+> Every search runs only over the tasks you created or are assigned to, so if this
+> concerns work you are not part of, it would not appear here whether or not it exists.
+
+Worth saying: it does **not** say "you do not have access to that task", because that
+would confirm the task exists. Somebody could learn what a colleague is working on by
+watching which questions get refused.
+
+---
+
+## If asked about production
+
+**"The index is a snapshot."** Incremental updates run from the recorded watermark:
+
+```bash
+python -m src.ingest.run --taskedin-db data/taskedin.db --since-last-run
+```
+
+It reprocesses anything whose text could have changed: the task's own fields, its start
+date, and its most recent state change. Piece identifiers come from source identifiers,
+so reprocessing rewrites a task's pieces in place rather than duplicating them.
+
+**"How does the model know the schema?"** It was deduced from the database, not supplied.
+It is one string in `src/sql/schema_description.py`. Four tables, matching
+`sql.allowed_tables` in `config.yaml`, and a query against anything else is rejected
+before it runs.
+
+**"Does the model see who is asking?"** No. It writes `:permitted_user_id`, a bind
+parameter. Our code substitutes the value and wraps the query in the permission scope
+afterwards. A literal identifier written by the model is rejected.
 
 ---
 
 ## If something goes wrong
 
-**A question errors.** The interactive tool catches it and keeps going. Move to the next
-question.
+**A question errors.** The interactive tool catches it and continues. Move on.
 
-**Everything is slow or nothing responds.**
-```bash
-curl -s localhost:6333/readyz && ollama ps
-```
-Qdrant should say ready and the model should be listed. If the model is not listed it
-was unloaded for idleness and the next question reloads it, costing about 30 extra
-seconds.
+**Everything is slow.** `curl -s localhost:6333/readyz && ollama ps`.
 
-**You want to prove the number is real.** Open a second terminal:
+**A count comes back refused rather than answered.** The query exceeded its budget.
+Check the database has statistics:
+
 ```bash
-sqlite3 data/taskedin.db "SELECT COUNT(*) FROM TaskGroups g WHERE (g.IsDeleted=0 OR g.IsDeleted IS NULL) AND g.StartDate>='2019-01-01' AND g.StartDate<'2020-01-01' AND (g.TaskGroupCreatorId=4352 OR g.Id IN (SELECT TaskGroupId FROM Tasks WHERE AssigneeId=4352 AND (IsDeleted=0 OR IsDeleted IS NULL)));"
+sqlite3 data/taskedin.db "SELECT COUNT(*) FROM sqlite_stat1;"
 ```
-It returns 714, the same number the chatbot gave.
+
+Zero means `ANALYZE` never ran, and counting queries will be roughly 600 times slower
+than they should be. Fix it with `sqlite3 data/taskedin.db "ANALYZE;"`. A database built
+by `scripts/load_sqlserver_dump.py` has this already.
 
 ---
 
-## Three things to say while it runs
+## What not to claim
 
-1. **Nothing leaves this machine.** The model, the index and the database are all local.
-   No company data goes to any external service, and no model was trained on it.
-2. **Every statement carries its source.** The `[task_db:2753]` after a sentence is the
-   record it came from, and it can be opened.
-3. **The numbers in the document are measured, not estimated.** Every one comes from a
-   recorded run against all seven years, and there is a held-out set of questions the
-   system was never tuned on.
+The system answers questions about tasks. Chat has never been tested on real data,
+because no chat export exists yet. Do not demonstrate anything that implies otherwise.
 
----
-
-## What to say if he asks about speed
-
-Say it directly: it has not been measured and it was deliberately out of scope. The
-proof of concept answered whether the answers are correct. Response time under real load
-belongs on the production server, and section 16 of the document says exactly that.
+Read `docs/15-demo-failures-and-fixes.md` before presenting. It lists what was wrong,
+what changed, and which measures now cover each fault.

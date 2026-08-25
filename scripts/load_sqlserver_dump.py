@@ -270,6 +270,8 @@ def load(dump: Path, out: Path, progress_every: int = 100_000) -> dict[str, int]
     connection.commit()
     _add_indexes(connection, tables)
     connection.commit()
+    _collect_statistics(connection)
+    connection.commit()
     connection.close()
 
     if unparsed:
@@ -301,6 +303,25 @@ def _add_indexes(connection, tables: dict) -> None:
             connection.execute(
                 f'CREATE INDEX IF NOT EXISTS "ix_{table}_{column}" ON "{table}" ("{column}")'
             )
+
+
+def _collect_statistics(connection) -> None:
+    """Record how selective each index is, so the planner picks the right one.
+
+    Without this the indexes exist but SQLite has no idea what is in them, and it
+    guesses. On the counting queries it guessed badly: it drove the join from the
+    state table, which has six useful values across 389,000 rows, instead of from the
+    assignee index. One question took 18.5 seconds against a 10 second budget, so the
+    count was cancelled, the question quietly fell through to the search path, and the
+    answer came back with no number in it at all. The same query takes 0.03 seconds
+    once this has run.
+
+    It belongs here rather than in a note somewhere because the timeout is invisible
+    from the outside: nothing about a rebuilt database looks wrong until a question is
+    asked, and then the failure appears as a bad answer rather than as an error.
+    """
+    print("  collecting index statistics", file=sys.stderr)
+    connection.execute("ANALYZE")
 
 
 def main() -> int:
