@@ -111,19 +111,19 @@ def answer_counting_question(
     if question_scope.asks_for_a_person_name(question):
         result = CountingResult(sql_generated="")
         result.rejected_reason = "the data holds employee numbers but no names"
-        result.refusal_message = _no_names_message()
+        result.refusal_message = no_names_message()
         return result
 
     if question_scope.asks_about_deleted_work(question):
         result = CountingResult(sql_generated="")
         result.rejected_reason = "deleted rows are excluded from everything this reads"
-        result.refusal_message = _deleted_work_message()
+        result.refusal_message = deleted_work_message()
         return result
 
     if question_scope.names_another_person(question, user_id):
         result = CountingResult(sql_generated="")
         result.rejected_reason = "the question is about somebody other than the person asking"
-        result.refusal_message = _another_person_message()
+        result.refusal_message = another_person_message()
         return result
 
     if question_scope.asks_for_absent_data(question):
@@ -148,6 +148,14 @@ def answer_counting_question(
     sql, dropped_note = identity_filter.drop_unrequested_identity_filter(sql, question)
     if dropped_note:
         result.notes.append(dropped_note)
+
+    # And the same rule read the other way. Removing a condition the question did not
+    # ask for was only half the problem: the model also leaves out conditions the
+    # question did ask for, and that error is larger. See the note on 13,075 in
+    # src/sql/identity_filter.py.
+    sql, added_note = identity_filter.add_requested_identity_filter(sql, question)
+    if added_note:
+        result.notes.append(added_note)
 
     # Same reasoning, different mistake. A query that joins Tasks without asking
     # anything of it silently loses every task group with no undeleted assignment
@@ -194,7 +202,7 @@ def answer_counting_question(
         # would spend two minutes arriving at the same place. The person is told what
         # the boundary is instead.
         result.rejected_reason = str(exc)
-        result.refusal_message = _another_person_message()
+        result.refusal_message = another_person_message()
         return result
     except (safety.UnsafeQueryError, scope.ScopingError) as exc:
         result.rejected_reason = str(exc)
@@ -517,7 +525,7 @@ _SQL_OPENERS = (
 )
 
 
-def _another_person_message() -> str:
+def another_person_message() -> str:
     """Told directly, because the honest answer is about permission, not absence.
 
     Deliberately does not say whether that person has any tasks, or whether they
@@ -536,7 +544,7 @@ def _another_person_message() -> str:
     )
 
 
-def _no_names_message() -> str:
+def no_names_message() -> str:
     """There is no table of people, so no name can be produced for anybody.
 
     Answering this as a permission boundary would imply the name exists and is being
@@ -552,7 +560,7 @@ def _no_names_message() -> str:
     )
 
 
-def _deleted_work_message() -> str:
+def deleted_work_message() -> str:
     """Deleted rows are excluded everywhere, so a count of them is always zero.
 
     Asked how many tasks they had deleted, the model wrote a condition nothing can

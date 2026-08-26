@@ -22,6 +22,8 @@ from src.models import Citation
 from src.permissions import identity
 from src.router import router
 from src.search import retrieve
+from src.sql import counting as counting_module
+from src.sql import question_scope
 
 
 @dataclass
@@ -100,6 +102,22 @@ def ask(
                 "مفيش سؤال هنا. اسأل عن التاسكات بتاعتك."
             )
             result.coverage = "none"
+            return result
+
+        # The scope of the question is decided before the route, not inside the
+        # counting path. It was inside, which meant it guarded one of the two routes:
+        # "what is my manager's phone number" was declined as a count and then handed
+        # to search, which found a colleague's number in the text of a task and
+        # answered with it. Nothing was disclosed that the person could not already
+        # open, but the refusal only ever applied to half the system, and a boundary
+        # that holds on one path is not a boundary.
+        refusal = _out_of_scope(question, user_id)
+        if refusal is not None:
+            log.route = "rejected"
+            result.route = "rejected"
+            result.answer = refusal
+            result.coverage = "none"
+            result.citations = []
             return result
 
         chosen_route = router.route(question, use_model=use_model_router)
@@ -211,6 +229,22 @@ def _is_service_failure(error: Exception) -> bool:
     turning one into a polite sentence is how a real defect goes unnoticed for weeks.
     """
     return any(marker in str(error).lower() for marker in _SERVICE_FAILURES)
+
+
+def _out_of_scope(question: str, user_id: str) -> str | None:
+    """The answer to give when the question is one this system must not answer.
+
+    Returns None for an ordinary question. Checked in this order because the reasons
+    differ and the wrong reason is misleading: a name does not exist for anybody, so
+    saying it is withheld for permission reasons implies it exists.
+    """
+    if question_scope.asks_for_a_person_name(question):
+        return counting_module.no_names_message()
+    if question_scope.asks_about_deleted_work(question):
+        return counting_module.deleted_work_message()
+    if question_scope.names_another_person(question, user_id):
+        return counting_module.another_person_message()
+    return None
 
 
 def _has_a_question_in_it(question: str) -> bool:

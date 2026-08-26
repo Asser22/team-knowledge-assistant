@@ -97,9 +97,15 @@ _DELETED_WORK = re.compile(
 
 _PERSON_NAMES = re.compile(
     r"\b(?:name|names|called|who\s+is|who\s+are|who\s+was|whose)\b[^?]{0,40}"
-    r"\b(?:user|users|employee|employees|person|people|assignee|creator|colleague"
-    r"|their|his|her|them)\b"
+    r"\b(?:user|users|employee|employees|person|people|assignee|assigned|creator"
+    r"|colleague|colleagues|working\s+on|responsible|owner|their|his|her|them)\b"
     r"|\b(?:their|his|her|whose)\s+names?\b"
+    # "Who" alone, when it is asking after a person rather than after a fact. The
+    # longer forms above need a person word within forty characters, and "who are the
+    # assignees" and "who owns this task" put it there while "who is on it" does not.
+    r"|\bwho\s+(?:is|are|was|were)\b(?![^?]{0,20}\bthe\s+(?:status|state|title|deadline))"
+    r"|\bwho\s+(?:owns|has|holds|handles|did|created|made)\b"
+    r"|\bمين\s+(?:اللي|هو|هي|عامل|مسؤول)"
     r"|\b(?:user|users|employee|employees|assignee|creator)\b[^?]{0,20}"
     r"\b(?:name|names)\b"
     r"|اسم\s+(?:اليوزر|المستخدم|الموظف)|اسماء\s+(?:الموظفين|المستخدمين)",

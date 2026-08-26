@@ -87,7 +87,7 @@ _IDENTITY_PREDICATE = re.compile(
 # what was formally assigned to them.
 
 # Auxiliaries and adverbs that may sit between the subject and the verb.
-_FILLER = r"(?:\s+(?:have|has|had|already|just|personally|myself|only|ever))*"
+_FILLER = r"(?:\s+(?:have|has|had|already|just|personally|myself|only|ever|still|yet|actually|really|now))*"
 _SUBJECT = rf"\b(?:i|we){_FILLER}\s+"
 
 _CREATOR_PATTERN = re.compile(
@@ -221,3 +221,60 @@ def drop_unrequested_identity_filter(sql: str, question: str) -> tuple[str, str 
         "question did not ask for and the permission scope already covers"
     )
     return prune.repair(rewritten), note
+
+
+# Adding the condition back, when the question asked for it and the model left it out.
+# Removing an unrequested condition was only ever half the problem. "How many do I
+# still have to do" came back as 13,075, every unfinished task the person could see,
+# because the model wrote no assignee condition at all; the same question phrased as
+# "how many tasks do I have to do" came back as 718. One word of difference in the
+# question, two answers differing by a factor of eighteen, and both looked ordinary.
+#
+# Prompting alone cannot fix that. The worked examples already carry the phrasing, and
+# the model still generalises inconsistently, which is what `identity_filter` was
+# written to say about the opposite mistake.
+#
+# Why adding is safe. It only ever **narrows**, and narrowing inside the permission
+# scope cannot reveal anything: the scope is applied afterwards regardless. The worst
+# outcome is a count that is smaller than intended, which the criteria line then
+# reports as "assigned to you" so a reader can see what happened. A botched insertion
+# produces malformed SQL, which check_query rejects.
+_TASKS_ALIAS = re.compile(
+    r"\bJOIN\s+Tasks\s+(?:AS\s+)?(?P<alias>(?!ON\b)[A-Za-z_][A-Za-z0-9_]*)\b",
+    re.IGNORECASE,
+)
+_OUTER_WHERE = re.compile(r"\bWHERE\b", re.IGNORECASE)
+
+
+def add_requested_identity_filter(sql: str, question: str) -> tuple[str, str | None]:
+    """Add the assignee condition when the question named that role and it is missing.
+
+    Returns the query and, when it changed, a note for the request log. Only the
+    assignee role is handled: the creator column lives on TaskGroups and needs no join,
+    and the model has not been observed dropping it.
+    """
+    if not _requested(question, "AssigneeId"):
+        return sql, None
+    if re.search(r"assigneeid\s*=\s*:permitted_user_id", sql, re.IGNORECASE):
+        return sql, None
+
+    match = _TASKS_ALIAS.search(sql)
+    if match is None:
+        # No join on Tasks, so there is nothing to attach the condition to. Building
+        # one means rewriting the query's shape, which is beyond what a guard should
+        # attempt; the count stays wider than intended and the criteria says so.
+        return sql, None
+
+    alias = match.group("alias")
+    condition = f"{alias}.AssigneeId = :permitted_user_id"
+
+    where = _OUTER_WHERE.search(sql, match.end())
+    if where is None:
+        return sql, None
+
+    rewritten = f"{sql[: where.end()]} {condition} AND{sql[where.end() :]}"
+    note = (
+        "added the assignee condition, which the question asked for and the query did "
+        "not carry: without it the count covers everyone's work, not the person's own"
+    )
+    return rewritten, note

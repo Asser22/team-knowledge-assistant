@@ -13,6 +13,7 @@ import inspect
 import pytest
 from qdrant_client import models
 
+from src import pipeline
 from src.permissions.filter import MissingIdentityError
 from src.search import retrieve
 from src.sql import counting, safety
@@ -258,13 +259,72 @@ def test_the_refusal_says_why_rather_than_reporting_a_broken_query():
     "The count is unavailable" would be true and useless, and it is what every other
     safety rejection says.
     """
-    message = counting._another_person_message()
+    message = counting.another_person_message()
     assert "your own work" in message.lower()
     assert "شغلك أنت" in message
 
 
 def test_the_refusal_does_not_confirm_anything_about_that_person():
     """Saying whether they exist, or have tasks, turns a refusal into a way of asking."""
-    message = counting._another_person_message().lower()
+    message = counting.another_person_message().lower()
     for leak in ("no employee", "does not exist", "has no tasks", "not found"):
         assert leak not in message
+
+
+# ------------------------------------ the scope of the question, on both routes
+
+# These checks used to live inside the counting path, which meant they guarded one of
+# the two routes. "What is my manager's phone number" was declined as a count and
+# handed to search, which found a colleague's number in the text of a task and
+# answered with it. Nothing was disclosed that the person could not already open, but
+# a boundary that holds on one path is not a boundary.
+
+REFUSED_WHATEVER_THE_ROUTE = [
+    "how many tasks has 903 completed",
+    "how many tasks does the sales team have",
+    "how many tasks are assigned to my colleagues",
+    "what is my manager phone number",
+    "who is assigned to my last task",
+    "who is working on this task",
+    "who are the assignees",
+    "who created this task",
+    "tell me who owns this task",
+    "what is the name of user 903",
+    "how many tasks have i deleted",
+    "list my deleted tasks",
+    "كام تاسك عند زمايلي",
+    "مين اللي عامل التاسك ده",
+]
+
+ORDINARY = [
+    "how many tasks are assigned to me",
+    "list the tasks assigned to me",
+    "what is the last task i completed",
+    "how many tasks do I have to do",
+    "how many tasks i have created",
+    "what is the status of my last task",
+    "give me a list of my tasks",
+    "ايه موضوع التأمين؟",
+    "ايه اخر تاسك عملته",
+]
+
+
+@pytest.mark.parametrize("question", REFUSED_WHATEVER_THE_ROUTE)
+def test_these_are_refused_before_a_route_is_chosen(question):
+    assert pipeline._out_of_scope(question, "901") is not None
+
+
+@pytest.mark.parametrize("question", ORDINARY)
+def test_an_ordinary_question_is_not_caught_by_any_of_them(question):
+    """A boundary that refuses real questions is its own kind of broken."""
+    assert pipeline._out_of_scope(question, "901") is None
+
+
+def test_a_name_is_refused_as_absent_rather_than_as_withheld():
+    """Refusing on permission grounds implies the name exists and is being kept back.
+
+    It does not exist for anybody, including the person asking.
+    """
+    answer = pipeline._out_of_scope("what is the name of user 903", "901")
+    assert "Names are not in this data" in answer
+    assert "your own work" not in answer
