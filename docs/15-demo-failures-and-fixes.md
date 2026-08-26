@@ -539,6 +539,140 @@ looked fine.
 
 ---
 
+## A third round: what a second session of asking found
+
+### Counting another person's work by naming them
+
+The worst fault in the system, and it was there from the beginning.
+
+Asked "how many tasks has 4408 completed", the model wrote `t.AssigneeId = 4408` and
+**the query ran**. The permission scope still applied, so what came back was the tasks
+the asker can see that happen to be assigned to that colleague. That is a real number
+about a real person, obtained by naming them, and it was presented as an answer with
+nothing saying whose work it counted.
+
+Nothing in the system stopped it. The permission scope bounds which rows are visible;
+it does not stop a query slicing those rows by somebody else and reporting the slice.
+`identity_filter` only ever removes our own bind parameter, and its docstring claimed
+a literal identifier would be caught by the safety check. That was not true. Nobody
+had checked.
+
+**Change.** An identity column may now be compared only against `:permitted_user_id`,
+and only with `=`. A literal, a subquery, another column, and a negation are all
+refused before the query runs. The negation matters on its own:
+`AssigneeId <> :permitted_user_id` is everybody except the asker, and it passes any
+check that only inspects the value.
+
+The refusal is direct, because a real question about a colleague deserves an answer
+about the boundary rather than "the count is unavailable":
+
+> This system only answers about your own work. Counts are always limited to the
+> tasks you created or are assigned to, so a question about what somebody else has
+> done cannot be answered here, whatever the answer would be.
+
+It does not say whether that person exists or has any tasks. Confirming either would
+turn the refusal into a way of asking.
+
+### A count that was right, described as a different count
+
+"How many tasks assigned to me are not completed" returned **718**, which is exactly
+right: 873 assigned minus 155 completed. It was displayed as:
+
+> tasks assigned to you; within the tasks you can see ...
+
+which is the description of 873. The state condition was `s.Title != 'Completed'`, and
+the code recognised `=` and `<>` on that column but not `!=`.
+
+This is the fourth time this sentence has been wrong, and the pattern in the failures
+is not that a pattern was missing. It is that the description was **assembled from
+conditions the code knew how to phrase, and stayed silent about the rest**, so it could
+always be wrong in the one direction that matters and never look wrong.
+
+**Change.** It works the other way round now. Every comparison in the query is
+extracted first, then each is phrased if there is a phrasing and shown as written if
+there is not. A condition nobody wrote a phrasing for makes the sentence uglier. It can
+no longer make the sentence incomplete. The test asserts the property rather than the
+wording: adding a condition to a query must change the description.
+
+### A list of 237 tasks that returned three
+
+Asked "give me a list of the tasks I have completed", somebody with 237 of them was
+told:
+
+> The completed tasks are تست, test, and hello
+
+Three retrieved passages, presented as a complete list, with no indication it was
+partial. The question had gone to the search path because the routing patterns had one
+rule for enumeration, `list my/all/the`, which does not match "give me a list of the
+tasks".
+
+Worth stating plainly why this was not caught: the routing tests called
+`router.route(question)`, whose default is to consult the model, while the pipeline
+always passes `use_model=False` and matches patterns only. **The tests exercised a
+branch the running system never takes.** Every routing test now passes
+`use_model=False`.
+
+### The list that disagreed with the count
+
+Fixing the routing produced a list of **240** where the count was **237**. `Tasks`
+holds one row per assigned person, so joining it repeats a task group; every count
+allows for that with `COUNT(DISTINCT TaskGroups.Id)` and no listing query did.
+
+Adding `DISTINCT` gave **232**, which is nearer, still disagreeing, and now wrong in
+the other direction: `DISTINCT` applies to the columns projected, so two genuinely
+different tasks sharing a title and a day were merged. The task's identifier now goes
+into the projection, which makes the deduplication exact and gives the reader a number
+they can look up. **237, matching the count.**
+
+Two answers to one question that cannot both be right is worse than either being
+wrong, because there is no way to tell which to believe.
+
+### A description returned as markup
+
+Asked for a task's description, the answer was a screenful of
+`<p dir="rtl">&#1578;&#1575;...`. Free text is stored as editor HTML with Arabic held
+as numeric character references. The search path has always cleaned this on the way
+into the index; the counting path reads columns straight from the database and never
+did, so the same content was legible through one route and unreadable through the
+other.
+
+### A number with nothing to check it against
+
+A count arrived with "sources: none" and a note explaining that the number came from a
+query rather than from text. True, and not evidence: it explains why there are no
+sources without giving any.
+
+The same query now runs again with its select list replaced by the task's number and
+title and a small limit, and a few of the counted tasks are named under the number:
+
+```
+718
+
+Counted: tasks assigned to you, with state other than Completed; ...
+
+Among them, 5 of the 718:
+  task 2272092: tactics تاسكات متكررة
+  task 2272096: bounce and target
+  ...
+```
+
+Somebody who recognises them believes the number. Somebody who finds one that does not
+belong has caught a real fault. Neither was possible before.
+
+### Two smaller things that made the system look broken
+
+A refusal was printed as "The records do not contain information about your salary.
+[task_db:104941]" directly above the line "sources: none". Those say the answer rests
+on a record and that it rests on nothing. Markers are now stripped from any answer that
+cites nothing.
+
+And a question typed while the previous one was still running arrived joined to the
+next line: one session asked "what is the name of the last task i worked onwhat is the
+name of the last task i worked on". A question takes up to two minutes and the terminal
+buffers keystrokes throughout. Pending input is now discarded before each prompt.
+
+---
+
 ## 12. What this cost, and what it says
 
 Eight faults. Six of them were visible in the output at the time and none was caught,
@@ -582,3 +716,6 @@ in a meeting.
 | `eval/consistency.py` | new: whether the answers agree with each other |
 | `scripts/identities.py` | new: demonstration identities read from the data, not named in code |
 | `scripts/quiet.py` | new: the model libraries load without printing over the answer |
+| `src/sql/safety.py` | an identity column is comparable only to our own parameter, only with = |
+| `src/sql/duplicate_rows.py` | new: a listed task appears once, so lists match counts |
+| `src/router/router.py` | enumeration routed to the database; tests now use the real branch |

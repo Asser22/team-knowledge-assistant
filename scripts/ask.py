@@ -41,6 +41,18 @@ from src.permissions import identity
 RULE = "─" * 74
 
 
+def _discard_pending_input() -> None:
+    """Drop anything typed while the previous answer was being produced."""
+    try:
+        import termios
+
+        termios.tcflush(sys.stdin.fileno(), termios.TCIFLUSH)
+    except Exception:
+        # Not a terminal, or a platform without termios. Nothing to flush and nothing
+        # that should stop the session.
+        pass
+
+
 def ask_one(question: str, user_id: str, qdrant, engine, today: date, collection: str) -> None:
     print(f"\n{RULE}")
     print(f"asked by user {user_id}: {question}")
@@ -65,8 +77,10 @@ def ask_one(question: str, user_id: str, qdrant, engine, today: date, collection
             excerpt = " ".join(str(citation.excerpt).split())[:90]
             print(f"  [task_db:{citation.task_id}] {excerpt}")
     elif result.route == "counting":
-        print("sources: none. The number came from a database query, not from text,")
-        print("and the conditions it used are printed above so it can be checked.")
+        # The tasks behind the number are printed as part of the answer, so repeating
+        # "sources: none" underneath them reads as a contradiction.
+        print("evidence: the tasks counted are named above, and the query that")
+        print("produced them is reproducible with: python -m scripts.db check")
     else:
         print("sources: none, which is the correct answer when the records hold nothing")
 
@@ -120,6 +134,13 @@ def main() -> int:
     user_id = user
     while True:
         try:
+            # Anything typed while the previous question was running is discarded.
+            # A question takes up to two minutes, the terminal buffers keystrokes
+            # throughout, and whatever was typed then arrives joined to the next line:
+            # one session asked "what is the name of the last task i worked onwhat is
+            # the name of the last task i worked on", which is not a question anybody
+            # asked and not one the system should try to answer.
+            _discard_pending_input()
             line = input(f"\n[{user_id}] > ").strip()
         except (EOFError, KeyboardInterrupt):
             print()

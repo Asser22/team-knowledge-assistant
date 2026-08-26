@@ -26,7 +26,19 @@ _COUNTING_PATTERNS = [
     re.compile(r"\bhow much\b", re.IGNORECASE),
     re.compile(r"\bhow often\b", re.IGNORECASE),
     re.compile(r"\b(count|total|number of|average)\b", re.IGNORECASE),
-    re.compile(r"\blist (my|all|the)\b", re.IGNORECASE),
+    # Enumeration, in the shapes people actually write it. This was one pattern,
+    # "list my/all/the", which does not match "give me a list of the tasks I have
+    # completed". That question reached the search path, which retrieved three
+    # passages and answered "the completed tasks are تست, test, and hello" to somebody
+    # with 237 of them. A partial list presented as a whole one is worse than a
+    # refusal, and there is nothing in the answer to suggest it is partial.
+    re.compile(r"\blist\b", re.IGNORECASE),
+    re.compile(r"\b(show|give|tell)\s+(me|us)\b", re.IGNORECASE),
+    re.compile(r"\bwhich\s+tasks\b", re.IGNORECASE),
+    re.compile(r"\bwhat\s+tasks\b", re.IGNORECASE),
+    re.compile(r"\ball\s+(?:my|the|of\s+my)\s+tasks\b", re.IGNORECASE),
+    re.compile(r"اعرض|إعرض|وريني|هاتلي|قوللي|قول لي"),
+    re.compile(r"\bايه\s+التاسكات|\bإيه\s+التاسكات|\bالتاسكات\s+اللى|\bالتاسكات\s+اللي"),
     re.compile(r"كام\b"),
     re.compile(r"\bعدد\b"),
     re.compile(r"\bاجمالي|إجمالي\b"),

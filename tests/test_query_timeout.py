@@ -111,9 +111,12 @@ RUNAWAY_COUNT = (
     "SELECT COUNT(*) FROM TaskGroups "
     + " ".join(f"JOIN Tasks {alias} ON 1=1" for alias in _ALIASES)
     + " WHERE "
-    + " || ".join(f"{alias}.AssigneeId" for alias in _ALIASES)
+    + " || ".join(f"{alias}.StateReason" for alias in _ALIASES)
     + " LIKE '%zzz%'"
 )
+# StateReason rather than AssigneeId, which this used until identity columns became
+# comparable only against our own bind parameter. The point of the query is that it is
+# slow while passing every other check, so it must not trip a different one.
 
 
 def test_the_counting_path_reports_a_cancelled_query_rather_than_a_wrong_number(monkeypatch):

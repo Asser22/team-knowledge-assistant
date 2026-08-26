@@ -12,6 +12,7 @@ from typing import Literal
 
 from src import config
 from src.generate import llm, prompts
+from src.ingest import clean
 from src.logging.audit import detect_language
 from src.models import Citation
 from src.search.retrieve import RetrievedPiece
@@ -93,9 +94,10 @@ def generate_answer(
     )
 
     coverage = detect_coverage(draft)
+    citations = cited_in(draft, citations_for(coverage, pieces))
     result = GeneratedAnswer(
-        answer=draft,
-        citations=cited_in(draft, citations_for(coverage, pieces)),
+        answer=draft if citations else strip_markers(draft),
+        citations=citations,
         coverage=coverage,
     )
 
@@ -110,6 +112,8 @@ def generate_answer(
             )
             result.coverage = detect_coverage(result.answer)
             result.citations = cited_in(result.answer, citations_for(result.coverage, pieces))
+            if not result.citations:
+                result.answer = strip_markers(result.answer)
 
     return result
 
@@ -195,6 +199,23 @@ def citations_for(coverage: Coverage, pieces: list[RetrievedPiece]) -> list[Cita
     if coverage == "none":
         return []
     return build_citations(pieces)
+
+
+def strip_markers(answer: str) -> str:
+    """Remove record markers from an answer that cites nothing.
+
+    A refusal keeps no citations, but the model still writes markers into the
+    sentence, so "The records do not contain information about your salary
+    [task_db:104941]" was printed directly above the line "sources: none". Read
+    together those say the answer rests on a record and that it rests on nothing, and
+    the reader has no way to tell which is true.
+
+    Only applied where the citation list is empty. Everywhere else the markers are the
+    link between a statement and its evidence and must stay.
+    """
+    cleaned = re.sub(r"\s*\[(?:task_db|chat)[^\]]*\]", "", answer)
+    cleaned = re.sub(r"\s*\[جميع السجلات\]", "", cleaned)
+    return re.sub(r"[ \t]+([.,؟?!])", r"\1", cleaned).strip()
 
 
 def cited_in(answer: str, citations: list[Citation]) -> list[Citation]:
@@ -301,11 +322,12 @@ def format_counting_answer(
     rows: list[dict],
     criteria: str,
     single_number: float | None,
+    examples: list[dict] | None = None,
 ) -> str:
     """Present a counted result with the conditions used, so it can be checked."""
     if single_number is not None:
         number = int(single_number) if float(single_number).is_integer() else single_number
-        return f"{number}\n\nCounted: {criteria}"
+        return f"{number}\n\nCounted: {criteria}{_examples_block(examples, number)}"
 
     # One row, one column, and not a number: the answer is a stored value such as a
     # title or a state. The query found it and this used to throw it away, because
@@ -338,16 +360,48 @@ def format_counting_answer(
     )
 
 
-def _readable(value: object) -> str:
-    """Trim a stored timestamp to the part a person asked about.
+def _examples_block(examples: list[dict] | None, number: object) -> str:
+    """A few of the counted tasks by name, under the number they add up to.
 
-    Dates are stored as '2024-12-01T07:00:00.0000000'. Seven decimal places of a
-    second are never the answer to anything, and reading past them to find the date
-    is work the reader should not have to do.
+    A count used to arrive with nothing to check it against, and a note explaining
+    that there were no sources because the number came from a query rather than from
+    text. That is true and it is not evidence. Naming a few of the tasks that were
+    counted is: somebody who recognises them believes the number, and somebody who
+    finds one that does not belong has caught a real fault.
+    """
+    if not examples:
+        return ""
+    lines = []
+    for row in examples:
+        title = _readable(row.get("Title") or "").strip() or "(no title)"
+        lines.append(f"  task {row.get('Id')}: {title}")
+    shown = len(lines)
+    heading = (
+        f"Among them, {shown} of the {number}:"
+        if isinstance(number, int) and number > shown
+        else "The tasks counted:"
+    )
+    return "\n\n" + heading + "\n" + "\n".join(lines)
+
+
+def _readable(value: object) -> str:
+    """Make a stored value fit to show somebody.
+
+    Two things get in the way. Dates are stored as '2024-12-01T07:00:00.0000000', and
+    seven decimal places of a second are never the answer to anything. And free text
+    is stored as editor HTML with Arabic held as numeric character references, so
+    asking for a task's description returned a screenful of `&#1578;&#1575;...`, which
+    is the right answer rendered unreadable.
+
+    The search path has always cleaned this on the way into the index. The counting
+    path reads the columns straight from the database and never did, so the same
+    content was legible through one route and not the other.
     """
     if value is None:
         return "not set"
     text_value = str(value)
+    if "<" in text_value or "&#" in text_value or "&amp;" in text_value:
+        text_value = clean.clean_for_display(text_value)
     match = re.fullmatch(r"(\d{4}-\d{2}-\d{2})T00:00:00(?:\.0+)?", text_value)
     if match:
         return match.group(1)

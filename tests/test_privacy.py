@@ -15,6 +15,7 @@ from qdrant_client import models
 
 from src.permissions.filter import MissingIdentityError
 from src.search import retrieve
+from src.sql import counting, safety
 
 # --- Structural tests. These need no services. ---
 
@@ -204,3 +205,66 @@ def test_the_filter_is_applied_again_on_a_follow_up_question(
         collection_name=indexed_collection,
     )
     assert not any(p.task_id.startswith("T-1") for p in second.pieces)
+
+
+# ------------------------------------------- counting somebody else's work by name
+
+# The permission scope bounds which rows are visible. It does not stop a query
+# slicing those rows by a named colleague and reporting the slice as a fact about
+# them. Asked "how many tasks has 4408 completed", the model wrote
+# `t.AssigneeId = 4408`, it ran, and a number came back with no mention of whose work
+# it counted. `identity_filter` only ever removes our own bind parameter, and its
+# docstring claimed a literal identifier would be caught by the safety check, which
+# until this was added was not true.
+
+ANOTHER_PERSON = [
+    "SELECT COUNT(*) FROM Tasks t WHERE t.AssigneeId = 4408",
+    "SELECT COUNT(*) FROM Tasks t WHERE t.AssigneeId IN (4408, 4355)",
+    "SELECT COUNT(*) FROM TaskGroups WHERE TaskGroupCreatorId = 4408",
+    "SELECT COUNT(*) FROM Tasks t WHERE t.AssigneeId LIKE '44%'",
+    "SELECT COUNT(*) FROM Tasks t WHERE t.AssigneeId IN (SELECT AssigneeId FROM Tasks)",
+    # A negation is a question about everybody else wearing the shape of a question
+    # about yourself, and it passes any check that only looks at the value.
+    "SELECT COUNT(*) FROM Tasks t WHERE t.AssigneeId <> :permitted_user_id",
+    "SELECT COUNT(*) FROM Tasks t WHERE t.AssigneeId != :permitted_user_id",
+    "SELECT COUNT(*) FROM TaskGroupReporters WHERE ReporterId = 4408",
+]
+
+ABOUT_YOURSELF = [
+    "SELECT COUNT(*) FROM Tasks t WHERE t.AssigneeId = :permitted_user_id",
+    "SELECT COUNT(*) FROM TaskGroups WHERE TaskGroupCreatorId = :permitted_user_id",
+    # Reading the column is not deciding whose work to count.
+    "SELECT t.AssigneeId, COUNT(*) FROM Tasks t GROUP BY t.AssigneeId",
+    "SELECT COUNT(*) FROM Tasks t WHERE t.AssigneeId IS NOT NULL",
+]
+
+_TABLES = ["Tasks", "TaskGroups", "TaskStates", "TaskGroupReporters"]
+
+
+@pytest.mark.parametrize("sql", ANOTHER_PERSON)
+def test_a_query_naming_somebody_else_never_runs(sql):
+    with pytest.raises(safety.AnotherPersonError):
+        safety.check_query(sql, allowed_tables=_TABLES)
+
+
+@pytest.mark.parametrize("sql", ABOUT_YOURSELF)
+def test_a_query_about_the_person_asking_is_allowed(sql):
+    safety.check_query(sql, allowed_tables=_TABLES)
+
+
+def test_the_refusal_says_why_rather_than_reporting_a_broken_query():
+    """A real question about a real colleague deserves an answer about the boundary.
+
+    "The count is unavailable" would be true and useless, and it is what every other
+    safety rejection says.
+    """
+    message = counting._another_person_message()
+    assert "your own work" in message.lower()
+    assert "شغلك أنت" in message
+
+
+def test_the_refusal_does_not_confirm_anything_about_that_person():
+    """Saying whether they exist, or have tasks, turns a refusal into a way of asking."""
+    message = counting._another_person_message().lower()
+    for leak in ("no employee", "does not exist", "has no tasks", "not found"):
+        assert leak not in message

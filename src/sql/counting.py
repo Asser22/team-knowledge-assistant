@@ -19,6 +19,7 @@ from sqlalchemy.exc import DatabaseError
 from src import config
 from src.sql import (
     date_filter,
+    duplicate_rows,
     identity_filter,
     safety,
     schema_description,
@@ -39,6 +40,11 @@ class CountingResult:
     # so the request log shows it, since a silently rewritten query is worse than a
     # wrong one: nobody can tell later which of the two ran.
     notes: list[str] = field(default_factory=list)
+    # Set only when the refusal is worth showing to the person who asked, rather than
+    # being an internal reason for falling back to search.
+    refusal_message: str | None = None
+    # A few of the rows the count counted, so a number is not the only thing offered.
+    examples: list[dict[str, Any]] = field(default_factory=list)
 
     @property
     def succeeded(self) -> bool:
@@ -118,6 +124,12 @@ def answer_counting_question(
     if date_note:
         result.notes.append(date_note)
 
+    # And once more for listing. A list of tasks that is longer than the count of the
+    # same tasks is two answers to one question. See src/sql/duplicate_rows.py.
+    sql, duplicate_note = duplicate_rows.deduplicate_rows(sql)
+    if duplicate_note:
+        result.notes.append(duplicate_note)
+
     # The model sometimes answers in prose instead of writing a query, usually when
     # the question is about something the schema does not hold: "what is my salary"
     # came back as "This is a trick question." followed by SELECT NULL. Refusing is
@@ -137,6 +149,14 @@ def answer_counting_question(
         checked = safety.check_query(sql)
         scoped = scope.add_permission_condition(checked, user_id)
         limited = safety.apply_row_limit(scoped)
+    except safety.AnotherPersonError as exc:
+        # A real question about a real colleague. Saying "the count is unavailable"
+        # here would be true and useless, and falling through to searching the records
+        # would spend two minutes arriving at the same place. The person is told what
+        # the boundary is instead.
+        result.rejected_reason = str(exc)
+        result.refusal_message = _another_person_message()
+        return result
     except (safety.UnsafeQueryError, scope.ScopingError) as exc:
         result.rejected_reason = str(exc)
         return result
@@ -174,66 +194,248 @@ def answer_counting_question(
     # written, and the permission boundary is only in the scoped one; describing
     # either alone has been shipped and each was wrong in its own direction.
     result.criteria = describe_criteria(question, checked, limited)
+    result.examples = _sample_counted_rows(engine, limited, user_id, seconds)
     return result
 
 
-def describe_criteria(question: str, sql: str, scoped_sql: str | None = None) -> str:
-    """State in plain words what was counted, in the order a person would check it.
+def _sample_counted_rows(engine, sql: str, user_id: str, seconds: float) -> list[dict[str, Any]]:
+    """A few of the actual rows behind a count, named rather than tallied.
 
-    This used to describe the model's query before the permission condition was added,
-    on the reasoning that nobody gains from reading our internals. In practice that
-    made every number unverifiable and several of them look wrong. Then it described
-    the scoped query instead, which fixed the missing scope but introduced the mirror
-    of the same fault: the permission clause matched first and the question's own
-    conditions were never mentioned, so "how many are assigned to me" and "how many
-    have I completed" printed the same criteria under two different numbers.
+    A count arrives with nothing to check it against. "873" is either right or wrong
+    and the person reading it has no way to tell which, and the honest note underneath
+    saying the number came from a query rather than from text does not help: it
+    explains why there are no sources without giving them any.
 
-    So it reads both. The question's own conditions come from the model's query, and
-    the permission scope is stated afterwards, because that is the order in which a
-    person checks a figure: first what they asked for, then what they were allowed to
-    see. A number that cannot be checked is worth less than no number.
+    So the same query runs again with its select list replaced by the task's id and
+    title and a small limit. Same conditions, same permission scope, same everything
+    else, because it is the same query. What comes back is a handful of the tasks that
+    were counted, by name.
+
+    Best effort. This is evidence offered alongside an answer that already exists, so
+    a failure here loses the examples and never the count.
     """
-    lowered = sql.lower()
-    conditions = []
+    rewritten = _as_row_query(sql)
+    if rewritten is None:
+        return []
+    try:
+        with engine.connect() as connection, timeout.query_timeout(connection, seconds):
+            cursor = connection.execute(text(rewritten), {"permitted_user_id": user_id})
+            columns = list(cursor.keys())
+            return [dict(zip(columns, row, strict=True)) for row in cursor.fetchall()]
+    except Exception:
+        return []
 
-    if re.search(r"assigneeid\s*=\s*:permitted_user_id", lowered):
-        conditions.append("assigned to you")
-    if re.search(r"taskgroupcreatorid\s*=\s*:permitted_user_id", lowered):
-        conditions.append("created by you")
 
-    state = re.search(r"s\.title\s*(=|<>)\s*'([^']+)'", sql, re.IGNORECASE)
-    if state:
-        conditions.append(
-            f"with state {state.group(2)}"
-            if state.group(1) == "="
-            else f"with state other than {state.group(2)}"
-        )
-    excluded = re.search(r"s\.title\s+not\s+in\s*\(([^)]*)\)", sql, re.IGNORECASE)
-    if excluded:
-        names = ", ".join(v.strip().strip("'") for v in excluded.group(1).split(","))
-        conditions.append(f"with state other than {names}")
+# A count over task groups, whose select list can be swapped for the rows themselves.
+# Anything else is left alone: a grouped count or an aggregate over several columns
+# has no single obvious set of example rows, and guessing one would show the wrong
+# thing under the right number.
+_PLAIN_COUNT = re.compile(
+    r"^SELECT\s+COUNT\s*\(\s*(?:DISTINCT\s+)?[A-Za-z_][A-Za-z0-9_.]*\s*\)\s+FROM\s",
+    re.IGNORECASE,
+)
+_EXAMPLE_ROWS = 5
 
-    dates = re.findall(r"startdate\s*(>=|<)\s*'([0-9]{4}-[0-9]{2}-[0-9]{2})", lowered)
-    if dates:
-        conditions.append("starting " + " and ".join(f"{op} {d}" for op, d in dates))
 
+def _as_row_query(sql: str) -> str | None:
+    """The same query, returning the rows it counted instead of how many there were."""
+    if not _PLAIN_COUNT.match(sql.strip()):
+        return None
+    if re.search(r"\bGROUP\s+BY\b", sql, re.IGNORECASE):
+        return None
+    rewritten = _PLAIN_COUNT.sub(
+        "SELECT DISTINCT TaskGroups.Id, TaskGroups.Title FROM ", sql.strip(), count=1
+    )
+    rewritten = re.sub(r"\bLIMIT\s+\d+\s*$", "", rewritten, flags=re.IGNORECASE).strip()
+    return f"{rewritten} LIMIT {_EXAMPLE_ROWS}"
+
+
+def describe_criteria(question: str, sql: str, scoped_sql: str | None = None) -> str:
+    """State in plain words what was counted, leaving nothing out.
+
+    Three versions of this have been wrong, each in a way that made a correct number
+    unverifiable. The first described the model's query before the permission scope
+    was added, so a count of the person's own work looked like a count of everyone's.
+    The second described the scoped query instead, so the permission clause matched
+    first and the question's own conditions were never mentioned: "how many are
+    assigned to me" and "how many have I completed" printed identical criteria under
+    different numbers. The third read both, but recognised `=` and `<>` on the state
+    column and not `!=`, so "how many assigned to me are not completed" returned the
+    right number, 718, described as though nothing had been excluded.
+
+    The pattern in those failures is not that a pattern was missing. It is that the
+    description was assembled from conditions the code knew how to phrase, and stayed
+    silent about the rest, which means it could always be wrong in the one direction
+    that matters and never look wrong.
+
+    So this works the other way round. Every comparison in the query is extracted
+    first, then each is phrased if there is a phrasing for it and shown as written if
+    there is not. A condition the code does not understand makes the sentence uglier.
+    It can no longer make the sentence incomplete.
+    """
+    described, leftover = _describe_conditions(sql)
     scope = _describe_scope(scoped_sql if scoped_sql is not None else sql)
 
     parts = []
-    if conditions:
-        parts.append("tasks " + ", ".join(conditions))
+    if described:
+        parts.append("tasks " + ", ".join(described))
     if scope:
         parts.append(scope)
-    if "isdeleted" in lowered:
+    if leftover:
+        parts.append("also " + "; also ".join(leftover))
+    if _excludes_deleted(sql):
         parts.append("deleted rows excluded")
     if parts:
         return "; ".join(parts)
+    return f"all records matching: {question}"
 
-    where = ""
-    if " where " in lowered:
-        begin = lowered.index(" where ") + len(" where ")
-        where = sql[begin:].split(" LIMIT ")[0].strip()
-    return where or f"all records matching: {question}"
+
+# Every comparison a WHERE clause can carry, as column, operator and value. Read from
+# the query rather than looked for one at a time, so that a condition with no phrasing
+# is still seen.
+_COMPARISON = re.compile(
+    r"(?:(?P<table>[A-Za-z_][A-Za-z0-9_]*)\s*\.\s*)?"
+    r"(?P<column>[A-Za-z_][A-Za-z0-9_]*)"
+    r"\s*(?P<operator>>=|<=|<>|!=|=|>|<|\bNOT\s+IN\b|\bIN\b|\bLIKE\b|\bIS\s+NOT\b|\bIS\b)"
+    r"\s*(?P<value>'[^']*'|\([^)]*\)|:[A-Za-z_][A-Za-z0-9_]*|NULL|-?\d+(?:\.\d+)?|[A-Za-z_][A-Za-z0-9_.]*)",
+    re.IGNORECASE,
+)
+
+# Conditions that are plumbing rather than an answer to anything: join keys, the
+# deleted-row test reported separately, and our own permission parameter, which the
+# scope sentence covers.
+_PLUMBING_COLUMNS = {"isdeleted", "taskgroupid", "taskstateid", "id"}
+
+# Two vocabularies, because "progress after 50" is not English. Which one applies is
+# decided by the column, not the operator.
+_TIME_WORDS = {">": "after", ">=": "from", "<": "before", "<=": "up to", "=": "on"}
+_NUMBER_WORDS = {
+    ">": "more than",
+    ">=": "at least",
+    "<": "less than",
+    "<=": "at most",
+    "=": "of",
+}
+
+
+def _describe_conditions(sql: str) -> tuple[list[str], list[str]]:
+    """Phrase every condition in the query. Returns the phrased and the unphrased."""
+    described: list[str] = []
+    leftover: list[str] = []
+
+    for match in _COMPARISON.finditer(sql):
+        column = match.group("column").lower()
+        operator = " ".join(match.group("operator").split()).lower()
+        value = match.group("value").strip()
+
+        if operator.startswith("is"):
+            continue  # IS NULL and IS NOT NULL are plumbing on every column here
+        if value.lower() == ":permitted_user_id":
+            if column == "assigneeid":
+                described.append("assigned to you")
+            elif column == "taskgroupcreatorid":
+                described.append("created by you")
+            continue
+        if column in _PLUMBING_COLUMNS:
+            continue
+        if _is_column_reference(value):
+            continue  # a join condition, not a filter
+
+        phrase = _phrase(column, operator, value)
+        (described if phrase else leftover).append(phrase or _verbatim(match))
+
+    return _merge_ranges(_deduplicated(described)), _deduplicated(leftover)
+
+
+def _phrase(column: str, operator: str, value: str) -> str | None:
+    """A readable phrase for one condition, or None when there is no good one."""
+    literal = value.strip("'")
+
+    if column == "title" and not literal.isdigit():
+        # TaskStates.Title holds the state. TaskGroups.Title holds the task's name,
+        # and a query filtering on that reads the same way.
+        if operator == "=":
+            return f"with state {literal}"
+        if operator in ("<>", "!="):
+            return f"with state other than {literal}"
+        return None
+
+    if column in _DATE_LABELS:
+        word = _TIME_WORDS.get(operator)
+        return f"{_DATE_LABELS[column]} {word} {literal}" if word else None
+
+    if column in _NUMBER_LABELS:
+        word = _NUMBER_WORDS.get(operator)
+        return f"{_NUMBER_LABELS[column]} {word} {literal}" if word else None
+
+    return None
+
+
+_DATE_LABELS = {
+    "startdate": "starting",
+    "enddate": "due",
+    "taskstatedate": "last changed",
+}
+
+_NUMBER_LABELS = {"percentage": "progress", "rate": "rating", "weight": "weight"}
+
+
+def _merge_ranges(described: list[str]) -> list[str]:
+    """Fold a lower and an upper bound on one field into a single phrase.
+
+    "starting from 2025-01-01, starting before 2026-01-01" is two true statements
+    about one range, and reads as though two separate conditions applied.
+    """
+    lower: dict[str, str] = {}
+    upper: dict[str, str] = {}
+    others = []
+    for phrase in described:
+        parts = phrase.split()
+        if len(parts) == 3 and parts[0] in set(_DATE_LABELS.values()):
+            field, word, value = parts
+            if word in ("from", "after"):
+                lower[field] = value
+                continue
+            if word in ("before", "up to"):
+                upper[field] = value
+                continue
+        others.append(phrase)
+
+    merged = []
+    for field in dict.fromkeys(list(lower) + list(upper)):
+        if field in lower and field in upper:
+            merged.append(f"{field} between {lower[field]} and {upper[field]}")
+        elif field in lower:
+            merged.append(f"{field} from {lower[field]}")
+        else:
+            merged.append(f"{field} before {upper[field]}")
+    return merged + others
+
+
+def _verbatim(match: re.Match[str]) -> str:
+    """A condition with no phrasing, shown as the query wrote it.
+
+    Uglier than a phrase and better than an omission: a person reading it can see
+    that something else applied, even if the wording is ours rather than theirs.
+    """
+    table = match.group("table")
+    column = match.group("column")
+    name = f"{table}.{column}" if table else column
+    return f"{name} {' '.join(match.group('operator').split())} {match.group('value')}"
+
+
+def _is_column_reference(value: str) -> bool:
+    return bool(re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)?", value))
+
+
+def _excludes_deleted(sql: str) -> bool:
+    return "isdeleted" in sql.lower()
+
+
+def _deduplicated(items: list[str]) -> list[str]:
+    """Order preserved. The scoped query repeats conditions the model already wrote."""
+    seen = set()
+    return [item for item in items if not (item in seen or seen.add(item))]
 
 
 def _describe_scope(scoped_sql: str) -> str:
@@ -271,6 +473,25 @@ _SQL_OPENERS = (
     "ATTACH",
     "EXEC",
 )
+
+
+def _another_person_message() -> str:
+    """Told directly, because the honest answer is about permission, not absence.
+
+    Deliberately does not say whether that person has any tasks, or whether they
+    exist. Confirming either turns a refusal into a way of learning about somebody by
+    watching which questions get answered.
+    """
+    return (
+        "This system only answers about your own work.\n\n"
+        "Counts are always limited to the tasks you created or are assigned to, so a "
+        "question about what somebody else has done cannot be answered here, whatever "
+        "the answer would be. Ask about your own tasks, or ask that person directly."
+        "\n\n"
+        "النظام ده بيجاوب على شغلك أنت بس.\n"
+        "الأرقام دايماً محدودة بالتاسكات اللي أنت منشئها أو متسندة ليك، فسؤال عن شغل "
+        "حد تاني مش هينفع يتجاوب هنا."
+    )
 
 
 def _looks_like_a_query(sql: str) -> bool:

@@ -16,6 +16,17 @@ class UnsafeQueryError(ValueError):
     """Raised when a generated statement fails any safety check. Never bypassed."""
 
 
+class AnotherPersonError(UnsafeQueryError):
+    """The query names somebody other than the person asking.
+
+    Kept separate from the other failures because it is the only one with an answer
+    worth giving. The rest mean the model wrote something malformed and the honest
+    response is that the count is unavailable. This one means a real question was
+    asked about a real colleague, and the person deserves to be told why they are not
+    getting an answer rather than watching the system appear to break.
+    """
+
+
 _FORBIDDEN_KEYWORDS = [
     "insert",
     "update",
@@ -101,6 +112,8 @@ def check_query(sql: str, allowed_tables: list[str] | None = None) -> str:
             "Identity is added by our code, never written by the model"
         )
 
+    _reject_other_identities(cleaned)
+
     allowed = allowed_tables or config.get("sql", "allowed_tables", default=[])
     referenced = referenced_tables(cleaned)
     disallowed = [t for t in referenced if t not in {a.lower() for a in allowed}]
@@ -126,3 +139,58 @@ def apply_row_limit(sql: str, row_limit: int | None = None) -> str:
     if re.search(r"\blimit\s+\d+", sql, re.IGNORECASE):
         return sql
     return f"{sql} LIMIT {limit}"
+
+
+# Columns that hold a person. A comparison against any of these decides whose work is
+# counted, so the only value allowed is the bind parameter our own code fills in.
+_IDENTITY_COLUMNS = (
+    "AssigneeId",
+    "TaskGroupCreatorId",
+    "ReporterId",
+    "DeleterUserId",
+    "LastModifierUserId",
+    "ActionUserId",
+)
+
+_IDENTITY_COMPARISON = re.compile(
+    r"(?:[A-Za-z_][A-Za-z0-9_]*\s*\.\s*)?"
+    rf"(?P<column>{'|'.join(_IDENTITY_COLUMNS)})"
+    r"\s*(?P<operator>=|!=|<>|>=|<=|>|<|\bIN\b|\bLIKE\b)\s*"
+    r"(?P<value>:[A-Za-z_][A-Za-z0-9_]*|\([^)]*\)|'[^']*'|[A-Za-z_][A-Za-z0-9_.]*|-?\d+)",
+    re.IGNORECASE,
+)
+
+
+def _reject_other_identities(sql: str) -> None:
+    """Refuse a query that decides whose work to count from anything but our parameter.
+
+    Asked "how many tasks has 4408 completed", the model wrote
+    `t.AssigneeId = 4408` and it ran. The permission scope still applied, so what came
+    back was the tasks the asker can see that happen to be assigned to that colleague.
+    That is a real number about a real person, obtained by naming them, and it was
+    presented as an answer with no mention of whose work it counted.
+
+    Nothing else in the system stops this. The permission scope bounds which rows are
+    visible; it does not stop a query slicing those rows by somebody else and
+    reporting the slice as a fact about them. `identity_filter` only ever removes the
+    bind parameter, and its docstring claimed a literal identifier would be caught
+    here, which until now was not true.
+
+    So: the only value an identity column may be compared against is
+    :permitted_user_id, and only with =. A literal, a subquery, another column, or a
+    negation is refused. Reading the column is still allowed, since a query may group
+    by it.
+    """
+    for match in _IDENTITY_COMPARISON.finditer(sql):
+        value = match.group("value").strip()
+        operator = match.group("operator").strip()
+        # Equality only. "AssigneeId <> :permitted_user_id" is everybody except the
+        # person asking, which is a question about other people wearing the shape of
+        # a question about themselves, and it passes a check that only looks at the
+        # value.
+        if value.lower() == ":permitted_user_id" and operator == "=":
+            continue
+        raise AnotherPersonError(
+            f"the query decides whose work to count from {match.group('column')} "
+            f"{operator} {value}, which is not the person asking"
+        )

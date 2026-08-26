@@ -93,6 +93,22 @@ def ask(
         if chosen_route in ("counting", "both"):
             counting_output = _run_counting(engine, question, user_id, log, today)
 
+        # A question about somebody else is answered here and goes no further. Search
+        # would spend a minute or two arriving at the same refusal by a worse route:
+        # the records it can reach are the asker's own, so it would report an absence
+        # where the truth is a boundary, and it would cite whatever happened to rank
+        # highest while doing so.
+        if counting_output is not None and counting_output.refusal_message:
+            result.answer = counting_output.refusal_message
+            result.citations = []
+            result.coverage = "none"
+            result.route = "rejected"
+            log.route = "rejected"
+            log.coverage = "none"
+            result.sql_used = counting_output.sql_executed
+            result.sql_criteria = counting_output.criteria
+            return result
+
         search_output = None
         # Search also runs when the count did not work out. A rejected or failed
         # query otherwise leaves nothing to answer from, and the person gets a dead
@@ -196,6 +212,7 @@ def _combine(question, counting_output, search_output, result: Answer):
             counting_output.rows,
             counting_output.criteria,
             counting_output.single_number,
+            counting_output.examples,
         )
 
     if counting_output is not None and not counting_output.succeeded and not search_pieces:

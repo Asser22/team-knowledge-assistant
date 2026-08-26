@@ -16,6 +16,7 @@ import string
 import pytest
 
 from src.generate import prompts
+from src.router import router
 from src.sql import schema_description
 
 # Every template, with the placeholders the calling code actually fills.
@@ -180,3 +181,45 @@ def test_the_worked_examples_cover_naming_a_task_in_both_languages():
     for block in examples.split("Question: ")[1:]:
         if "اخر تاسك" in block or "last task I completed" in block:
             assert "TaskGroups.Title" in block
+
+
+# --------------------------------------------------- routing without the model
+
+# Every test here passes use_model=False, because that is what the pipeline passes and
+# what config sets. Earlier routing checks used the default, which is True, so they
+# exercised the model branch and proved nothing about production. One of them reported
+# that "give me a list of the tasks I have completed" routed to counting while the
+# running system sent it to search, where three retrieved passages were presented as
+# somebody's complete list of 237 completed tasks.
+
+ROUTES_TO_DATABASE = [
+    "give me a list of the tasks i have completed",
+    "list my tasks",
+    "give me a list of my tasks",
+    "show me all my completed tasks",
+    "what tasks have i completed",
+    "which tasks are assigned to me",
+    "list the tasks assigned to me",
+    "how many tasks are assigned to me",
+    "what is the title of task 113747",
+    "ايه اخر تاسك عملته",
+    "اعرضلي التاسكات بتاعتي",
+    "ايه التاسكات اللى خلصتها",
+]
+
+ROUTES_TO_SEARCH = [
+    "ايه موضوع التأمين؟",
+    "what happened with the insurance task",
+    "what is in the password documentation task",
+    "امتى الاجازة الرسمية الجاية",
+]
+
+
+@pytest.mark.parametrize("question", ROUTES_TO_DATABASE)
+def test_these_are_answered_from_the_database(question):
+    assert router.route(question, use_model=False) in ("counting", "both")
+
+
+@pytest.mark.parametrize("question", ROUTES_TO_SEARCH)
+def test_these_are_answered_from_the_records(question):
+    assert router.route(question, use_model=False) == "search"

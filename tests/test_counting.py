@@ -256,4 +256,87 @@ def test_criteria_reports_a_date_range():
         "AND TaskGroups.StartDate < '2026-01-01'"
     )
     described = counting.describe_criteria("how many in 2025", draft, SCOPED)
-    assert "starting >= 2025-01-01 and < 2026-01-01" in described
+    assert "starting between 2025-01-01 and 2026-01-01" in described
+
+
+# The criteria line is complete by construction or it is worthless. Three versions of
+# it were assembled from conditions the code knew how to phrase and said nothing about
+# the rest, so it could always be wrong in the one direction that matters and never
+# look wrong. The last of those returned 718 for "how many assigned to me are not
+# completed", which is exactly right, and described it as "tasks assigned to you",
+# which is exactly the count of 873.
+
+
+@pytest.mark.parametrize(
+    ("condition", "expected"),
+    [
+        ("s.Title = 'Completed'", "with state Completed"),
+        ("s.Title <> 'Completed'", "with state other than Completed"),
+        ("s.Title != 'Completed'", "with state other than Completed"),
+        ("t.Percentage > 50", "progress more than 50"),
+        ("t.Percentage >= 50", "progress at least 50"),
+        ("TaskGroups.EndDate < '2025-01-01'", "due before 2025-01-01"),
+    ],
+)
+def test_every_operator_the_model_writes_is_described(condition, expected):
+    sql = f"SELECT COUNT(*) FROM TaskGroups JOIN Tasks t ON t.TaskGroupId = TaskGroups.Id JOIN TaskStates s ON s.Id = t.TaskStateId WHERE {condition}"
+    assert expected in counting.describe_criteria("q", sql, SCOPED)
+
+
+@pytest.mark.parametrize(
+    "condition",
+    [
+        "t.SeenState = 1",
+        "t.Rate >= 4",
+        "TaskGroups.Priority > 2",
+        "t.EstimatedTime <= 8",
+        "TaskGroups.Title LIKE '%backup%'",
+    ],
+)
+def test_a_condition_with_no_phrasing_is_shown_rather_than_dropped(condition):
+    """Uglier than a phrase, and the only alternative to being silently wrong.
+
+    Checked by comparing against the same query without the condition, rather than by
+    looking for a word. What has to hold is that adding a condition changes the
+    sentence, whatever wording it ends up with; asserting a particular word would
+    pass just as well on a description that named the condition and got it backwards.
+    """
+    base = "SELECT COUNT(*) FROM TaskGroups JOIN Tasks t ON t.TaskGroupId = TaskGroups.Id"
+    without = counting.describe_criteria("q", base, SCOPED)
+    with_it = counting.describe_criteria("q", f"{base} WHERE {condition}", SCOPED)
+
+    assert with_it != without, (
+        f"{condition!r} applied to the count and the description never mentioned it"
+    )
+    value = condition.split()[-1].strip("'%")
+    assert value in with_it, f"the description does not say what {condition!r} compared against"
+
+
+def test_the_exact_pair_that_printed_the_same_criteria_for_different_numbers():
+    """718 and 873 are both correct and they are not the same question."""
+    base = (
+        "SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups "
+        "JOIN Tasks t ON t.TaskGroupId = TaskGroups.Id "
+        "JOIN TaskStates s ON s.Id = t.TaskStateId "
+        "WHERE t.AssigneeId = :permitted_user_id"
+    )
+    assigned = counting.describe_criteria("how many assigned to me", base, SCOPED)
+    not_done = counting.describe_criteria(
+        "how many assigned to me are not completed",
+        base + " AND s.Title != 'Completed'",
+        SCOPED,
+    )
+    assert assigned != not_done
+    assert "other than Completed" in not_done
+    assert "other than Completed" not in assigned
+
+
+def test_join_conditions_are_not_reported_as_filters():
+    """Nobody asked for TaskGroupId = TaskGroupId, and saying so buries what they did ask."""
+    sql = (
+        "SELECT COUNT(*) FROM TaskGroups JOIN Tasks t ON t.TaskGroupId = TaskGroups.Id "
+        "JOIN TaskStates s ON s.Id = t.TaskStateId WHERE s.Title = 'Completed'"
+    )
+    described = counting.describe_criteria("q", sql, SCOPED)
+    assert "TaskGroupId" not in described
+    assert "with state Completed" in described
