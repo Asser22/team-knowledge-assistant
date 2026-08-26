@@ -225,7 +225,13 @@ def strip_markers(answer: str) -> str:
     # to cite its sources and having none, the model invents a marker rather than
     # omitting one: [جميع السجلات] ("all records") and [لا يوجد] ("none") have both
     # appeared, and a list of known spellings would have missed the next.
-    cleaned = re.sub(r"\s*\[[^\]]{0,120}\]", "", answer)
+    # No length limit on a block of record markers. There was one, of 120 characters,
+    # and a refusal arrived carrying seven of them in a single bracket that ran to
+    # 215, so it survived and was printed above the line "sources: none". Anything
+    # else bracketed is still capped, because an unbounded match would swallow real
+    # content that happens to contain a bracket.
+    cleaned = re.sub(r"\s*\[(?:\s*(?:task_db|chat)\b[^\]]*)\]", "", answer)
+    cleaned = re.sub(r"\s*\[[^\]]{0,120}\]", "", cleaned)
     return re.sub(r"[ \t]+([.,؟?!])", r"\1", cleaned).strip()
 
 

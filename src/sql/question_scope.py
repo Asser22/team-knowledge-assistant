@@ -85,6 +85,50 @@ _ABSENT_SUBJECT = re.compile(
 )
 
 
+# Deleted work, and the names of people. Neither can be answered, for different
+# reasons, and both produced a confident answer instead of a refusal.
+_DELETED_WORK = re.compile(
+    r"\b(?:deleted|removed|erased|discarded)\s+(?:tasks?|work|items?)\b"
+    r"|\btasks?\s+(?:i|we)\s+(?:have\s+)?(?:deleted|removed)\b"
+    r"|\b(?:i|we)\s+(?:have\s+)?deleted\b"
+    r"|التاسكات\s+المحذوفة|محذوف|مسحت|مسحتها|امسح",
+    re.IGNORECASE | re.UNICODE,
+)
+
+_PERSON_NAMES = re.compile(
+    r"\b(?:name|names|called|who\s+is|who\s+are|who\s+was|whose)\b[^?]{0,40}"
+    r"\b(?:user|users|employee|employees|person|people|assignee|creator|colleague"
+    r"|their|his|her|them)\b"
+    r"|\b(?:their|his|her|whose)\s+names?\b"
+    r"|\b(?:user|users|employee|employees|assignee|creator)\b[^?]{0,20}"
+    r"\b(?:name|names)\b"
+    r"|اسم\s+(?:اليوزر|المستخدم|الموظف)|اسماء\s+(?:الموظفين|المستخدمين)",
+    re.IGNORECASE | re.UNICODE,
+)
+
+
+def asks_about_deleted_work(question: str) -> bool:
+    """Whether the question is about deleted tasks, which nothing here can count.
+
+    Every query this system runs excludes deleted rows, by policy and in every worked
+    example. Asked "how many tasks have I deleted", the model wrote
+    `IsDeleted = 1 AND (IsDeleted = 0 OR IsDeleted IS NULL)`, a condition nothing can
+    satisfy, and the answer was 0 above a criteria line reading "deleted rows
+    excluded". Zero was guaranteed before the query ran, and it reads as a fact.
+    """
+    return bool(_DELETED_WORK.search(question))
+
+
+def asks_for_a_person_name(question: str) -> bool:
+    """Whether the question wants somebody's name, which this data does not hold.
+
+    There is no table of people. Tasks carry numeric identifiers and nothing else, so
+    a name cannot be produced for anybody, including the person asking. Asked for the
+    names on a task, the model answered with a thousand task titles.
+    """
+    return bool(_PERSON_NAMES.search(question))
+
+
 def names_another_person(question: str, user_id: str) -> bool:
     """Whether the question is about somebody other than the person asking.
 

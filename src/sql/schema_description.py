@@ -80,10 +80,18 @@ Rules that matter for counting:
 
   WHO DID THE WORK. A task is carried out by the person it is assigned to. When a
   question uses a verb the asker performed themselves, "how many have I completed",
-  "how many did I finish", "خلصت", that means tasks assigned to them in that state,
-  so the query needs both the assignee condition and the state condition. Loose
-  possession is different: "my tasks" and "how many tasks do I have" mean everything
-  the person can see and take no assignee condition.
+  "how many did I finish", "how many have I done", "خلصت", that means tasks assigned
+  to them in that state, so the query needs both the assignee condition and the state
+  condition.
+
+  WORK STILL OWED. The same applies to obligation. "How many tasks do I have to do",
+  "what is still on my plate", "عليا كام تاسك" mean work assigned to that person and
+  not yet finished. They need the assignee condition as well as the state condition.
+  Without it the count includes every unfinished task the person can see, most of
+  which belongs to other people: on one question that was 13,073 instead of 718.
+
+  Loose possession is different from both: "my tasks" and "how many tasks do I have"
+  mean everything the person can see and take no assignee condition.
 
   NAMING A TASK. A question asking which task, what the last task was, or what a
   task is called wants TaskGroups.Title. Never answer it with TaskGroups.Id on its
@@ -91,6 +99,13 @@ Rules that matter for counting:
   of work is meant, and it looks like a count, so a number nobody recognises is
   indistinguishable from a wrong count. Select the Title, and add the Id alongside it
   only when the question asked for the number as well.
+
+  UNFINISHED MEANS ONE THING. Work that is not finished is TaskStates.Title <>
+  'Completed', and nothing else. Do not also exclude Cancelled, or Rejected, or any
+  other state, unless the question named it. Excluding a different set each time is
+  how "how many are still open" and "how many are not done yet" came back as two
+  different numbers for the same person on the same day, and neither of them was
+  wrong on its own.
 
   ONLY FILTER BY STATE WHEN THE QUESTION ASKS. "How many tasks started in 2019" is
   about every task in that period, whatever state it is in. Adding a state filter
@@ -142,6 +157,12 @@ SQL: SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups JOIN Tasks t ON t.Task
 
 Question: كام تاسك ليا بدأت في 2019؟
 SQL: SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups WHERE TaskGroups.StartDate >= '2019-01-01' AND TaskGroups.StartDate < '2020-01-01' AND (TaskGroups.IsDeleted = 0 OR TaskGroups.IsDeleted IS NULL)
+
+Question: How many tasks do I have to do?
+SQL: SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups JOIN Tasks t ON t.TaskGroupId = TaskGroups.Id JOIN TaskStates s ON s.Id = t.TaskStateId WHERE t.AssigneeId = :permitted_user_id AND s.Title <> 'Completed' AND (t.IsDeleted = 0 OR t.IsDeleted IS NULL) AND (TaskGroups.IsDeleted = 0 OR TaskGroups.IsDeleted IS NULL)
+
+Question: كام تاسك لسه عليا؟
+SQL: SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups JOIN Tasks t ON t.TaskGroupId = TaskGroups.Id JOIN TaskStates s ON s.Id = t.TaskStateId WHERE t.AssigneeId = :permitted_user_id AND s.Title <> 'Completed' AND (t.IsDeleted = 0 OR t.IsDeleted IS NULL) AND (TaskGroups.IsDeleted = 0 OR TaskGroups.IsDeleted IS NULL)
 
 Question: ايه اخر تاسك عملته؟
 SQL: SELECT TaskGroups.Title, TaskGroups.StartDate FROM TaskGroups ORDER BY TaskGroups.StartDate DESC LIMIT 1

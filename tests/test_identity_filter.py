@@ -263,3 +263,54 @@ def test_the_creator_condition_survives_an_auxiliary_verb():
     assert "TaskGroupCreatorId = :permitted_user_id" in dropped(
         sql, "How many tasks i have created"
     )
+
+
+def test_a_predicate_inside_a_subquery_is_never_removed():
+    """The OR guard reads a predicate's neighbours, which is not enough here.
+
+    A model wrote this for "how many tasks I have assigned and created":
+
+        WHERE TaskGroupCreatorId = :permitted_user_id
+           OR EXISTS (SELECT 1 FROM Tasks t
+                       WHERE t.TaskGroupId = TaskGroups.Id
+                         AND t.AssigneeId = :permitted_user_id)
+
+    The assignee predicate is joined by AND to its neighbours, so the guard saw
+    nothing and allowed the removal. What was left asked whether the task group has
+    any assignment at all, true of nearly all of them, and the count came back as
+    20,962 rather than 20,147. The removal was local; its effect was not.
+    """
+    sql = (
+        "SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups "
+        "WHERE TaskGroups.TaskGroupCreatorId = :permitted_user_id "
+        "OR EXISTS (SELECT 1 FROM Tasks t WHERE t.TaskGroupId = TaskGroups.Id "
+        "AND t.AssigneeId = :permitted_user_id)"
+    )
+    assert "t.AssigneeId = :permitted_user_id" in dropped(sql, "how many tasks do I have")
+
+
+def test_a_predicate_in_the_where_clause_is_still_removed():
+    """The subquery rule must not switch the whole module off."""
+    sql = (
+        "SELECT COUNT(*) FROM TaskGroups JOIN Tasks t ON t.TaskGroupId = TaskGroups.Id "
+        "JOIN TaskStates s ON s.Id = t.TaskStateId "
+        "WHERE t.AssigneeId = :permitted_user_id AND s.Title = 'Completed'"
+    )
+    assert "t.AssigneeId" not in dropped(sql, "how many tasks do I have that are done")
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "how many tasks i have done",
+        "how many tasks have I done",
+        "how many did i do",
+        "how many tasks i worked on",
+        "how many tasks i handled",
+        "how many tasks i have to do",
+        "عليا كام تاسك",
+    ],
+)
+def test_doing_work_names_the_assignee_role(question):
+    """ "How many tasks I have done" returned 7,890 where the answer was 155."""
+    assert identity_filter._requested(question, "AssigneeId")

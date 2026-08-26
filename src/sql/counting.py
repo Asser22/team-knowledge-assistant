@@ -104,6 +104,22 @@ def answer_counting_question(
     # them: a question about a colleague comes back as a query about the asker, and a
     # question about pay comes back as a query about tasks. Neither can be detected
     # from the SQL, because the SQL looks perfectly ordinary.
+    # Checked before the third-party rule on purpose. "What is the name of user X" is
+    # about somebody else, but answering it as a permission boundary would imply the
+    # name exists and is being withheld. It does not exist for anybody, including the
+    # person asking, and saying so is both truer and more useful.
+    if question_scope.asks_for_a_person_name(question):
+        result = CountingResult(sql_generated="")
+        result.rejected_reason = "the data holds employee numbers but no names"
+        result.refusal_message = _no_names_message()
+        return result
+
+    if question_scope.asks_about_deleted_work(question):
+        result = CountingResult(sql_generated="")
+        result.rejected_reason = "deleted rows are excluded from everything this reads"
+        result.refusal_message = _deleted_work_message()
+        return result
+
     if question_scope.names_another_person(question, user_id):
         result = CountingResult(sql_generated="")
         result.rejected_reason = "the question is about somebody other than the person asking"
@@ -517,6 +533,40 @@ def _another_person_message() -> str:
         "النظام ده بيجاوب على شغلك أنت بس.\n"
         "الأرقام دايماً محدودة بالتاسكات اللي أنت منشئها أو متسندة ليك، فسؤال عن شغل "
         "حد تاني مش هينفع يتجاوب هنا."
+    )
+
+
+def _no_names_message() -> str:
+    """There is no table of people, so no name can be produced for anybody.
+
+    Answering this as a permission boundary would imply the name exists and is being
+    withheld. It does not exist. The extract carries task tables only: work, who it is
+    assigned to by number, and what state it is in.
+    """
+    return (
+        "Names are not in this data.\n\n"
+        "The records cover tasks and who they are assigned to by employee number. "
+        "There is no list of people and no name for any number, including your own, "
+        "so no question about who somebody is can be answered from here.\n\n"
+        "الأسماء مش موجودة في البيانات دي. فيه أرقام الموظفين بس، من غير أي أسماء."
+    )
+
+
+def _deleted_work_message() -> str:
+    """Deleted rows are excluded everywhere, so a count of them is always zero.
+
+    Asked how many tasks they had deleted, the model wrote a condition nothing can
+    satisfy, IsDeleted = 1 alongside the exclusion of deleted rows, and the answer was
+    0 printed above a criteria line reading "deleted rows excluded". Zero was
+    guaranteed before the query ran, and it reads as a fact rather than as a question
+    that was never asked of the data.
+    """
+    return (
+        "Deleted tasks cannot be counted here.\n\n"
+        "Every query this system runs excludes deleted rows, so a count of them would "
+        "always be zero and that zero would mean nothing. Ask about tasks that are "
+        "still open, or about work in a particular state.\n\n"
+        "التاسكات المحذوفة مش بتتحسب هنا، لأن كل الاستعلامات بتستبعدها."
     )
 
 

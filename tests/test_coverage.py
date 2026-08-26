@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import pytest
 
-from src.generate.answer import citations_for, cited_in, detect_coverage
+from src.generate.answer import citations_for, cited_in, detect_coverage, strip_markers
 from src.models import Citation
 from src.search.retrieve import RetrievedPiece
 
@@ -194,3 +194,23 @@ def test_markers_naming_records_that_were_not_retrieved_do_not_empty_the_list():
     """A model citing something absent must not leave the answer with no sources."""
     citations = [Citation(task_id="10", piece_id="p10", excerpt="a")]
     assert cited_in("See [task_db:999].", citations) == citations
+
+
+def test_a_long_block_of_markers_is_stripped():
+    """There was a 120 character limit, and a refusal arrived carrying seven markers
+    in one bracket that ran to 215, so it survived and was printed above the line
+    "sources: none"."""
+    answer = (
+        "The records do not contain information about pay. "
+        "[task_db:2946660:reason-3897816, task_db:2946641:reason-3897663, "
+        "task_db:2946660:reason-3897823, task_db:2946660:reason-3897877, "
+        "task_db:2946641:reason-3897724, task_db:2946641:reason-3897670, "
+        "task_db:2946660:reason-3897831]"
+    )
+    assert strip_markers(answer) == "The records do not contain information about pay."
+
+
+def test_real_content_in_brackets_is_not_swallowed():
+    """The unbounded rule is for record markers only."""
+    answer = "The task says to send three quotes (see the attached note) before Friday."
+    assert strip_markers(answer) == answer

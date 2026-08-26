@@ -59,7 +59,13 @@ _BOUNDED_PERIOD = re.compile(
     r"|\b(?:this|last|past|previous|next|current)\s+"
     r"(?:year|month|week|quarter|day|days|weeks|months|years)\b"
     r"|\b(?:today|yesterday|tomorrow|tonight)\b"
-    r"|\bsince\b|\bbetween\b|\bbefore\b|\bafter\b|\bduring\b"
+    # "Since" only when something time-shaped follows it. English uses it for cause
+    # as well: "tell me the assignees since I want to see who was on that task" is not
+    # a question about a period, and reading it as one let an invented range through
+    # into a question that named no time at all.
+    r"|\bsince\s+(?:\d|january|february|march|april|may|june|july|august|september"
+    r"|october|november|december|last|the\s+start|then|yesterday)"
+    r"|\bbetween\b|\bbefore\b|\bafter\b|\bduring\b"
     r"|\bin\s+the\s+(?:last|past)\b"
     r"|\b(?:q1|q2|q3|q4)\b"
     r"|السنة دي|السنه دي|السنة اللى فاتت|السنه اللى فاتت"

@@ -752,6 +752,92 @@ tasks through the search path.
 
 ---
 
+## A fifth round: another session of ordinary use
+
+Seven more, and the pattern is now unmistakable enough to state plainly. Every one of
+them is the system answering a **different question** from the one asked, confidently,
+with a criteria line that looked reasonable.
+
+### One word, again
+
+"How many tasks I have **done**" returned **7,890**. The answer is 155.
+
+The model wrote the assignee condition correctly. Our own guard removed it, because
+"done" was not in the list of verbs that mean the asker performed the work. The list
+had completed, finished, closed and delivered.
+
+That is the fifth time a phrase list here has been short by one word. The list now
+also carries done, did, worked on, handled and solved, and obligation as well.
+
+### Reaching inside a subquery
+
+The worst of this round, and a design fault rather than a missing word.
+
+For "how many tasks I have assigned and created", the model wrote:
+
+```sql
+WHERE TaskGroupCreatorId = :permitted_user_id
+   OR EXISTS (SELECT 1 FROM Tasks t
+               WHERE t.TaskGroupId = TaskGroups.Id
+                 AND t.AssigneeId = :permitted_user_id)
+```
+
+The guard that stops us removing a predicate joined by OR inspects a predicate's
+immediate neighbours. This one is joined by AND to its neighbours, so the guard saw
+nothing and allowed the removal. What was left asked whether the task group has **any**
+assignment at all, which is true of nearly all of them. **The removal was local; its
+effect was not.** The criteria then reported "created by you" over a number that was
+the whole visible scope.
+
+Anything inside a nested SELECT is now left exactly as the model wrote it. The module
+does not try to reason about subqueries, because reasoning about them properly means
+understanding the query.
+
+### A zero that was guaranteed before the query ran
+
+"How many tasks have I deleted" returned **0**, above a criteria line reading "deleted
+rows excluded". The model had written `IsDeleted = 1` alongside the standing exclusion
+of deleted rows: a condition nothing can satisfy.
+
+Zero was certain before anything executed, and it reads as a fact about the person. The
+question is now refused with the reason: every query excludes deleted rows, so a count
+of them would always be zero and that zero would mean nothing.
+
+### Names that do not exist anywhere
+
+Asked for the names of the people on a task, the system answered with **a thousand task
+titles**. Asked more directly, it refused as though the names were being withheld for
+permission reasons.
+
+Both are wrong. There is no table of people in this data. Tasks carry employee numbers
+and nothing else, so no name can be produced for anybody, **including the person
+asking**. That is now what it says. The distinction matters: refusing on permission
+grounds implies the name exists.
+
+### Work still owed
+
+"How many tasks do I have to do" returned **13,073**, every unfinished task the person
+could see, most of it other people's work. The answer is 718.
+
+Obligation is the mirror of a performed verb: both mean work assigned to that person,
+one finished and one not. Only the first had ever been written down. `eval/consistency`
+now checks the arithmetic that ties them together: **completed plus still owed must
+equal assigned.** A violation means one of the four numbers is answering a different
+question from the other three, which is exactly the failure this whole document is
+about.
+
+### Two smaller ones
+
+A refusal carried seven record markers in a single bracket running to 215 characters,
+past the 120 character limit on the rule that strips them, so it was printed above the
+line "sources: none". Blocks of record markers are no longer length limited.
+
+And "since" was being read as a time word in "tell me the assignees **since** I want to
+see who was on that task", which let an invented date range survive into a question
+that named no period. It now counts only when something time shaped follows it.
+
+---
+
 ## 12. What this cost, and what it says
 
 Eight faults. Six of them were visible in the output at the time and none was caught,
@@ -801,3 +887,6 @@ in a meeting.
 | `src/sql/question_scope.py` | new: a question about somebody else, or about data the schema lacks, is refused before any query |
 | `src/generate/llm.py` | a bare read timeout is retried, not raised |
 | `src/pipeline.py` | empty questions answered instantly; a service failure explains itself |
+| `src/sql/identity_filter.py` | never reaches inside a subquery; obligation and doing verbs added |
+| `src/sql/schema_description.py` | work still owed means work assigned to you |
+| `eval/consistency.py` | completed plus still owed must equal assigned |

@@ -109,8 +109,14 @@ _ASSIGNEE_PATTERN = re.compile(
     # assigned to, so these are requests for the assignee condition just as much as
     # the phrases above, and this module originally missed that. See the note on 622
     # in the module docstring.
-    rf"|{_SUBJECT}(?:completed|complete|finished|finish|closed|close|delivered|deliver)\b"
-    r"|\bdid\s+(?:i|we)\s+(?:complete|finish|close|deliver)\b"
+    rf"|{_SUBJECT}(?:completed|complete|finished|finish|closed|close|delivered|deliver"
+    r"|done|did|worked\s+on|handled|solved)\b"
+    r"|\bdid\s+(?:i|we)\s+(?:complete|finish|close|deliver|do|handle|solve)\b"
+    # Obligation. "How many tasks I have to do" is work assigned to the person, not
+    # everything they can see: it returned 13,073 where the answer was 718.
+    rf"|{_SUBJECT}(?:to\s+do|need\s+to|must)\b"
+    r"|\bon\s+my\s+plate\b|\bmy\s+to-?do\b"
+    r"|عليا|مطلوب\s+مني|لازم\s+اعمل"
     r"|خلصت|أنهيت|انهيت|قفلت|سلمت",
     re.IGNORECASE | re.UNICODE,
 )
@@ -135,6 +141,57 @@ def _requested(question: str, column: str) -> bool:
     return bool(pattern.search(_normalised(question)))
 
 
+def _inside_a_subquery(sql: str, position: int) -> bool:
+    """Whether the predicate sits inside a nested SELECT, where removal is not local.
+
+    The OR guard inspects a predicate's immediate neighbours, which is enough when the
+    predicate stands in the WHERE clause. It is not enough when the predicate is
+    buried in a subquery that is itself one side of an OR.
+
+    A model wrote this for "how many tasks I have assigned and created":
+
+        WHERE TaskGroupCreatorId = :permitted_user_id
+           OR EXISTS (SELECT 1 FROM Tasks t
+                       WHERE t.TaskGroupId = TaskGroups.Id
+                         AND t.AssigneeId = :permitted_user_id)
+
+    The assignee predicate is joined by AND to its neighbours, so the OR guard saw
+    nothing and allowed the removal. What was left asked whether the task group has
+    **any** assignment at all, which is true of nearly all of them, and the count came
+    back as 20,962 rather than 20,147. The removal was local; its effect was not.
+
+    Reasoning about that properly means understanding the query. This does not try.
+    Anything inside a nested SELECT is left exactly as the model wrote it, which at
+    worst leaves a narrowing condition in place: the count is then too small, the
+    direction this module already treats as safe, and it stays visible in the criteria
+    because the predicate is still there to be described.
+    """
+    index = 0
+    while True:
+        opening = sql.find("(", index)
+        if opening == -1 or opening >= position:
+            return False
+        closing = _matching_bracket(sql, opening)
+        if closing is not None and closing > position:
+            if re.match(r"\(\s*SELECT\b", sql[opening:], re.IGNORECASE):
+                return True
+            index = opening + 1
+        else:
+            index = (closing if closing is not None else opening) + 1
+
+
+def _matching_bracket(sql: str, opening: int) -> int | None:
+    depth = 0
+    for i in range(opening, len(sql)):
+        if sql[i] == "(":
+            depth += 1
+        elif sql[i] == ")":
+            depth -= 1
+            if depth == 0:
+                return i
+    return None
+
+
 def drop_unrequested_identity_filter(sql: str, question: str) -> tuple[str, str | None]:
     """Strip identity restrictions the question never asked for.
 
@@ -146,7 +203,11 @@ def drop_unrequested_identity_filter(sql: str, question: str) -> tuple[str, str 
 
     def replace(match: re.Match[str]) -> str:
         column = match.group("column")
-        if _requested(question, column) or prune.joined_with_or(sql, match.start(), match.end()):
+        if (
+            _requested(question, column)
+            or prune.joined_with_or(sql, match.start(), match.end())
+            or _inside_a_subquery(sql, match.start())
+        ):
             return match.group(0)
         removed.append(column)
         return prune.PLACEHOLDER

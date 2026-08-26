@@ -13,7 +13,12 @@ from __future__ import annotations
 
 import pytest
 
-from src.sql.question_scope import asks_for_absent_data, names_another_person
+from src.sql.question_scope import (
+    asks_about_deleted_work,
+    asks_for_a_person_name,
+    asks_for_absent_data,
+    names_another_person,
+)
 
 ASKER = "901"
 
@@ -86,3 +91,60 @@ def test_a_subject_the_database_does_not_record_is_recognised(question):
 )
 def test_an_ordinary_question_is_not_treated_as_absent(question):
     assert not asks_for_absent_data(question)
+
+
+# ------------------------------------------------------- deleted work and names
+
+# Two questions that were answered confidently and could not be. "How many tasks have
+# I deleted" produced 0 above a criteria line reading "deleted rows excluded": the
+# model wrote IsDeleted = 1 alongside the exclusion, a condition nothing satisfies, so
+# zero was guaranteed before the query ran. And asked for the names of the people on a
+# task, the model answered with a thousand task titles, because there is no table of
+# people anywhere in this data.
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "tell me how many tasks i have deleted",
+        "how many deleted tasks do i have",
+        "list the removed tasks",
+        "كام تاسك مسحتها",
+    ],
+)
+def test_a_question_about_deleted_work_is_recognised(question):
+    assert asks_about_deleted_work(question)
+
+
+@pytest.mark.parametrize(
+    "question",
+    ["how many tasks have i completed", "list my tasks", "how many tasks are assigned to me"],
+)
+def test_an_ordinary_question_is_not_about_deleted_work(question):
+    assert not asks_about_deleted_work(question)
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "what is the name of user 901",
+        "tell me who are their names",
+        "tell me the assignee names",
+        "who is the creator of this task",
+        "اسم اليوزر ده ايه",
+    ],
+)
+def test_a_question_wanting_somebody_s_name_is_recognised(question):
+    assert asks_for_a_person_name(question)
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "how many tasks are assigned to me",
+        "what is the title of the last task",
+        "give me a list of my tasks",
+    ],
+)
+def test_an_ordinary_question_does_not_want_a_name(question):
+    assert not asks_for_a_person_name(question)

@@ -106,3 +106,25 @@ def test_the_rewrite_is_valid_sql_and_finds_the_row_the_range_hid(tmp_path):
 
     assert before == [], "the invented range hides the only matching task"
     assert after == [("an older task",)]
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        # "Since" is causal here, not temporal. Reading it as a period let an invented
+        # date range survive into a question that named no time at all, and the answer
+        # was scoped to one month of a task history going back years.
+        "tell me the assignees since i want to see who was on that task",
+        "my last task i worked on since i want to see who was on it",
+    ],
+)
+def test_since_meaning_because_is_not_a_period(question):
+    assert not names_a_period(question)
+
+
+@pytest.mark.parametrize(
+    "question",
+    ["how many since March", "how many since 2020", "what changed since yesterday"],
+)
+def test_since_followed_by_a_time_still_is(question):
+    assert names_a_period(question)

@@ -223,3 +223,23 @@ def test_these_are_answered_from_the_database(question):
 @pytest.mark.parametrize("question", ROUTES_TO_SEARCH)
 def test_these_are_answered_from_the_records(question):
     assert router.route(question, use_model=False) == "search"
+
+
+def test_the_schema_covers_work_still_owed():
+    """ "How many tasks do I have to do" returned 13,073 where the answer was 718.
+
+    Obligation is the mirror of a performed verb: both mean work assigned to the
+    person, one finished and one not. Only the first was written down.
+    """
+    described = schema_description.schema_description()
+    assert "WORK STILL OWED" in described
+    assert "13,073 instead of 718" in described
+
+
+def test_the_worked_examples_cover_it_in_both_languages():
+    examples = schema_description.worked_examples()
+    for question in ("How many tasks do I have to do?", "كام تاسك لسه عليا؟"):
+        assert question in examples
+        block = examples.split(question)[1].split("Question:")[0]
+        assert "t.AssigneeId = :permitted_user_id" in block
+        assert "s.Title <> 'Completed'" in block

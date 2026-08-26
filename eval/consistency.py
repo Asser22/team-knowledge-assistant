@@ -66,6 +66,27 @@ EQUIVALENT = {
         "how many tasks do I have",
         "عندي كام تاسك إجمالاً؟",
     ],
+    # Obligation. This group is the mirror of "completed": both mean work assigned to
+    # the person, one finished and one not, and only the first was written down. "How
+    # many tasks do I have to do" returned everything unfinished the person could see,
+    # 13,073 where the answer was 718.
+    "still owed": [
+        "how many tasks do I have to do",
+        "how many tasks i have to do",
+        "how many tasks are assigned to me and not finished",
+        "كام تاسك لسه عليا؟",
+    ],
+    # Loose possession, kept in its own group rather than merged with the one above.
+    # "My tasks" means everything the person can see, which is a different and larger
+    # question than what is assigned to them, and the criteria line says which was
+    # counted. What must hold is that these agree with each other: the same idea
+    # phrased two ways once returned 13,073 and 13,075, because one query excluded
+    # Cancelled as well as Completed and the other did not.
+    "mine unfinished": [
+        "how many of my tasks are not done yet",
+        "how many of my tasks are not completed",
+        "how many of the tasks I can see are unfinished",
+    ],
 }
 
 
@@ -104,6 +125,7 @@ def check_user(engine, user: str, today: date) -> list[str]:
 
     assigned, completed = answers.get("assigned"), answers.get("completed")
     created, visible = answers.get("created"), answers.get("visible")
+    owed = answers.get("still owed")
 
     def relation(description: str, holds: bool | None):
         if holds is None:
@@ -123,6 +145,13 @@ def check_user(engine, user: str, today: date) -> list[str]:
     relation(
         f"created ({created}) must not exceed visible ({visible})",
         None if created is None or visible is None else created <= visible,
+    )
+    # The one that ties the set together. Work assigned to somebody is either finished
+    # or it is not, so these two have to add up, and a violation means one of the four
+    # numbers is answering a different question from the others.
+    relation(
+        f"completed ({completed}) plus still owed ({owed}) must equal assigned ({assigned})",
+        None if None in (completed, owed, assigned) else completed + owed == assigned,
     )
     return failures
 
