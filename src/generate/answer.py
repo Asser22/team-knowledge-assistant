@@ -95,7 +95,7 @@ def generate_answer(
     coverage = detect_coverage(draft)
     result = GeneratedAnswer(
         answer=draft,
-        citations=citations_for(coverage, pieces),
+        citations=cited_in(draft, citations_for(coverage, pieces)),
         coverage=coverage,
     )
 
@@ -109,7 +109,7 @@ def generate_answer(
                 question, context, draft, result.unsupported_statements, model=model
             )
             result.coverage = detect_coverage(result.answer)
-            result.citations = citations_for(result.coverage, pieces)
+            result.citations = cited_in(result.answer, citations_for(result.coverage, pieces))
 
     return result
 
@@ -195,6 +195,26 @@ def citations_for(coverage: Coverage, pieces: list[RetrievedPiece]) -> list[Cita
     if coverage == "none":
         return []
     return build_citations(pieces)
+
+
+def cited_in(answer: str, citations: list[Citation]) -> list[Citation]:
+    """Narrow a citation list to the records the answer actually refers to.
+
+    The prompt asks the model to mark each statement with the record it came from, and
+    it does. Retrieval, meanwhile, always returns its full quota, so an answer resting
+    on one task was published with three sources under it, two of which contributed
+    nothing. A reader checking the second and third finds them unrelated to the answer
+    and reasonably concludes the system does not know where its own answers came from.
+
+    Only applied when the answer marks at least one record. An answer that marks none
+    keeps the full list, because there the retrieved set genuinely is the best account
+    available of what the answer was written from.
+    """
+    marked = set(re.findall(r"\[task_db:([^\]]+)\]", answer))
+    if not marked:
+        return citations
+    kept = [citation for citation in citations if str(citation.task_id) in marked]
+    return kept or citations
 
 
 def detect_coverage(answer: str) -> Coverage:
@@ -301,11 +321,37 @@ def format_counting_answer(
     if not rows:
         return f"No records match this. Conditions used: {criteria}"
 
-    lines = [", ".join(f"{k}: {v}" for k, v in row.items()) for row in rows[:50]]
+    # One row of several fields is an answer about one thing, usually a task somebody
+    # asked to be named. Announcing "1 record(s) found" above it buries the answer
+    # under a count of itself.
+    if len(rows) == 1:
+        fields = "\n".join(f"{k}: {_readable(v)}" for k, v in rows[0].items())
+        return f"{fields}\n\nFrom: {criteria}"
+
+    lines = [", ".join(f"{k}: {_readable(v)}" for k, v in row.items()) for row in rows[:50]]
     more = f"\n(and {len(rows) - 50} more)" if len(rows) > 50 else ""
     return (
-        f"{len(rows)} record(s) found.\n\n"
+        f"{len(rows)} records found.\n\n"
         + "\n".join(lines)
         + more
         + f"\n\nConditions used: {criteria}"
     )
+
+
+def _readable(value: object) -> str:
+    """Trim a stored timestamp to the part a person asked about.
+
+    Dates are stored as '2024-12-01T07:00:00.0000000'. Seven decimal places of a
+    second are never the answer to anything, and reading past them to find the date
+    is work the reader should not have to do.
+    """
+    if value is None:
+        return "not set"
+    text_value = str(value)
+    match = re.fullmatch(r"(\d{4}-\d{2}-\d{2})T00:00:00(?:\.0+)?", text_value)
+    if match:
+        return match.group(1)
+    match = re.fullmatch(r"(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}):\d{2}(?:\.\d+)?", text_value)
+    if match:
+        return f"{match.group(1)} {match.group(2)}"
+    return text_value

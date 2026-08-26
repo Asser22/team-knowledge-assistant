@@ -45,7 +45,18 @@ python -m scripts.ask          # interactive, ask anything
 python -m scripts.db check     # show the query behind any number
 ```
 
-`scripts.ask` prints the identity it chose. Type `user <id>` to switch, `q` to quit.
+`scripts.ask` stays open. A question given on the command line is asked first and then
+the prompt appears, so the half minute spent loading the models is not thrown away
+after one answer:
+
+```bash
+python -m scripts.ask "how many tasks are assigned to me"
+```
+
+At the prompt: any question asks it, `user <id>` switches identity, `who` lists
+identities with the most completed work, `q` quits. An identity that is not in the
+records is refused rather than accepted, so a typo does not silently answer as
+somebody else.
 
 ---
 

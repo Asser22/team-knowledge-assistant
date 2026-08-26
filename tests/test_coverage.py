@@ -12,7 +12,8 @@ from __future__ import annotations
 
 import pytest
 
-from src.generate.answer import citations_for, detect_coverage
+from src.generate.answer import citations_for, cited_in, detect_coverage
+from src.models import Citation
 from src.search.retrieve import RetrievedPiece
 
 
@@ -153,3 +154,43 @@ def test_related_coverage_still_cites():
 
 def test_full_coverage_still_cites():
     assert len(citations_for("full", [_piece(), _piece("p2")])) == 2
+
+
+# ------------------------------------------- citing only what the answer used
+
+# Retrieval returns its full quota regardless. An answer resting on one task was
+# published with three sources beneath it, and a reader who checks the second and
+# third finds them unrelated to the answer.
+
+
+def test_only_the_records_the_answer_marks_are_cited():
+    citations = [
+        Citation(task_id="2753", piece_id="p2753", excerpt="insurance"),
+        Citation(task_id="108672", piece_id="p108672", excerpt="unrelated"),
+        Citation(task_id="97324", piece_id="p97324", excerpt="also unrelated"),
+    ]
+    answer = "موضوع التأمين هو إنهاء الموضوع خلال ٥ ايام عمل [task_db:2753]."
+    kept = cited_in(answer, citations)
+    assert [c.task_id for c in kept] == ["2753"]
+
+
+def test_an_answer_marking_several_records_keeps_them_all():
+    citations = [
+        Citation(task_id="10", piece_id="p10", excerpt="a"),
+        Citation(task_id="11", piece_id="p11", excerpt="b"),
+        Citation(task_id="12", piece_id="p12", excerpt="c"),
+    ]
+    answer = "Two things happened [task_db:10] and then [task_db:12]."
+    assert [c.task_id for c in cited_in(answer, citations)] == ["10", "12"]
+
+
+def test_an_answer_marking_nothing_keeps_the_whole_list():
+    """The retrieved set is then the best account available of what was used."""
+    citations = [Citation(task_id="10", piece_id="p10", excerpt="a")]
+    assert cited_in("A plain answer with no markers.", citations) == citations
+
+
+def test_markers_naming_records_that_were_not_retrieved_do_not_empty_the_list():
+    """A model citing something absent must not leave the answer with no sources."""
+    citations = [Citation(task_id="10", piece_id="p10", excerpt="a")]
+    assert cited_in("See [task_db:999].", citations) == citations

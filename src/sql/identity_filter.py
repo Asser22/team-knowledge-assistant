@@ -55,6 +55,8 @@ from __future__ import annotations
 
 import re
 
+from src.sql import prune
+
 # The two columns that carry an identity. These are the only things this module will
 # consider removing, and both are compared against our own bind parameter, so a
 # literal id written by the model is left alone for safety.check_query to reject.
@@ -65,69 +67,72 @@ _IDENTITY_PREDICATE = re.compile(
     re.IGNORECASE,
 )
 
-# Phrases that make the restriction the question's own request rather than the model's
-# invention. Kept deliberately narrow: a marker that fires too easily reintroduces the
-# bug, and the cost of missing one is a count that is correct but wider than intended.
+# What makes the restriction the question's own request rather than the model's
+# invention.
 #
-# "ليا" and "عندي" ("mine", "I have") are deliberately absent. The test set treats
-# them as the permission scope, which is what a person means by "my tasks", everything
-# they can see, not only what was formally assigned to them.
-_ASSIGNEE_MARKERS = (
-    # The work was formally assigned to them.
-    "assigned to me",
-    "assigned me",
-    "i am assigned",
-    "my assigned",
-    "مسند",
-    "مسنده",
-    "مسندة",
-    "مكلف",
-    "متكلف",
-    # A verb the person performed themselves. Work is carried out by the person it is
+# These were plain substrings until an auxiliary verb walked straight through them.
+# "How many tasks i created" was recognised and "how many tasks i have created" was
+# not, because "i created" does not appear in the second one. The count came back as
+# 20,962, the number of tasks the person can see, when the answer was 20,147, the
+# number they created. Nothing about the output suggested a word had been missed.
+#
+# That is the third marker list in this project to be wrong by one phrasing, so they
+# are patterns now. The subject and the verb are what carry the meaning; whatever sits
+# between them does not. Anything unrecognised still falls back to the permission
+# scope, which is wider rather than narrower, so a missed phrasing over-counts and is
+# visible, rather than leaking.
+#
+# Deliberately absent: "ليا" and "عندي" ("mine", "I have"). Those are the permission
+# scope, which is what a person means by "my tasks": everything they can see, not only
+# what was formally assigned to them.
+
+# Auxiliaries and adverbs that may sit between the subject and the verb.
+_FILLER = r"(?:\s+(?:have|has|had|already|just|personally|myself|only|ever))*"
+_SUBJECT = rf"\b(?:i|we){_FILLER}\s+"
+
+_CREATOR_PATTERN = re.compile(
+    rf"{_SUBJECT}(?:created|create|raised|raise|made|make|opened|open|added|add)\b"
+    r"|\bcreated\s+by\s+(?:me|us)\b"
+    r"|\bdid\s+(?:i|we)\s+(?:create|raise|make|open|add)\b"
+    r"|أنشأت|انشأت|عملتها|انا اللى عملت|أنا اللى عملت",
+    re.IGNORECASE | re.UNICODE,
+)
+
+_ASSIGNEE_PATTERN = re.compile(
+    # the work was formally assigned to them
+    r"\bassigned\s+to\s+(?:me|us)\b"
+    r"|\bassigned\s+me\b"
+    r"|\b(?:i|we)\s+(?:am|are|was|were)\s+assigned\b"
+    r"|\bmy\s+assigned\b"
+    r"|مسند|مسنده|مسندة|مكلف|متكلف"
+    # a verb the person performed themselves. Work is carried out by the person it is
     # assigned to, so these are requests for the assignee condition just as much as
     # the phrases above, and this module originally missed that. See the note on 622
     # in the module docstring.
-    "i completed",
-    "i have completed",
-    "i've completed",
-    "i finished",
-    "i have finished",
-    "i've finished",
-    "did i complete",
-    "did i finish",
-    "i closed",
-    "i have closed",
-    "خلصت",
-    "أنهيت",
-    "انهيت",
-    "قفلت",
+    rf"|{_SUBJECT}(?:completed|complete|finished|finish|closed|close|delivered|deliver)\b"
+    r"|\bdid\s+(?:i|we)\s+(?:complete|finish|close|deliver)\b"
+    r"|خلصت|أنهيت|انهيت|قفلت|سلمت",
+    re.IGNORECASE | re.UNICODE,
 )
-_CREATOR_MARKERS = (
-    "i created",
-    "created by me",
-    "i raised",
-    "أنشأت",
-    "انشأت",
-    "أنشأتها",
-    "انشأتها",
-)
+
+
+def _normalised(question: str) -> str:
+    """Contractions expanded, so one spelling of a phrase is enough to match it."""
+    lowered = question.lower()
+    for contraction, expanded in (
+        ("i've", "i have"),
+        ("we've", "we have"),
+        ("i'd", "i had"),
+        ("i'm", "i am"),
+        ("we're", "we are"),
+    ):
+        lowered = lowered.replace(contraction, expanded)
+    return lowered
 
 
 def _requested(question: str, column: str) -> bool:
-    lowered = question.lower()
-    markers = _ASSIGNEE_MARKERS if column.lower() == "assigneeid" else _CREATOR_MARKERS
-    return any(marker in lowered for marker in markers)
-
-
-def _joined_with_or(sql: str, start: int, end: int) -> bool:
-    """Whether the predicate sits in an OR, where removal would not simply widen.
-
-    Only the immediate neighbours are inspected. This is a guard rather than an
-    analysis: anything it is unsure about, it declines to touch.
-    """
-    before = sql[max(0, start - 40) : start].lower()
-    after = sql[end : end + 40].lower()
-    return bool(re.search(r"\bor\s*\(?\s*$", before) or re.match(r"\s*\)?\s*\bor\b", after))
+    pattern = _ASSIGNEE_PATTERN if column.lower() == "assigneeid" else _CREATOR_PATTERN
+    return bool(pattern.search(_normalised(question)))
 
 
 def drop_unrequested_identity_filter(sql: str, question: str) -> tuple[str, str | None]:
@@ -141,41 +146,17 @@ def drop_unrequested_identity_filter(sql: str, question: str) -> tuple[str, str 
 
     def replace(match: re.Match[str]) -> str:
         column = match.group("column")
-        if _requested(question, column):
-            return match.group(0)
-        if _joined_with_or(sql, match.start(), match.end()):
+        if _requested(question, column) or prune.joined_with_or(sql, match.start(), match.end()):
             return match.group(0)
         removed.append(column)
-        return "__DROPPED__"
+        return prune.PLACEHOLDER
 
     rewritten = _IDENTITY_PREDICATE.sub(replace, sql)
     if not removed:
         return sql, None
 
-    # Collapse the AND that joined the removed term to its neighbours. Done after the
-    # substitution rather than inside it so that a predicate with an AND on both sides
-    # loses exactly one of them.
-    rewritten = re.sub(r"\bAND\s+__DROPPED__\b", "", rewritten, flags=re.IGNORECASE)
-    rewritten = re.sub(r"\b__DROPPED__\s+AND\b", "", rewritten, flags=re.IGNORECASE)
-
-    # What is left is a predicate that was alone in its clause or in its brackets.
-    rewritten = re.sub(r"\(\s*__DROPPED__\s*\)", "", rewritten)
-    rewritten = re.sub(r"\bWHERE\s+__DROPPED__\b", "WHERE", rewritten, flags=re.IGNORECASE)
-    rewritten = rewritten.replace("__DROPPED__", "")
-
-    # Whitespace is normalised before the next step, so that a WHERE left at the very
-    # end of the statement is followed by nothing rather than by trailing spaces.
-    rewritten = re.sub(r"\s+", " ", rewritten).strip()
-
-    # A WHERE with nothing left after it is not valid SQL, and the permission
-    # condition added next needs somewhere to go, so the empty keyword comes out.
-    # \s* rather than \s+ because the end-of-statement case has no space at all.
-    rewritten = re.sub(
-        r"\bWHERE\s*(?=(?:GROUP|ORDER|HAVING|LIMIT)\b|$)", "", rewritten, flags=re.IGNORECASE
-    ).strip()
-
     note = (
         f"removed {' and '.join(sorted(set(removed)))} = :permitted_user_id, which the "
         "question did not ask for and the permission scope already covers"
     )
-    return rewritten, note
+    return prune.repair(rewritten), note

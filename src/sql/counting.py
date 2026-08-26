@@ -17,7 +17,15 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.exc import DatabaseError
 
 from src import config
-from src.sql import identity_filter, safety, schema_description, scope, timeout, unnecessary_join
+from src.sql import (
+    date_filter,
+    identity_filter,
+    safety,
+    schema_description,
+    scope,
+    timeout,
+    unnecessary_join,
+)
 
 
 @dataclass
@@ -102,6 +110,28 @@ def answer_counting_question(
     sql, join_note = unnecessary_join.widen_unnecessary_join(sql)
     if join_note:
         result.notes.append(join_note)
+
+    # And the same again for time. A question naming no period that comes back
+    # restricted to one answers something narrower than what was asked, and when the
+    # narrower question has no rows the answer is silence rather than a small number.
+    sql, date_note = date_filter.drop_unrequested_date_filter(sql, question)
+    if date_note:
+        result.notes.append(date_note)
+
+    # The model sometimes answers in prose instead of writing a query, usually when
+    # the question is about something the schema does not hold: "what is my salary"
+    # came back as "This is a trick question." followed by SELECT NULL. Refusing is
+    # correct, but passing that text to the safety check produced a rejection quoting
+    # eighty characters of commentary, which reads as a malfunction rather than as the
+    # system declining. Recognised here so the reason is a sentence rather than an
+    # excerpt. Any SQL after the prose is deliberately not salvaged: a model that
+    # opens by saying the data is not there has not written a query worth running.
+    if not _looks_like_a_query(sql):
+        result.rejected_reason = (
+            "the model did not produce a query for this question, which usually means "
+            "the database holds nothing that could answer it"
+        )
+        return result
 
     try:
         checked = safety.check_query(sql)
@@ -220,6 +250,32 @@ def _describe_scope(scoped_sql: str) -> str:
     if re.search(r"taskgroupcreatorid\s*=\s*:permitted_user_id", lowered):
         return "within the tasks you created"
     return ""
+
+
+# Any statement, not only the ones that are allowed. A write is SQL and belongs to
+# the safety check, which names it precisely; only text that is not a statement at all
+# is this function's business.
+_SQL_OPENERS = (
+    "SELECT",
+    "WITH",
+    "INSERT",
+    "UPDATE",
+    "DELETE",
+    "DROP",
+    "ALTER",
+    "CREATE",
+    "TRUNCATE",
+    "REPLACE",
+    "MERGE",
+    "PRAGMA",
+    "ATTACH",
+    "EXEC",
+)
+
+
+def _looks_like_a_query(sql: str) -> bool:
+    """Whether the model wrote SQL at all, rather than prose about the question."""
+    return sql.lstrip().upper().startswith(_SQL_OPENERS)
 
 
 def _strip_code_fences(raw: str) -> str:

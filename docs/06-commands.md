@@ -246,7 +246,16 @@ into `sql` with the identifier substituted, so any answer can be reproduced with
 trusting the pipeline.
 
 `--user` defaults to the identity with the most completed work in whatever database
-is loaded, so no employee number appears anywhere in this repository.
+is loaded, so no employee number appears anywhere in this repository. An identity that
+is in neither role on any task is refused rather than totalled as zeros, because four
+zeros read as a fact about a person.
+
+A query printed by `check` still contains `:permitted_user_id`. Pass `--user` to `sql`
+and it is supplied, so what runs is character for character what the pipeline ran:
+
+```bash
+python -m scripts.db sql --user <id> "SELECT ... :permitted_user_id ..."
+```
 
 `user <id>` computes the same totals independently and states the invariant that
 holds between them: work completed can never exceed work assigned.
@@ -279,6 +288,26 @@ names them. A question is precise only when all three hold.
 The reference queries are re-checked against the database on every run, so an
 expectation that no longer matches the data is reported as a stale test set rather
 than as a failure of the system.
+
+### Consistency
+
+```bash
+python -m eval.consistency
+python -m eval.consistency --users <id> <id>
+```
+
+Whether the answers agree with each other, which no per-question metric checks. Every
+count can be right on its own while the set of them is nonsense: 622 completed tasks
+for somebody holding 238 was two correct queries and one impossible pair.
+
+It asks the same question several ways and then checks what must hold between the
+answers. Completed never exceeds assigned. Neither exceeds what the person can see.
+English and Arabic return the same number, and so do two English phrasings of the same
+question.
+
+That last check is the one that earns its place. It found a query that failed to run
+on one phrasing out of five, where the other four answered correctly and any
+single-question run would have looked fine.
 
 ### Checking the harness itself
 

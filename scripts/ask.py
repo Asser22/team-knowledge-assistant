@@ -1,8 +1,13 @@
 """Ask the chatbot a question from the terminal.
 
-    python -m scripts.ask                          # interactive, ask anything
-    python -m scripts.ask "ايه موضوع التأمين؟"      # one question and exit
-    python -m scripts.ask --user <id> "..."         # ask as somebody else
+    python -m scripts.ask                          # interactive
+    python -m scripts.ask "<question>"             # ask that, then stay interactive
+    python -m scripts.ask --once "<question>"      # ask that and exit
+    python -m scripts.ask --user <id> "<question>"
+
+A question on the command line does not end the session. It is asked first and then
+the prompt appears, because the models take about half a minute to load and quitting
+after one question throws that away.
 
 Built for demonstrating the system to a person sitting beside you. It prints the
 answer, the sources behind it, which path the question took, and how long it took,
@@ -26,8 +31,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from qdrant_client import QdrantClient
 from sqlalchemy import create_engine
 
-from scripts import identities
+from scripts import (
+    identities,
+    quiet,  # noqa: F401  imported for its side effect, before the rest
+)
 from src import pipeline
+from src.permissions import identity
 
 RULE = "─" * 74
 
@@ -71,6 +80,7 @@ def main() -> int:
         "--user",
         help="Ask as this employee. Defaults to the busiest identity in the database",
     )
+    parser.add_argument("--once", action="store_true", help="Ask the question given and exit")
     parser.add_argument("--collection", default="taskedin_full")
     parser.add_argument("--database", default="data/taskedin.db")
     parser.add_argument(
@@ -85,19 +95,28 @@ def main() -> int:
     engine = create_engine(f"sqlite:///{args.database}")
 
     user = args.user or identities.default_identity(engine)
+    if args.user and not identity.is_known(engine, args.user):
+        print(f"no employee {args.user} in the task records.")
+        print("Identities with the most completed work:")
+        for candidate in identities.busiest(engine, wanted=5):
+            print(f"  {candidate}")
+        return 1
 
     if args.question:
         ask_one(" ".join(args.question), user, qdrant, engine, today, args.collection)
-        return 0
+        if args.once:
+            return 0
 
     other = identities.second_identity(engine)
-    switch = (
-        f"Type 'user {other}' to switch identity"
-        if other
-        else "Type 'user <id>' to switch identity"
-    )
-    print(f"Ask a question and press enter. {switch}, 'q' to quit.")
-    print("The first question loads the models and is slower than the rest.")
+    print(f"\n{RULE}")
+    print("  <question>      ask it")
+    print(f"  user <id>       ask as somebody else{f'   (try {other})' if other else ''}")
+    print("  who             identities with the most completed work")
+    print("  q               quit")
+    print(RULE)
+    if not args.question:
+        print("The first question loads the models and is slower than the rest.")
+
     user_id = user
     while True:
         try:
@@ -109,8 +128,21 @@ def main() -> int:
             continue
         if line.lower() in {"q", "quit", "exit"}:
             return 0
+        if line.lower() == "who":
+            for candidate in identities.busiest(engine, wanted=5):
+                print(f"  {candidate}")
+            continue
         if line.lower().startswith("user "):
-            user_id = line.split(None, 1)[1].strip()
+            wanted = line.split(None, 1)[1].strip()
+            # Checked here rather than left to the pipeline. The pipeline refuses an
+            # unknown identity per question, which is right, but in a session it would
+            # refuse every question from then on with no hint that the identity itself
+            # was the problem.
+            if not identity.is_known(engine, wanted):
+                print(f"no employee {wanted} in the task records. Still asking as {user_id}.")
+                print("Type 'who' for identities with the most completed work.")
+                continue
+            user_id = wanted
             print(f"now asking as user {user_id}")
             continue
         try:

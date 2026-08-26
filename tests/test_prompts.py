@@ -160,3 +160,23 @@ def test_the_worked_examples_show_the_bound_parameter_for_my_own_work():
 
     assert ":permitted_user_id" in examples
     assert examples.count(":permitted_user_id") >= 2, "one example is easy to overlook"
+
+
+def test_the_schema_says_a_task_is_named_by_its_title_not_its_id():
+    """Asked which task was last, the model answered with a bare Id.
+
+    An identifier is not a name. It also looks like a count, so a number nobody
+    recognises cannot be told apart from a wrong count.
+    """
+    described = schema_description.schema_description()
+    assert "NAMING A TASK" in described
+    assert "Never answer it with TaskGroups.Id" in described
+
+
+def test_the_worked_examples_cover_naming_a_task_in_both_languages():
+    examples = schema_description.worked_examples()
+    assert "ايه اخر تاسك عملته؟" in examples
+    assert "What is the last task I completed?" in examples
+    for block in examples.split("Question: ")[1:]:
+        if "اخر تاسك" in block or "last task I completed" in block:
+            assert "TaskGroups.Title" in block

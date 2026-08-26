@@ -29,6 +29,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from sqlalchemy import create_engine, text
 
 from scripts import identities
+from src.permissions import identity
 from src.sql import counting, safety
 
 DEFAULT_DB = "sqlite:///data/taskedin.db"
@@ -55,6 +56,13 @@ def _cell(value: object) -> str:
     if value is None:
         return "NULL"
     return str(value).replace("\n", " ")
+
+
+def _indent(sql: str | None) -> str:
+    """Model output is sometimes several lines, and unindented continuations misread."""
+    if not sql:
+        return "(nothing)"
+    return "\n  ".join(line.rstrip() for line in sql.strip().splitlines())
 
 
 def _run(engine, sql: str, params: dict | None = None) -> tuple[list[str], list[tuple]]:
@@ -95,6 +103,19 @@ def cmd_states(engine, _args) -> None:
 def cmd_user(engine, args) -> None:
     """The totals behind the counting answers, each one a query you can rerun."""
     user = args.user_id
+    if not identity.is_known(engine, user):
+        # Four zeros are not the answer here. They read as a fact about a person, and
+        # the pipeline refuses this same case rather than reporting it, so a tool for
+        # checking the pipeline must not quietly disagree with it.
+        print(f"no employee {user} in the task records.")
+        print("They appear as neither the creator nor the assignee of any task, so")
+        print("there is nothing to total. This is not the same as an employee with")
+        print("no tasks, and the chatbot refuses this question for the same reason.")
+        print("\nIdentities with the most completed work:")
+        for candidate in identities.busiest(engine, wanted=5):
+            print(f"  {candidate}")
+        raise SystemExit(1)
+
     queries = {
         "task groups created": (
             "SELECT COUNT(*) FROM TaskGroups WHERE TaskGroupCreatorId = :u "
@@ -132,29 +153,66 @@ def cmd_sql(engine, args) -> None:
     except safety.UnsafeQueryError as exc:
         print(f"refused: {exc}")
         raise SystemExit(1) from exc
-    columns, rows = _run(engine, sql)
+
+    # A query copied from `check` still carries the bind parameter, which is the whole
+    # point of copying it: what runs here is character for character what the pipeline
+    # ran. So the identifier is supplied rather than demanded in the text.
+    params = {}
+    if ":permitted_user_id" in sql:
+        if not args.user:
+            raise SystemExit(
+                "this query contains :permitted_user_id, so it needs an identity.\n"
+                "Add --user <id>. The query then runs exactly as the pipeline ran it."
+            )
+        params["permitted_user_id"] = args.user
+
+    columns, rows = _run(engine, sql, params)
     _print_table(columns, rows, limit=args.limit)
     print(f"\n{len(rows):,} row(s)")
 
 
 def cmd_check(engine, args) -> None:
     """Show every step between a question and its number, so it can be verified."""
-    result = counting.answer_counting_question(engine, args.question, args.user, today=date.today())
     print(f"question   {args.question}")
     print(f"asked as   {args.user}\n")
+
+    if not identity.is_known(engine, args.user):
+        print(f"refused    no employee {args.user} in the task records.")
+        print("           No query was written and no model was called. The chatbot")
+        print("           refuses this before doing any work, because a count for")
+        print("           somebody who does not exist reads as a fact about them.")
+        return
+
+    result = counting.answer_counting_question(engine, args.question, args.user, today=date.today())
+
     print("the model wrote:")
-    print(f"  {result.sql_generated}\n")
+    print(f"  {_indent(result.sql_generated)}\n")
     for note in result.notes:
         print(f"note       {note}\n")
+
     if result.rejected_reason:
         print(f"refused    {result.rejected_reason}")
+        print()
+        print("           A refusal is the right outcome for a question the database")
+        print("           cannot answer. Asked through the chatbot rather than here,")
+        print("           the question falls through to searching the records instead")
+        print("           of returning a number nobody can stand behind.")
         return
+
     print("what actually ran, after the permission scope was added:")
-    print(f"  {result.sql_executed}\n")
-    print(f"result     {result.rows}")
+    print(f"  {_indent(result.sql_executed)}\n")
+
+    if result.rows:
+        print(f"result     {result.rows}")
+    else:
+        print("result     no rows")
+        print("           The query ran and matched nothing. Read the conditions on")
+        print("           the next line: an empty result means nothing met all of")
+        print("           them, which is not the same as the answer being zero.")
     print(f"counted    {result.criteria}")
-    print("\nCopy the second query into `python -m scripts.db sql` to reproduce it,")
-    print(f"replacing :permitted_user_id with {args.user}.")
+
+    print("\nReproduce it exactly:")
+    print(f'  python -m scripts.db sql --user {args.user} "<the query above>"')
 
 
 def main() -> None:
@@ -173,6 +231,7 @@ def main() -> None:
     sql.add_argument("statement", nargs="?")
     sql.add_argument("--file")
     sql.add_argument("--limit", type=int, default=50)
+    sql.add_argument("--user", help="Value for :permitted_user_id, if the query uses it")
     sql.set_defaults(func=cmd_sql)
 
     check = sub.add_parser("check")

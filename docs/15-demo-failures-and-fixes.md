@@ -437,6 +437,108 @@ before retrieval ranked them. In neither path does it reach the database itself.
 
 ---
 
+## A second round, found by using the tools
+
+The tools in sections 9 and 10 were built to make faults visible. Used in anger the
+same afternoon, they found six more, five of which had been present all along.
+
+### One word changed a count by 800 tasks
+
+"How many tasks I created" was answered correctly. "How many tasks I **have**
+created" returned 20,962, the number of tasks the person can see, when the answer is
+20,147. The rule that decides whether the question named a role was a list of
+substrings, and "i created" does not appear inside "i have created".
+
+This is the third marker list in this project to be wrong by exactly one phrasing.
+They are patterns now, matching a subject and a verb with whatever auxiliaries sit
+between them, and there is a matrix of 29 phrasings across both languages asserting
+which ones name a role and which do not.
+
+The failure direction is worth stating: an unrecognised phrasing falls back to the
+permission scope, which is wider, so a miss over-counts visibly rather than leaking.
+
+### A date range nobody asked for
+
+Asked "what is the last task title I completed", a question naming no period at all,
+the model restricted the query to the current year. The person had completed nothing
+starting this year, so the answer was empty.
+
+That is worse than a wrong count. A count that is too small is a number somebody may
+question; an empty lookup reads as "you have completed nothing", and it is a truthful
+answer to a question nobody asked.
+
+`src/sql/date_filter.py` removes date comparisons when the question named no period.
+Bounded expressions count as naming one, a year, a month, "since March", "this year"
+and their Arabic equivalents. Open-ended ones do not: "so far", "in total",
+"لحد دلوقتي" bound nothing.
+
+The same question now returns the task's title.
+
+### The repair that produced invalid SQL
+
+Removing the invented range worked until two date conditions shared a bracket:
+
+```sql
+AND (StartDate >= '2026-01-01' AND StartDate < '2027-01-01')
+```
+
+Both were removed, the inner `AND` collapsed, the empty bracket was deleted, and what
+was left was a bare `AND` with nothing after it. The query would not run, so the count
+was refused, so **the same question phrased five ways returned a number four times and
+nothing the fifth**.
+
+The repair is now a loop that collapses until the shape stops changing, which handles
+nesting of any depth without a case for each. `tests/test_prune.py` covers ten shapes
+and runs every repaired query against SQLite, because a repaired query that merely
+looks plausible is worth nothing.
+
+### A task identified by a number nobody recognises
+
+`ايه اخر تاسك عملته` ("what was the last task I did") returned `2999043`. That is the
+task's identifier. It is not a name, the person cannot tell which piece of work is
+meant, and it looks exactly like a count, so it cannot be told apart from a wrong one.
+
+The schema description now states that a question asking which task wants the title,
+with worked examples in both languages. The same question returns a title and a date.
+
+### Silent zeros for somebody who does not exist
+
+`scripts/db.py user <id>` reported four zeros for an identity absent from the
+database. The pipeline refuses that same case, so a tool for checking the pipeline was
+quietly disagreeing with it. It now refuses too, and lists identities that do have
+work, as does `scripts/ask.py`.
+
+### Reproducing a query was impossible
+
+`check` ends by inviting the reader to paste the query it printed into `sql`. That
+query contains `:permitted_user_id`, and `sql` had no way to supply it, so following
+the instruction produced a stack trace. `sql --user <id>` now binds it, and the query
+runs character for character as the pipeline ran it.
+
+Two smaller things, both about how output reads. A question the database cannot answer
+made the model reply in prose, and the refusal quoted eighty characters of that prose,
+which reads as a malfunction rather than as the system declining. And an answer resting
+on one task was published with three sources beneath it, because retrieval always
+returns its full quota; citations are now narrowed to the records the answer marks.
+
+### Checking that the answers agree with each other
+
+Every one of the counts above can be right on its own while the set of them is
+nonsense, and no per-question metric looks at relationships. `eval/consistency.py`
+does:
+
+```
+python -m eval.consistency
+```
+
+It asks the same question several ways and checks that completed never exceeds
+assigned, that neither exceeds what the person can see, and that English and Arabic
+agree. It found the invalid-SQL fault above, which nothing else would have: four
+phrasings answered and the fifth did not, and any single-question run would have
+looked fine.
+
+---
+
 ## 12. What this cost, and what it says
 
 Eight faults. Six of them were visible in the output at the time and none was caught,
@@ -475,3 +577,8 @@ in a meeting.
 | `scripts/db.py` | new: query the database and verify any answer |
 | `eval/counting_precision.py` | new: number, conditions and criteria measured separately |
 | `eval/testset.json` | q033 and q037 corrected; reference queries checked every run |
+| `src/sql/date_filter.py` | new: a date range the question did not ask for is removed |
+| `src/sql/prune.py` | new: the shared repair, now a loop rather than a sequence |
+| `eval/consistency.py` | new: whether the answers agree with each other |
+| `scripts/identities.py` | new: demonstration identities read from the data, not named in code |
+| `scripts/quiet.py` | new: the model libraries load without printing over the answer |

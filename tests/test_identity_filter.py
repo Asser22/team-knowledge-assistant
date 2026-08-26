@@ -183,3 +183,83 @@ def test_a_where_left_empty_before_group_by_loses_the_keyword():
     result = dropped(sql, "كام تاسك لكل حالة؟")
     assert "WHERE GROUP" not in result.upper()
     safety.check_query(result)
+
+
+# ------------------------------------------- which phrasings name a role, and which do not
+
+# These were plain substrings until an auxiliary verb walked through them. "i created"
+# was recognised, "i have created" was not, and the count came back as everything the
+# person could see rather than what they created: 20,962 instead of 20,147. Nothing in
+# the output suggested a word had been missed.
+#
+# The matrix is wide on purpose. Three marker lists in this project have been wrong by
+# exactly one phrasing, and each was found by a person reading an answer rather than by
+# a test.
+
+CREATOR_PHRASINGS = [
+    "how many tasks i created",
+    "how many tasks i have created",
+    "tasks I have created",
+    "how many tasks have I created",
+    "how many tasks did i create",
+    "tasks created by me",
+    "how many tasks I've created",
+    "how many tasks i made",
+    "كام تاسك أنا اللى أنشأتها؟",
+    "كام تاسك انشأت",
+]
+
+ASSIGNEE_PHRASINGS = [
+    "how many tasks are assigned to me",
+    "how many tasks assigned to me",
+    "my assigned tasks",
+    "how many tasks i have completed",
+    "how many tasks i completed",
+    "how many tasks have I completed",
+    "how many tasks I've finished",
+    "how many did i finish",
+    "how many tasks i closed",
+    "أنا خلصت كام تاسك؟",
+    "انا خلصت كام تاسك لحد دلوقتي",
+]
+
+# Loose possession. These mean everything the person can see, which our own code
+# already applies, and narrowing them to assignment makes the count too small.
+NEITHER_PHRASINGS = [
+    "how many tasks do I have",
+    "how many tasks do I have that are done?",
+    "how many of my tasks started in 2020",
+    "عندي كام تاسك إجمالاً؟",
+    "كام تاسك ليا بدأت في 2019؟",
+    "how many tasks are there",
+    "how many tasks were rejected",
+    "what is my salary",
+]
+
+
+@pytest.mark.parametrize("question", CREATOR_PHRASINGS)
+def test_these_phrasings_ask_about_work_the_person_created(question):
+    assert identity_filter._requested(question, "TaskGroupCreatorId")
+
+
+@pytest.mark.parametrize("question", ASSIGNEE_PHRASINGS)
+def test_these_phrasings_ask_about_work_assigned_to_the_person(question):
+    assert identity_filter._requested(question, "AssigneeId")
+
+
+@pytest.mark.parametrize("question", NEITHER_PHRASINGS)
+def test_these_phrasings_name_no_role_at_all(question):
+    assert not identity_filter._requested(question, "AssigneeId")
+    assert not identity_filter._requested(question, "TaskGroupCreatorId")
+
+
+def test_the_creator_condition_survives_an_auxiliary_verb():
+    """The exact failure: 20,962 returned where 20,147 was the answer."""
+    sql = (
+        "SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups "
+        "WHERE TaskGroups.TaskGroupCreatorId = :permitted_user_id "
+        "AND (TaskGroups.IsDeleted = 0 OR TaskGroups.IsDeleted IS NULL)"
+    )
+    assert "TaskGroupCreatorId = :permitted_user_id" in dropped(
+        sql, "How many tasks i have created"
+    )

@@ -1,0 +1,108 @@
+"""Removing a date range the question never asked for.
+
+Found by demonstration. Asked "what is the last task title I completed", the model
+restricted the query to the current year. The person had completed nothing that
+started this year, so the answer was empty, which reads as "you have completed
+nothing" rather than as "I narrowed your question and answered the narrower one".
+"""
+
+from __future__ import annotations
+
+import pytest
+
+from src.sql.date_filter import drop_unrequested_date_filter, names_a_period
+
+# The query the model actually wrote for a question naming no period at all.
+LAST_COMPLETED = (
+    "SELECT TaskGroups.Title FROM TaskGroups "
+    "JOIN Tasks AS t ON TaskGroups.Id = t.TaskGroupId "
+    "JOIN TaskStates AS s ON t.TaskStateId = s.Id "
+    "WHERE t.AssigneeId = :permitted_user_id AND s.Title = 'Completed' "
+    "AND TaskGroups.StartDate >= '2026-01-01' AND TaskGroups.StartDate < '2026-08-26' "
+    "ORDER BY TaskGroups.StartDate DESC LIMIT 1"
+)
+
+NAMES_A_PERIOD = [
+    "how many tasks in 2019",
+    "كام تاسك ليا بدأت في 2019؟",
+    "how many did I complete this year",
+    "tasks from last month",
+    "what happened in May 2019",
+    "how many since March",
+    "how many in the past 30 days",
+    "النهاردة عندي كام تاسك",
+]
+
+NAMES_NO_PERIOD = [
+    "what is the last task title i completed",
+    "how many tasks have I completed",
+    "أنا خلصت كام تاسك لحد دلوقتي",
+    "how many tasks are assigned to me",
+    "ايه اخر تاسك عملته",
+    "how many tasks do I have in total",
+]
+
+
+@pytest.mark.parametrize("question", NAMES_A_PERIOD)
+def test_these_questions_ask_for_a_period(question):
+    assert names_a_period(question)
+
+
+@pytest.mark.parametrize("question", NAMES_NO_PERIOD)
+def test_these_questions_ask_for_no_period(question):
+    """ "So far" and "until now" place no bound on anything and must not count."""
+    assert not names_a_period(question)
+
+
+def test_an_invented_range_is_removed():
+    rewritten, note = drop_unrequested_date_filter(
+        LAST_COMPLETED, "what is the last task title i completed"
+    )
+    assert "2026-01-01" not in rewritten
+    assert "2026-08-26" not in rewritten
+    assert note is not None
+
+
+def test_what_the_question_did_ask_for_survives_the_removal():
+    rewritten, _ = drop_unrequested_date_filter(
+        LAST_COMPLETED, "what is the last task title i completed"
+    )
+    assert "s.Title = 'Completed'" in rewritten
+    assert "t.AssigneeId = :permitted_user_id" in rewritten
+    assert "ORDER BY TaskGroups.StartDate DESC" in rewritten, "ordering is not a filter"
+    assert "LIMIT 1" in rewritten
+
+
+def test_a_range_the_question_asked_for_is_kept():
+    kept, note = drop_unrequested_date_filter(LAST_COMPLETED, "what did I complete in 2026?")
+    assert kept == LAST_COMPLETED
+    assert note is None
+
+
+def test_a_query_with_no_dates_is_left_alone():
+    sql = "SELECT COUNT(*) FROM TaskGroups WHERE TaskGroups.IsDeleted = 0"
+    assert drop_unrequested_date_filter(sql, "how many tasks") == (sql, None)
+
+
+def test_the_rewrite_is_valid_sql_and_finds_the_row_the_range_hid(tmp_path):
+    """The point of the change, run against a database rather than checked by shape."""
+    import sqlite3
+
+    connection = sqlite3.connect(tmp_path / "t.db")
+    connection.executescript(
+        "CREATE TABLE TaskGroups (Id INTEGER, Title TEXT, StartDate TEXT);"
+        "CREATE TABLE Tasks (TaskGroupId INTEGER, AssigneeId INTEGER, TaskStateId INTEGER);"
+        "CREATE TABLE TaskStates (Id INTEGER, Title TEXT);"
+        "INSERT INTO TaskStates VALUES (2, 'Completed');"
+        "INSERT INTO TaskGroups VALUES (1, 'an older task', '2021-03-01');"
+        "INSERT INTO Tasks VALUES (1, 901, 2);"
+    )
+    before = connection.execute(LAST_COMPLETED, {"permitted_user_id": 901}).fetchall()
+    widened, _ = drop_unrequested_date_filter(
+        LAST_COMPLETED, "what is the last task title i completed"
+    )
+    after = connection.execute(widened, {"permitted_user_id": 901}).fetchall()
+    connection.close()
+
+    assert before == [], "the invented range hides the only matching task"
+    assert after == [("an older task",)]

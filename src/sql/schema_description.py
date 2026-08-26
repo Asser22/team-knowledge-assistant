@@ -85,6 +85,13 @@ Rules that matter for counting:
   possession is different: "my tasks" and "how many tasks do I have" mean everything
   the person can see and take no assignee condition.
 
+  NAMING A TASK. A question asking which task, what the last task was, or what a
+  task is called wants TaskGroups.Title. Never answer it with TaskGroups.Id on its
+  own. An identifier is not a name: the person asking cannot tell from it which piece
+  of work is meant, and it looks like a count, so a number nobody recognises is
+  indistinguishable from a wrong count. Select the Title, and add the Id alongside it
+  only when the question asked for the number as well.
+
   ONLY FILTER BY STATE WHEN THE QUESTION ASKS. "How many tasks started in 2019" is
   about every task in that period, whatever state it is in. Adding a state filter
   the question did not ask for silently answers a narrower question, and the number
@@ -135,6 +142,15 @@ SQL: SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups JOIN Tasks t ON t.Task
 
 Question: كام تاسك ليا بدأت في 2019؟
 SQL: SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups WHERE TaskGroups.StartDate >= '2019-01-01' AND TaskGroups.StartDate < '2020-01-01' AND (TaskGroups.IsDeleted = 0 OR TaskGroups.IsDeleted IS NULL)
+
+Question: ايه اخر تاسك عملته؟
+SQL: SELECT TaskGroups.Title, TaskGroups.StartDate FROM TaskGroups ORDER BY TaskGroups.StartDate DESC LIMIT 1
+
+Question: What is the last task I completed?
+SQL: SELECT TaskGroups.Title, TaskGroups.StartDate FROM TaskGroups JOIN Tasks t ON t.TaskGroupId = TaskGroups.Id JOIN TaskStates s ON s.Id = t.TaskStateId WHERE t.AssigneeId = :permitted_user_id AND s.Title = 'Completed' AND (t.IsDeleted = 0 OR t.IsDeleted IS NULL) AND (TaskGroups.IsDeleted = 0 OR TaskGroups.IsDeleted IS NULL) ORDER BY TaskGroups.StartDate DESC LIMIT 1
+
+Question: ايه عنوان التاسك رقم 12345؟
+SQL: SELECT TaskGroups.Title FROM TaskGroups WHERE TaskGroups.Id = 12345 AND (TaskGroups.IsDeleted = 0 OR TaskGroups.IsDeleted IS NULL)
 
 Question: How many tasks started in March 2025?
 SQL: SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups WHERE TaskGroups.StartDate >= '2025-03-01' AND TaskGroups.StartDate < '2025-04-01' AND (TaskGroups.IsDeleted = 0 OR TaskGroups.IsDeleted IS NULL)
