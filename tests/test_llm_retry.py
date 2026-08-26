@@ -119,3 +119,34 @@ def test_generate_returns_the_stripped_response_through_the_retry(monkeypatch):
 
     assert llm.generate("a question", model="gemma3:4b") == "an answer with spaces"
     assert attempts["count"] == 2
+
+
+# A bare read timeout. The transient list checked for "timed out waiting", the longer
+# phrase Ollama uses when loading a model, so a plain read timeout on an already
+# loaded model matched nothing and the first attempt raised. One question in an
+# adversarial sweep came back as an exception rather than an answer, on a machine that
+# was only busy.
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "timed out",
+        "Read timed out.",
+        "timed out waiting for llama-server to start",
+        "connection refused",
+        "Connection error",
+        "no slots available",
+    ],
+)
+def test_these_failures_are_retried(message):
+    assert llm._is_transient(RuntimeError(message))
+
+
+@pytest.mark.parametrize(
+    "message",
+    ["invalid model name", "context length exceeded", "unexpected token in template"],
+)
+def test_a_failure_about_content_is_not_retried(message):
+    """Retrying these wastes two more attempts and ends in the same place."""
+    assert not llm._is_transient(RuntimeError(message))

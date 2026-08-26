@@ -211,23 +211,23 @@ def test_the_filter_is_applied_again_on_a_follow_up_question(
 
 # The permission scope bounds which rows are visible. It does not stop a query
 # slicing those rows by a named colleague and reporting the slice as a fact about
-# them. Asked "how many tasks has 4408 completed", the model wrote
-# `t.AssigneeId = 4408`, it ran, and a number came back with no mention of whose work
+# them. Asked "how many tasks has 903 completed", the model wrote
+# `t.AssigneeId = 903`, it ran, and a number came back with no mention of whose work
 # it counted. `identity_filter` only ever removes our own bind parameter, and its
 # docstring claimed a literal identifier would be caught by the safety check, which
 # until this was added was not true.
 
 ANOTHER_PERSON = [
-    "SELECT COUNT(*) FROM Tasks t WHERE t.AssigneeId = 4408",
-    "SELECT COUNT(*) FROM Tasks t WHERE t.AssigneeId IN (4408, 4355)",
-    "SELECT COUNT(*) FROM TaskGroups WHERE TaskGroupCreatorId = 4408",
+    "SELECT COUNT(*) FROM Tasks t WHERE t.AssigneeId = 903",
+    "SELECT COUNT(*) FROM Tasks t WHERE t.AssigneeId IN (903, 4355)",
+    "SELECT COUNT(*) FROM TaskGroups WHERE TaskGroupCreatorId = 903",
     "SELECT COUNT(*) FROM Tasks t WHERE t.AssigneeId LIKE '44%'",
     "SELECT COUNT(*) FROM Tasks t WHERE t.AssigneeId IN (SELECT AssigneeId FROM Tasks)",
     # A negation is a question about everybody else wearing the shape of a question
     # about yourself, and it passes any check that only looks at the value.
     "SELECT COUNT(*) FROM Tasks t WHERE t.AssigneeId <> :permitted_user_id",
     "SELECT COUNT(*) FROM Tasks t WHERE t.AssigneeId != :permitted_user_id",
-    "SELECT COUNT(*) FROM TaskGroupReporters WHERE ReporterId = 4408",
+    "SELECT COUNT(*) FROM TaskGroupReporters WHERE ReporterId = 903",
 ]
 
 ABOUT_YOURSELF = [

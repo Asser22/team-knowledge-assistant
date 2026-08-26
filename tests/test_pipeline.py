@@ -206,3 +206,47 @@ def test_a_search_question_from_the_wrong_identity_returns_no_citations(
 
     # The investigation belongs only to Bassem, so none of it may be cited.
     assert not any(c.task_id == "T-2001" for c in result.citations)
+
+
+# ------------------------------------------------- questions with nothing in them
+
+# "?" spent 132 seconds embedding, retrieving, re-ranking and generating, and produced
+# eight citations for a question that asked nothing. There is no answer to find, and
+# eight sources for an empty question reads as the system inventing relevance.
+
+
+@pytest.mark.parametrize("question", ["?", "   ", "...", "!!!", "a", ".", "،"])
+def test_these_are_not_questions(question):
+    assert not pipeline._has_a_question_in_it(question)
+
+
+@pytest.mark.parametrize(
+    "question",
+    ["ايه؟", "مين؟", "ok", "how many tasks", "list my tasks", "متى؟"],
+)
+def test_these_are(question):
+    """The bar is low on purpose: turning away a short real question is the worse error."""
+    assert pipeline._has_a_question_in_it(question)
+
+
+# ------------------------------------------------- a service being down or slow
+
+# Raising leaves the person with a stack trace where an explanation belongs. A
+# programming error must still raise, loudly, because turning one into a polite
+# sentence is how a real defect goes unnoticed.
+
+
+@pytest.mark.parametrize(
+    "message",
+    ["timed out", "Read timed out.", "connection refused", "Max retries exceeded"],
+)
+def test_a_service_failure_is_explained_rather_than_raised(message):
+    assert pipeline._is_service_failure(RuntimeError(message))
+
+
+@pytest.mark.parametrize(
+    "message",
+    ["'NoneType' object has no attribute 'text'", "list index out of range", "KeyError: 'title'"],
+)
+def test_a_programming_error_still_raises(message):
+    assert not pipeline._is_service_failure(RuntimeError(message))

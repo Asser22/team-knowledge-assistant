@@ -167,7 +167,15 @@ _NONE = re.compile(
             r"nothing\s*relevant",
             r"cannot\s*answer",
             r"could\s*not\s*find",
+            # Refusals the model produced that reached here scored as "full", so they
+            # kept their citations and were printed as answers resting on records
+            # they had just said held nothing. Both were found by reading output.
+            r"do(?:es)?\s*not\s*answer",
+            r"not\s*in\s*the\s*records",
+            r"nothing\s*in\s*the\s*(?:tasks|records)",
             r"لا\s*[يت]وجد",
+            r"لا\s*[تي]جيب",
+            r"مش\s*بت?جاوب",
             r"لا\s*[يت]تو(?:ا)?فر",
             r"مفيش",
             r"مافيهاش",
@@ -213,8 +221,11 @@ def strip_markers(answer: str) -> str:
     Only applied where the citation list is empty. Everywhere else the markers are the
     link between a statement and its evidence and must stay.
     """
-    cleaned = re.sub(r"\s*\[(?:task_db|chat)[^\]]*\]", "", answer)
-    cleaned = re.sub(r"\s*\[جميع السجلات\]", "", cleaned)
+    # Any trailing bracketed aside, not only the ones written as [task_db:...]. Asked
+    # to cite its sources and having none, the model invents a marker rather than
+    # omitting one: [جميع السجلات] ("all records") and [لا يوجد] ("none") have both
+    # appeared, and a list of known spellings would have missed the next.
+    cleaned = re.sub(r"\s*\[[^\]]{0,120}\]", "", answer)
     return re.sub(r"[ \t]+([.,؟?!])", r"\1", cleaned).strip()
 
 

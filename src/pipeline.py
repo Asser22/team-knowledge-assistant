@@ -6,6 +6,7 @@ evaluation harness so that what is measured is what runs in production.
 
 from __future__ import annotations
 
+import re
 import time
 import uuid
 from dataclasses import dataclass, field
@@ -85,6 +86,22 @@ def ask(
             result.coverage = "none"
             return result
 
+        # A question with nothing in it is answered here. "?" spent 132 seconds
+        # embedding, retrieving, re-ranking and generating, and produced eight
+        # citations for a question that asked nothing, which reads as the system
+        # inventing relevance. There is no answer to find and nothing to search for.
+        if not _has_a_question_in_it(question):
+            log.route = "rejected"
+            result.route = "rejected"
+            result.answer = (
+                "There is no question here to answer. Ask about your tasks: what is "
+                "assigned to you, what you have completed, when something started, or "
+                "what a particular task says.\n\n"
+                "مفيش سؤال هنا. اسأل عن التاسكات بتاعتك."
+            )
+            result.coverage = "none"
+            return result
+
         chosen_route = router.route(question, use_model=use_model_router)
         log.route = chosen_route
         result.route = chosen_route
@@ -147,13 +164,63 @@ def ask(
         log.coverage = result.coverage
     except Exception as exc:
         log.error = f"{type(exc).__name__}: {exc}"
-        raise
+        if not _is_service_failure(exc):
+            raise
+
+        # A service that is down or slow is not a fault in the question, and raising
+        # here leaves the person with a stack trace where an explanation belongs. The
+        # error is still recorded; what changes is that the answer says what happened
+        # rather than the process ending. One adversarial run came back as an
+        # exception rather than an answer purely because the machine was busy.
+        log.route = "failed"
+        result.route = "failed"
+        result.coverage = "none"
+        result.citations = []
+        result.answer = (
+            "The system could not reach the language model in time, so this question "
+            "was not answered. Nothing is wrong with the question. Ask it again, and "
+            "if it keeps happening check that Ollama is running with: ollama ps"
+            "\n\n"
+            "النظام مقدرش يوصل للموديل، جرب تسأل تاني."
+        )
+        return result
     finally:
         log.duration_ms = int((time.monotonic() - started) * 1000)
         if write_log:
             log.write()
 
     return result
+
+
+_SERVICE_FAILURES = (
+    "timed out",
+    "timeout",
+    "connection refused",
+    "connection error",
+    "server loading",
+    "no slots available",
+    "temporarily unavailable",
+    "max retries",
+)
+
+
+def _is_service_failure(error: Exception) -> bool:
+    """Whether the failure is a service being slow or absent, not a fault in our code.
+
+    A programming error must still raise, loudly and with its traceback, because
+    turning one into a polite sentence is how a real defect goes unnoticed for weeks.
+    """
+    return any(marker in str(error).lower() for marker in _SERVICE_FAILURES)
+
+
+def _has_a_question_in_it(question: str) -> bool:
+    """Whether there is anything here to answer.
+
+    Two letters of a real word is the bar. It is low on purpose: the cost of turning
+    away a short real question is worse than the cost of searching for a meaningless
+    one, and "ايه؟" is a question while "?" is not.
+    """
+    return len(re.sub(r"[^\w\u0600-\u06FF]+", "", question)) >= 2
 
 
 def _run_counting(engine, question: str, user_id: str, log: RequestLog, today: date | None = None):

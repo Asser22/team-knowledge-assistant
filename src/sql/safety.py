@@ -164,8 +164,8 @@ _IDENTITY_COMPARISON = re.compile(
 def _reject_other_identities(sql: str) -> None:
     """Refuse a query that decides whose work to count from anything but our parameter.
 
-    Asked "how many tasks has 4408 completed", the model wrote
-    `t.AssigneeId = 4408` and it ran. The permission scope still applied, so what came
+    Asked "how many tasks has <id> completed", the model wrote
+    `t.AssigneeId = <id>` and it ran. The permission scope still applied, so what came
     back was the tasks the asker can see that happen to be assigned to that colleague.
     That is a real number about a real person, obtained by naming them, and it was
     presented as an answer with no mention of whose work it counted.

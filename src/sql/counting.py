@@ -21,6 +21,7 @@ from src.sql import (
     date_filter,
     duplicate_rows,
     identity_filter,
+    question_scope,
     safety,
     schema_description,
     scope,
@@ -98,6 +99,28 @@ def answer_counting_question(
 
     Every step that could disclose data is enforced here in our own code.
     """
+    # Read the question before writing anything. Both of these are faults the model
+    # commits by ignoring part of what was asked, so no query it writes will show
+    # them: a question about a colleague comes back as a query about the asker, and a
+    # question about pay comes back as a query about tasks. Neither can be detected
+    # from the SQL, because the SQL looks perfectly ordinary.
+    if question_scope.names_another_person(question, user_id):
+        result = CountingResult(sql_generated="")
+        result.rejected_reason = "the question is about somebody other than the person asking"
+        result.refusal_message = _another_person_message()
+        return result
+
+    if question_scope.asks_for_absent_data(question):
+        # Not a refusal to show anybody. The database has no money, contact details or
+        # credentials in it, so a count over it cannot answer this, and the records are
+        # searched instead where the honest answer is that it is not recorded anywhere.
+        result = CountingResult(sql_generated="")
+        result.rejected_reason = (
+            "the question is about something the database does not record, so no count "
+            "of tasks could answer it"
+        )
+        return result
+
     sql = generated_sql if generated_sql is not None else generate_sql(question, today)
     result = CountingResult(sql_generated=sql)
 
@@ -358,6 +381,9 @@ def _phrase(column: str, operator: str, value: str) -> str | None:
             return f"with state {literal}"
         if operator in ("<>", "!="):
             return f"with state other than {literal}"
+        if operator in ("in", "not in"):
+            names = ", ".join(v.strip().strip("'") for v in literal.strip("()").split(","))
+            return f"with state {names}" if operator == "in" else f"with state other than {names}"
         return None
 
     if column in _DATE_LABELS:

@@ -25,7 +25,19 @@ def _client() -> ollama.Client:
 # patience, and the request fails with "timed out waiting for llama-server to
 # start". The next attempt almost always succeeds, because by then the load has
 # finished. Without a retry, one slow load ends an hour-long evaluation.
-_TRANSIENT = ("timed out waiting", "connection refused", "server loading", "no slots available")
+# "timed out" on its own is here as well as the longer phrase. A read timeout on a
+# loaded model reports only that, so the check for "timed out waiting" missed it and
+# the first attempt raised: one question in an adversarial sweep came back as an
+# exception rather than an answer, on a machine that was simply busy.
+_TRANSIENT = (
+    "timed out",
+    "timeout",
+    "connection refused",
+    "connection error",
+    "server loading",
+    "no slots available",
+    "temporarily unavailable",
+)
 _ATTEMPTS = 3
 
 
