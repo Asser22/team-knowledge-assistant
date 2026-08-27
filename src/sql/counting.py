@@ -22,6 +22,7 @@ from src.sql import (
     duplicate_rows,
     identity_filter,
     question_scope,
+    relative_dates,
     safety,
     schema_description,
     scope,
@@ -170,6 +171,14 @@ def answer_counting_question(
     sql, date_note = date_filter.drop_unrequested_date_filter(sql, question)
     if date_note:
         result.notes.append(date_note)
+
+    # And when the question did name a period, the range is computed here rather than
+    # trusted. Asked for last year against a reference date in August, the model wrote
+    # August to August, then, once the prompt insisted on calendar years, the wrong
+    # calendar year. See src/sql/relative_dates.py.
+    sql, range_note = relative_dates.correct_relative_range(sql, question, today or date.today())
+    if range_note:
+        result.notes.append(range_note)
 
     # And once more for listing. A list of tasks that is longer than the count of the
     # same tasks is two answers to one question. See src/sql/duplicate_rows.py.

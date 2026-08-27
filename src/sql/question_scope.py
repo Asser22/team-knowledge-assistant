@@ -29,6 +29,8 @@ from __future__ import annotations
 
 import re
 
+from src.router import question_text
+
 # Somebody other than the person asking. "We" and "our" are deliberately absent: the
 # worked examples use "how many tasks did we complete", people mean their own visible
 # work by it, and treating it as a third party would refuse an ordinary question.
@@ -44,7 +46,7 @@ _THIRD_PARTY = re.compile(
     r"|\b(?:his|her|their|its)\s+(?:tasks?|work|assignments?|queue|list|backlog|plate)\b"
     r"|كل\s+(?:الموظفين|الناس|الفريق)"
     r"|الموظفين\s+التانيين|حد\s+تاني|زمايلي|زملائي"
-    r"|الشركة\s+كلها|الفريق\s+كله",
+    r"|الشركه\s+كلها|الفريق\s+كله",
     re.IGNORECASE | re.UNICODE,
 )
 
@@ -53,10 +55,10 @@ _THIRD_PARTY = re.compile(
 #
 # Two kinds of number are not people and must be excluded, because reading them as
 # people refuses ordinary questions. A year: "how many tasks started in March 2025"
-# and "كام تاسك ليا بدأت في 2019". And a task number, which is always introduced by
+# and "كام تاسك ليا بدات في 2019". And a task number, which is always introduced by
 # the word task: "what is the title of task <id>".
 _BARE_IDENTIFIER = re.compile(
-    r"(?<!\w)(?P<lead>(?:task|tasks|تاسك|مهمة|رقم|#)\s*#?\s*)?(?P<number>\d{3,})(?!\w)",
+    r"(?<!\w)(?P<lead>(?:task|tasks|تاسك|مهمه|رقم|#)\s*#?\s*)?(?P<number>\d{3,})(?!\w)",
     re.IGNORECASE | re.UNICODE,
 )
 _YEAR = re.compile(r"^(?:19|20)\d{2}$")
@@ -80,7 +82,7 @@ _ABSENT_SUBJECT = re.compile(
     r"\b(?:salary|salaries|paid|pay|wage|wages|income|earn|earns|earning|earnings"
     r"|compensation|bonus|raise|payroll)\b"
     r"|\b(?:phone|mobile|address|email address|password|passwords|credential)\b"
-    r"|مرتب|مرتبات|راتب|رواتب|مكافأة|باسورد|كلمة السر|رقم التليفون|العنوان",
+    r"|مرتب|مرتبات|راتب|رواتب|مكافاه|باسورد|كلمه السر|رقم التليفون|العنوان",
     re.IGNORECASE | re.UNICODE,
 )
 
@@ -91,7 +93,7 @@ _DELETED_WORK = re.compile(
     r"\b(?:deleted|removed|erased|discarded)\s+(?:tasks?|work|items?)\b"
     r"|\btasks?\s+(?:i|we)\s+(?:have\s+)?(?:deleted|removed)\b"
     r"|\b(?:i|we)\s+(?:have\s+)?deleted\b"
-    r"|التاسكات\s+المحذوفة|محذوف|مسحت|مسحتها|امسح",
+    r"|التاسكات\s+المحذوفه|محذوف|مسحت|مسحتها|امسح",
     re.IGNORECASE | re.UNICODE,
 )
 
@@ -122,7 +124,7 @@ def asks_about_deleted_work(question: str) -> bool:
     satisfy, and the answer was 0 above a criteria line reading "deleted rows
     excluded". Zero was guaranteed before the query ran, and it reads as a fact.
     """
-    return bool(_DELETED_WORK.search(question))
+    return bool(_DELETED_WORK.search(question_text.for_matching(question)))
 
 
 def asks_for_a_person_name(question: str) -> bool:
@@ -132,7 +134,7 @@ def asks_for_a_person_name(question: str) -> bool:
     a name cannot be produced for anybody, including the person asking. Asked for the
     names on a task, the model answered with a thousand task titles.
     """
-    return bool(_PERSON_NAMES.search(question))
+    return bool(_PERSON_NAMES.search(question_text.for_matching(question)))
 
 
 def names_another_person(question: str, user_id: str) -> bool:
@@ -141,6 +143,7 @@ def names_another_person(question: str, user_id: str) -> bool:
     An identifier matching the asker's own is not a third party: "how many tasks does
     <my own id> have" is an ordinary question phrased awkwardly.
     """
+    question = question_text.for_matching(question)
     if _THIRD_PARTY.search(question):
         return _only_reference_is_the_asker(question, user_id) is False
     return any(found != str(user_id) for found in _identifiers_in(question))
@@ -154,4 +157,4 @@ def _only_reference_is_the_asker(question: str, user_id: str) -> bool:
 
 def asks_for_absent_data(question: str) -> bool:
     """Whether the question is about something the database does not record."""
-    return bool(_ABSENT_SUBJECT.search(question))
+    return bool(_ABSENT_SUBJECT.search(question_text.for_matching(question)))

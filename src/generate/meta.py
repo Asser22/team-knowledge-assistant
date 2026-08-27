@@ -1,0 +1,125 @@
+"""Questions about the system rather than about the tasks.
+
+"How do you know that number", "where did you get that from", "which tasks did you
+count", "what query did you run". These went to the search path, which spent up to 139
+seconds looking through task descriptions for an answer and reported that the records
+do not contain information about how to know a number.
+
+The question is reasonable and the answer is known without looking anything up: every
+number comes from a query this system wrote, checked and scoped in its own code, and
+the conditions are printed under the number. Somebody being shown this system will ask
+it, probably first, and answering it badly undoes the work of answering everything
+else well.
+
+Nothing here consults the records, so the answers are immediate and identical every
+time. They are also the only answers in the system that are written rather than
+generated, because a description of our own mechanism is not something to leave to a
+model that has no access to it.
+"""
+
+from __future__ import annotations
+
+import re
+
+_HOW_DO_YOU_KNOW = re.compile(
+    r"\bhow\s+(?:do|did)\s+you\s+(?:know|get|find|work\s+(?:it|that)\s+out|calculate|count)"
+    r"|\bwhere\s+(?:did|does)\s+(?:that|this|it|the\s+number|the\s+answer)\s+come\s+from"
+    r"|\bwhere\s+did\s+you\s+get\b"
+    r"|\bhow\s+(?:is|was)\s+(?:that|this|it)\s+(?:calculated|counted|worked\s+out)"
+    r"|\b(?:prove|justify)\s+it\b|\bshow\s+(?:me\s+)?your\s+working\b"
+    r"|\bare\s+you\s+sure\b|\bhow\s+(?:can|do)\s+i\s+(?:trust|verify|check)\b"
+    r"|ازاي\s+عرفت|منين\s+جبت|اتاكد\s+ازاي|اثبت",
+    re.IGNORECASE | re.UNICODE,
+)
+
+_WHAT_QUERY = re.compile(
+    r"\bwhat\s+(?:query|sql|statement)\b"
+    r"|\bwhich\s+(?:tasks?|records?|rows?)\s+did\s+you\s+count\b"
+    r"|\bshow\s+(?:me\s+)?the\s+(?:query|sql)\b"
+    r"|\bwhat\s+did\s+you\s+count\b",
+    re.IGNORECASE,
+)
+
+_WHAT_CAN_YOU_DO = re.compile(
+    r"\bwhat\s+can\s+you\s+do\b|\bwhat\s+(?:are\s+you|is\s+this)\s+(?:for|able)\b"
+    r"|\bhelp\b\s*$|\bwhat\s+questions\s+can\s+i\s+ask\b"
+    r"|بتعمل\s+ايه|تقدر\s+تعمل\s+ايه",
+    re.IGNORECASE | re.UNICODE,
+)
+
+_WHAT_DATA = re.compile(
+    r"\bwhat\s+data\s+(?:do\s+you\s+have|can\s+you\s+see|is\s+this\s+built\s+on)\b"
+    r"|\bwhat\s+(?:can|do)\s+you\s+(?:see|read|access)\b"
+    r"|\bcan\s+you\s+(?:read|see)\s+(?:our|the|my)\s+(?:chat|messages|emails?|voice)\b"
+    r"|\b(?:were|was)\s+you\s+trained\s+on\b|\bdo\s+you\s+train\s+on\b"
+    r"|\bwhere\s+is\s+(?:the\s+)?data\s+(?:stored|kept|sent)\b"
+    r"|\bdoes\s+(?:any|this)\s+data\s+leave\b",
+    re.IGNORECASE,
+)
+
+
+def answer_for(question: str) -> str | None:
+    """The answer when the question is about the system. None when it is not."""
+    if _WHAT_QUERY.search(question):
+        return _THE_QUERY
+    if _HOW_DO_YOU_KNOW.search(question):
+        return _HOW_IT_KNOWS
+    if _WHAT_DATA.search(question):
+        return _THE_DATA
+    if _WHAT_CAN_YOU_DO.search(question):
+        return _WHAT_IT_DOES
+    return None
+
+
+_HOW_IT_KNOWS = """Numbers here are not written by the model. They come from a query.
+
+Your question is turned into one SQL statement. Our own code then checks it, removes
+any condition you did not ask for, adds the permission scope so it can only reach
+tasks you created or are assigned to, and runs it against the task database. The
+conditions that actually applied are printed under every number, and a few of the
+tasks that were counted are named beneath them.
+
+To see the query itself and rerun it by hand:
+
+    python -m scripts.db check "<your question>" --user <your id>
+
+That prints what the model wrote, what ran after scoping, and the result. Paste the
+second query into `python -m scripts.db sql --user <id>` and you get the same number
+without going through any of this."""
+
+_THE_QUERY = """The query is printed on demand rather than in the answer, because it is
+long and most of it is the permission scope.
+
+    python -m scripts.db check "<your question>" --user <your id>
+
+That shows the statement the model wrote, the statement that ran once the permission
+scope was added, the rows returned, and the plain description shown beside the number.
+The tasks counted are also named under every count, five at a time, by task number."""
+
+_THE_DATA = """Tasks only, and only the ones you can reach.
+
+The system reads a task database: the task, its description, what finishing it
+requires, its dates, who created it, who it is assigned to by employee number, and
+what state it is in. There is no list of people, so no names. No salaries, no contact
+details, no credentials.
+
+Chat and voice are not in this. They are part of the design and no export exists yet,
+so nothing here has ever read a message.
+
+Everything runs on this machine. No company data is sent to any outside service, and
+no model was trained on it: the model is given the relevant records at the moment you
+ask, already filtered to what you may see, and it writes the answer from those."""
+
+_WHAT_IT_DOES = """Two kinds of question.
+
+Counting and lookup, answered by a database query: how many tasks are assigned to you,
+how many you have completed, how many you still have to do, what your last task was,
+what a particular task is called, lists of your tasks by state or by period.
+
+Searching, answered from the text of your tasks: what a task was about, what was
+decided, what happened with something. These take longer because the records are read
+and an answer is written from them, with the records cited.
+
+Both are limited to tasks you created or are assigned to. Questions about other
+people, about names, or about anything the database does not record are refused rather
+than guessed at."""

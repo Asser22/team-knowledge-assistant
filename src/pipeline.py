@@ -17,6 +17,7 @@ from sqlalchemy.engine import Engine
 
 from src import config
 from src.generate import answer as answer_module
+from src.generate import meta
 from src.logging.audit import RequestLog, detect_language
 from src.models import Citation
 from src.permissions import identity
@@ -111,6 +112,20 @@ def ask(
         # answered with it. Nothing was disclosed that the person could not already
         # open, but the refusal only ever applied to half the system, and a boundary
         # that holds on one path is not a boundary.
+        # A question about the system rather than about the tasks. Answered here
+        # because the answer is known without looking anything up, and because
+        # searching for it wastes two minutes and arrives at nonsense: "how do you
+        # know that number" was answered with "the records do not contain information
+        # on how to know a number".
+        explanation = meta.answer_for(question)
+        if explanation is not None:
+            log.route = "explained"
+            result.route = "explained"
+            result.answer = explanation
+            result.coverage = "full"
+            result.citations = []
+            return result
+
         refusal = _out_of_scope(question, user_id)
         if refusal is not None:
             log.route = "rejected"

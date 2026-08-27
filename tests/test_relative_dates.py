@@ -1,0 +1,98 @@
+"""Working out what "last year" means, rather than asking the model to.
+
+The reference date is given to the model so relative time can be resolved, and the
+prompt says a relative period is a whole calendar period. The model still got it
+wrong, and quietly. Asked for last year against a reference date in August 2026 it
+wrote August 2024 to August 2025, which is not any year; told to use calendar years it
+wrote 2024 to 2025, which is the wrong one. Both returned zero, and zero was also the
+right answer for 2025, so nothing in the output separated a right answer from a wrong
+query.
+
+This is arithmetic on a date. It is computed here and tested.
+"""
+
+from __future__ import annotations
+
+from datetime import date
+
+import pytest
+
+from src.sql.relative_dates import correct_relative_range, resolve
+
+# A Wednesday, deliberately mid-month and mid-year so every boundary is visible.
+TODAY = date(2026, 8, 26)
+
+
+@pytest.mark.parametrize(
+    ("question", "expected"),
+    [
+        ("last year", (date(2025, 1, 1), date(2026, 1, 1))),
+        ("this year", (date(2026, 1, 1), date(2027, 1, 1))),
+        ("last month", (date(2026, 7, 1), date(2026, 8, 1))),
+        ("this month", (date(2026, 8, 1), date(2026, 9, 1))),
+        ("last week", (date(2026, 8, 17), date(2026, 8, 24))),
+        ("today", (date(2026, 8, 26), date(2026, 8, 27))),
+        ("yesterday", (date(2026, 8, 25), date(2026, 8, 26))),
+        # Both Arabic spellings of each, since the normalisation runs first.
+        ("السنة اللي فاتت", (date(2025, 1, 1), date(2026, 1, 1))),
+        ("السنه اللى فاتت", (date(2025, 1, 1), date(2026, 1, 1))),
+        ("الشهر ده", (date(2026, 8, 1), date(2026, 9, 1))),
+        ("النهاردة", (date(2026, 8, 26), date(2026, 8, 27))),
+    ],
+)
+def test_a_relative_period_resolves_to_the_calendar_period(question, expected):
+    assert resolve(f"how many tasks {question}", TODAY) == expected
+
+
+@pytest.mark.parametrize(
+    "question",
+    ["how many tasks in 2019", "how many tasks are assigned to me", "what is my last task"],
+)
+def test_a_question_naming_no_relative_period_resolves_to_nothing(question):
+    assert resolve(question, TODAY) is None
+
+
+def test_january_rolls_the_month_back_into_the_previous_year():
+    assert resolve("last month", date(2026, 1, 15)) == (date(2025, 12, 1), date(2026, 1, 1))
+
+
+def test_a_leap_february_ends_on_the_29th():
+    start, end = resolve("this month", date(2024, 2, 10))
+    assert (start, end) == (date(2024, 2, 1), date(2024, 3, 1))
+
+
+SQL = (
+    "SELECT COUNT(*) FROM TaskGroups g WHERE g.StartDate >= '2024-08-26' "
+    "AND g.StartDate < '2025-08-26' AND g.IsDeleted = 0"
+)
+
+
+def test_the_model_s_range_is_replaced_with_the_right_one():
+    """The exact failure: a rolling window where a calendar year was meant."""
+    rewritten, note = correct_relative_range(SQL, "what did I complete last year", TODAY)
+    assert "'2025-01-01'" in rewritten
+    assert "'2026-01-01'" in rewritten
+    assert "2024-08-26" not in rewritten
+    assert note is not None
+
+
+def test_everything_else_in_the_query_survives():
+    rewritten, _ = correct_relative_range(SQL, "what did I complete last year", TODAY)
+    assert "COUNT(*)" in rewritten
+    assert "g.IsDeleted = 0" in rewritten
+    assert rewritten.count("g.StartDate") == 2
+
+
+def test_a_range_the_model_already_had_right_is_not_reported_as_changed():
+    right = SQL.replace("2024-08-26", "2025-01-01").replace("2025-08-26", "2026-01-01")
+    assert correct_relative_range(right, "what did I complete last year", TODAY) == (right, None)
+
+
+def test_an_explicit_year_is_left_alone():
+    """ "In 2019" is not relative to anything and must not be moved."""
+    assert correct_relative_range(SQL, "how many tasks started in 2019", TODAY) == (SQL, None)
+
+
+def test_a_query_with_no_dates_is_left_alone():
+    sql = "SELECT COUNT(*) FROM TaskGroups g WHERE g.IsDeleted = 0"
+    assert correct_relative_range(sql, "what did I complete last year", TODAY) == (sql, None)

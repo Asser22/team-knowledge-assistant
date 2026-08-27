@@ -55,6 +55,7 @@ from __future__ import annotations
 
 import re
 
+from src.router import question_text
 from src.sql import prune
 
 # The two columns that carry an identity. These are the only things this module will
@@ -94,7 +95,7 @@ _CREATOR_PATTERN = re.compile(
     rf"{_SUBJECT}(?:created|create|raised|raise|made|make|opened|open|added|add)\b"
     r"|\bcreated\s+by\s+(?:me|us)\b"
     r"|\bdid\s+(?:i|we)\s+(?:create|raise|make|open|add)\b"
-    r"|أنشأت|انشأت|عملتها|انا اللى عملت|أنا اللى عملت",
+    r"|انشات|انشات|عملتها|انا اللي عملت|انا اللي عملت",
     re.IGNORECASE | re.UNICODE,
 )
 
@@ -104,7 +105,7 @@ _ASSIGNEE_PATTERN = re.compile(
     r"|\bassigned\s+me\b"
     r"|\b(?:i|we)\s+(?:am|are|was|were)\s+assigned\b"
     r"|\bmy\s+assigned\b"
-    r"|مسند|مسنده|مسندة|مكلف|متكلف"
+    r"|مسند|مسنده|مسنده|مكلف|متكلف"
     # a verb the person performed themselves. Work is carried out by the person it is
     # assigned to, so these are requests for the assignee condition just as much as
     # the phrases above, and this module originally missed that. See the note on 622
@@ -117,14 +118,19 @@ _ASSIGNEE_PATTERN = re.compile(
     rf"|{_SUBJECT}(?:to\s+do|need\s+to|must)\b"
     r"|\bon\s+my\s+plate\b|\bmy\s+to-?do\b"
     r"|عليا|مطلوب\s+مني|لازم\s+اعمل"
-    r"|خلصت|أنهيت|انهيت|قفلت|سلمت",
+    r"|خلصت|انهيت|انهيت|قفلت|سلمت",
     re.IGNORECASE | re.UNICODE,
 )
 
 
 def _normalised(question: str) -> str:
-    """Contractions expanded, so one spelling of a phrase is enough to match it."""
-    lowered = question.lower()
+    """One spelling of the question, so one spelling of a phrase is enough to match it.
+
+    English contractions expanded, and Arabic letter forms unified: "اللي" and "اللى"
+    are the same word, and a pattern written with one of them silently misses the
+    other. See src/router/question_text.py.
+    """
+    lowered = question_text.for_matching(question).lower()
     for contraction, expanded in (
         ("i've", "i have"),
         ("we've", "we have"),

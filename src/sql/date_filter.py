@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import re
 
+from src.router import question_text
 from src.sql import prune
 
 # A comparison between a date column and a literal date. Only literals are considered:
@@ -45,8 +46,8 @@ _DATE_PREDICATE = re.compile(
 _MONTHS = (
     r"january|february|march|april|may|june|july|august|september|october|november"
     r"|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec"
-    r"|يناير|فبراير|مارس|ابريل|أبريل|مايو|يونيو|يوليو|اغسطس|أغسطس|سبتمبر|اكتوبر"
-    r"|أكتوبر|نوفمبر|ديسمبر"
+    r"|يناير|فبراير|مارس|ابريل|ابريل|مايو|يونيو|يوليو|اغسطس|اغسطس|سبتمبر|اكتوبر"
+    r"|اكتوبر|نوفمبر|ديسمبر"
 )
 
 # A period the question actually named. Kept narrow: a marker that fires too easily
@@ -68,17 +69,21 @@ _BOUNDED_PERIOD = re.compile(
     r"|\bbetween\b|\bbefore\b|\bafter\b|\bduring\b"
     r"|\bin\s+the\s+(?:last|past)\b"
     r"|\b(?:q1|q2|q3|q4)\b"
-    r"|السنة دي|السنه دي|السنة اللى فاتت|السنه اللى فاتت"
-    r"|الشهر ده|الشهر اللى فات|الاسبوع ده|الأسبوع ده|الاسبوع اللى فات"
-    r"|النهارده|النهاردة|امبارح|إمبارح|بكرة|بكره"
-    r"|من تاريخ|في شهر|فى شهر|خلال",
+    r"|السنه دي|السنه دي|السنه اللي فاتت|السنه اللي فاتت"
+    r"|الشهر ده|الشهر اللي فات|الاسبوع ده|الاسبوع ده|الاسبوع اللي فات"
+    r"|النهارده|النهارده|امبارح|امبارح|بكره|بكره"
+    r"|من تاريخ|في شهر|في شهر|خلال",
     re.IGNORECASE | re.UNICODE,
 )
 
 
 def names_a_period(question: str) -> bool:
-    """Whether the question asked for a time range at all."""
-    return bool(_BOUNDED_PERIOD.search(question))
+    """Whether the question asked for a time range at all.
+
+    Matched against the normalised question, because "السنه اللي فاتت" and
+    "السنه اللي فاتت" are the same phrase and only one of them was written down here.
+    """
+    return bool(_BOUNDED_PERIOD.search(question_text.for_matching(question)))
 
 
 def drop_unrequested_date_filter(sql: str, question: str) -> tuple[str, str | None]:

@@ -123,10 +123,22 @@ Sentence:"""
 
 SQL_GENERATION = """Write a single SQL SELECT statement that answers the question.
 
-Today's date is {today}. Any relative time in the question is relative to that date:
-"this year" is the year of that date, "last month" is the calendar month before it.
-Never use a year that is not derived from it. Write the resulting dates as literals;
-do not use CURRENT_DATE, which the question's reference date may not match.
+Today's date is {today}. Any relative time in the question is relative to that date,
+and every relative period means a whole calendar period, never a rolling window
+counted backwards from today:
+
+  "this year"   the calendar year of that date, 1 January to 31 December
+  "last year"   the whole calendar year before it, not the twelve months before today
+  "this month"  the calendar month of that date, from the 1st
+  "last month"  the whole calendar month before it
+  "last week"   the calendar week before it
+
+Asked for last year against a reference date in August, a rolling window produced
+August to August and returned nothing; the calendar year was meant and had rows in it.
+
+Never use a year that is not derived from the reference date. Write the resulting
+dates as literals; do not use CURRENT_DATE, which the question's reference date may
+not match.
 
 Database description:
 {schema_description}

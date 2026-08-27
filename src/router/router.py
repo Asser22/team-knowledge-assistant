@@ -14,6 +14,7 @@ import re
 from typing import Literal
 
 from src.generate import llm, prompts
+from src.router import spelling
 
 Route = Literal["search", "counting", "both"]
 
@@ -37,11 +38,11 @@ _COUNTING_PATTERNS = [
     re.compile(r"\bwhich\s+tasks\b", re.IGNORECASE),
     re.compile(r"\bwhat\s+tasks\b", re.IGNORECASE),
     re.compile(r"\ball\s+(?:my|the|of\s+my)\s+tasks\b", re.IGNORECASE),
-    re.compile(r"اعرض|إعرض|وريني|هاتلي|قوللي|قول لي"),
-    re.compile(r"\bايه\s+التاسكات|\bإيه\s+التاسكات|\bالتاسكات\s+اللى|\bالتاسكات\s+اللي"),
+    re.compile(r"اعرض|اعرض|وريني|هاتلي|قوللي|قول لي"),
+    re.compile(r"\bايه\s+التاسكات|\bايه\s+التاسكات|\bالتاسكات\s+اللي|\bالتاسكات\s+اللي"),
     re.compile(r"كام\b"),
     re.compile(r"\bعدد\b"),
-    re.compile(r"\bاجمالي|إجمالي\b"),
+    re.compile(r"\bاجمالي|اجمالي\b"),
     re.compile(r"\bمتوسط\b"),
 ]
 
@@ -69,8 +70,23 @@ _FIELD_LOOKUP_PATTERNS = [
     re.compile(r"\b(title|status|state|due date|deadline)\s+of\s+(the\s+)?task\b", re.IGNORECASE),
     # Ordering, which searching text cannot express.
     re.compile(r"\b(last|latest|most recent|newest|oldest|first)\s+task", re.IGNORECASE),
-    re.compile(r"\b(اخر|آخر|احدث|أحدث|اول|أول)\s+(تاسك|مهمة|مهمه)"),
+    re.compile(r"\b(اخر|اخر|احدث|احدث|اول|اول)\s+(تاسك|مهمه|مهمه)"),
     re.compile(r"\btask\s+(i|we)\s+(last|most recently)\b", re.IGNORECASE),
+    # Superlatives and comparisons. Both are properties of the data rather than of any
+    # sentence in it, so searching text cannot express either. "Did I complete more
+    # tasks in 2021 or 2022" went to search and was told the records do not contain
+    # the total number of tasks completed in 2021 or 2022, which is a query away.
+    re.compile(
+        r"\b(?:oldest|newest|longest|shortest|biggest|largest|smallest|earliest"
+        r"|most|fewest|least)\b.{0,30}\btasks?\b",
+        re.IGNORECASE,
+    ),
+    re.compile(r"\btasks?\b.{0,30}\b(?:took|takes)\s+the\s+(?:longest|shortest)\b", re.IGNORECASE),
+    re.compile(r"\b(?:more|fewer|less)\s+tasks?\b.{0,40}\bor\b", re.IGNORECASE),
+    re.compile(
+        r"\bcompare\b.{0,30}\btasks?\b|\btasks?\b.{0,30}\bcompared\s+(?:to|with)\b", re.IGNORECASE
+    ),
+    re.compile(r"\b(?:اقدم|اقدم|احدث|احدث|اطول|اطول|اكتر|اكتر)\b.{0,20}(?:تاسك|مهمه)"),
 ]
 
 _EXPLANATION_PATTERNS = [
@@ -78,7 +94,7 @@ _EXPLANATION_PATTERNS = [
     re.compile(r"\bwhat (were|was) the reason", re.IGNORECASE),
     re.compile(r"\bexplain\b", re.IGNORECASE),
     re.compile(r"\bليه\b"),
-    re.compile(r"\bسبب|أسباب|اسباب\b"),
+    re.compile(r"\bسبب|اسباب|اسباب\b"),
 ]
 
 
@@ -88,9 +104,15 @@ def route(question: str, use_model: bool = True) -> Route:
     Search is the safe fallback: it returns cited records rather than a number,
     so a misroute produces a less direct answer rather than a wrong figure.
     """
-    counting_signal = any(p.search(question) for p in _COUNTING_PATTERNS)
-    explanation_signal = any(p.search(question) for p in _EXPLANATION_PATTERNS)
-    field_signal = any(p.search(question) for p in _FIELD_LOOKUP_PATTERNS)
+    # Spelled the way the patterns expect before they are applied. A misspelled
+    # trigger word is invisible to a pattern, and "how mnay taks are asigned to me"
+    # went to search and spent 72 seconds arriving nowhere. Only routing sees this;
+    # the model is given the question as it was typed. See src/router/spelling.py.
+    normalised = spelling.normalise_for_routing(question)
+
+    counting_signal = any(p.search(normalised) for p in _COUNTING_PATTERNS)
+    explanation_signal = any(p.search(normalised) for p in _EXPLANATION_PATTERNS)
+    field_signal = any(p.search(normalised) for p in _FIELD_LOOKUP_PATTERNS)
 
     if counting_signal and explanation_signal:
         return "both"
