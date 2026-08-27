@@ -104,6 +104,14 @@ generation:
   # cannot be told apart from sampling noise (Definition of done 19.5).
   seed: 42
 
+  # How long Ollama holds the language model in memory after a call. Its own default
+  # is five minutes, which is right on a server and wrong on a machine that cannot
+  # hold the language model and the embedding model at once: the resident model pushes
+  # retrieval into swap and work that takes a tenth of a second starts taking thirty.
+  # Set to "0" to release the memory immediately, which costs about half a second to
+  # reload and avoids the paging. Left unset here, so Ollama's own behaviour stands.
+  # keep_alive: "0" 
+
 sql:
   read_only_user: chatbot_ro
   allowed_tables: [TaskGroups, Tasks, TaskStates, TaskGroupReporters]

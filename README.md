@@ -168,11 +168,21 @@ notes that name real identifiers. They are excluded from source control because 
 are operational notes about particular hardware and a particular extract rather than
 anything about the system.
 
-Two tools are worth knowing about before reading any of the above, because most
-questions about a number are answered faster by running them than by reading:
+Five tools are worth knowing about before reading any of the above, because most
+questions about a number are answered faster by running one than by reading:
 
+    python -m scripts.ask                       ask it anything, as anybody
     python -m scripts.db check "<question>"     the query behind an answer, and how to rerun it
-    python -m eval.counting_precision           whether counts are right, and right for the right reason
+
+    python -m eval.counting_precision           is a count right, and right for the right reason
+    python -m eval.consistency                  do the answers agree with each other
+    python -m eval.regression --first <id> --second <id>
+                                                is anything that was once wrong wrong again
+
+The last three take no test set: they check the system against the database and against
+itself. Run them after loading, after rebuilding the index, and before showing this to
+anybody. `docs/14-reproducing-the-results.md` says what each measures and why the three
+are different questions.
 
 ## What is not in this repository
 
