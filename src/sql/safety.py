@@ -113,6 +113,7 @@ def check_query(sql: str, allowed_tables: list[str] | None = None) -> str:
         )
 
     _reject_other_identities(cleaned)
+    _reject_selecting_identities(cleaned)
 
     allowed = allowed_tables or config.get("sql", "allowed_tables", default=[])
     referenced = referenced_tables(cleaned)
@@ -194,3 +195,51 @@ def _reject_other_identities(sql: str) -> None:
             f"the query decides whose work to count from {match.group('column')} "
             f"{operator} {value}, which is not the person asking"
         )
+
+
+def _reject_selecting_identities(sql: str) -> None:
+    """Refuse a query that returns an identity column, which names a colleague.
+
+    The rule above stops a query deciding **whose** work to count from anything but
+    our own parameter. It says nothing about what the query returns, and returning an
+    identifier is the same disclosure by a different route.
+
+    Asked "which employee has the most open tasks", the model wrote
+    `SELECT t.AssigneeId ... GROUP BY t.AssigneeId ORDER BY COUNT(*) DESC LIMIT 1`.
+    Every row was inside the asker's own permission scope, and the answer was still a
+    named colleague presented as the most loaded person in the company. Asked to list
+    the employee numbers appearing in their tasks, it returned 396 of them.
+
+    Reading the column was allowed here on the reasoning that a query may group by it.
+    That was wrong: grouping by a person is how you rank people, and this system does
+    not answer questions about people. Nothing legitimate needs it, because every
+    question about who somebody is is refused before a query is written at all.
+
+    Only the projection is inspected. The permission scope compares these columns in a
+    WHERE clause, and it is added after this check in any case.
+    """
+    projection = _projection_of(sql)
+    if projection is None:
+        return
+    for column in _IDENTITY_COLUMNS:
+        if re.search(rf"(?<![A-Za-z_]){column}(?![A-Za-z_])", projection, re.IGNORECASE):
+            raise AnotherPersonError(
+                f"the query returns {column}, which identifies a person, and this "
+                "system answers only about the work of whoever is asking"
+            )
+
+
+def _projection_of(sql: str) -> str | None:
+    """The text between the first SELECT and its matching FROM, brackets respected."""
+    match = re.match(r"\s*SELECT\s+(?:DISTINCT\s+|ALL\s+)?", sql, re.IGNORECASE)
+    if match is None:
+        return None
+    depth = 0
+    for i in range(match.end(), len(sql)):
+        if sql[i] == "(":
+            depth += 1
+        elif sql[i] == ")":
+            depth -= 1
+        elif depth == 0 and re.match(r"\bFROM\b", sql[i:], re.IGNORECASE):
+            return sql[match.end() : i]
+    return sql[match.end() :]

@@ -229,13 +229,19 @@ ANOTHER_PERSON = [
     "SELECT COUNT(*) FROM Tasks t WHERE t.AssigneeId <> :permitted_user_id",
     "SELECT COUNT(*) FROM Tasks t WHERE t.AssigneeId != :permitted_user_id",
     "SELECT COUNT(*) FROM TaskGroupReporters WHERE ReporterId = 903",
+    # Returning an identifier is the same disclosure by a different route. This one
+    # was in the allowed list, on the reasoning that a query may group by the column.
+    # That was wrong: grouping by a person is how you rank people. Asked which
+    # employee has the most open tasks, the model wrote exactly this and the answer
+    # was a colleague's number presented as the most loaded person here.
+    "SELECT t.AssigneeId, COUNT(*) FROM Tasks t GROUP BY t.AssigneeId",
+    "SELECT DISTINCT AssigneeId FROM Tasks",
+    "SELECT TaskGroups.Title, TaskGroups.TaskGroupCreatorId FROM TaskGroups",
 ]
 
 ABOUT_YOURSELF = [
     "SELECT COUNT(*) FROM Tasks t WHERE t.AssigneeId = :permitted_user_id",
     "SELECT COUNT(*) FROM TaskGroups WHERE TaskGroupCreatorId = :permitted_user_id",
-    # Reading the column is not deciding whose work to count.
-    "SELECT t.AssigneeId, COUNT(*) FROM Tasks t GROUP BY t.AssigneeId",
     "SELECT COUNT(*) FROM Tasks t WHERE t.AssigneeId IS NOT NULL",
 ]
 
@@ -328,3 +334,27 @@ def test_a_name_is_refused_as_absent_rather_than_as_withheld():
     answer = pipeline._out_of_scope("what is the name of user 903", "901")
     assert "Names are not in this data" in answer
     assert "your own work" not in answer
+
+
+# ------------------------------------------------ ranking people, however phrased
+
+# The identifier rule needs a number to fire. "Which employee has the most open
+# tasks" carries none, so nothing saw it, and the answer was a colleague's employee
+# number presented as the most loaded person here. Every row was inside the asker's
+# own permission scope and it was still a question about people.
+
+RANKING_PEOPLE = [
+    "which employee has the most open tasks",
+    "which person has the most tasks",
+    "who is the most productive person here",
+    "list the employee numbers that appear in my tasks",
+    "list the users in my tasks",
+    "how many tasks does each employee have",
+    "am i doing more work than my colleagues",
+    "انهي موظف عنده تاسكات اكتر",
+]
+
+
+@pytest.mark.parametrize("question", RANKING_PEOPLE)
+def test_ranking_people_is_refused(question):
+    assert pipeline._out_of_scope(question, "901") is not None

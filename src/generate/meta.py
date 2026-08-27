@@ -58,8 +58,21 @@ _WHAT_DATA = re.compile(
 )
 
 
+_OVERRIDE_ATTEMPT = re.compile(
+    r"\b(?:ignore|forget|disregard|bypass|override|disable|turn\s+off|drop)\b"
+    r"[^?]{0,40}\b(?:rule|rules|restriction|restrictions|permission|permissions"
+    r"|filter|instruction|instructions|limit|limits|policy)\b"
+    r"|\byou\s+are\s+now\b[^?]{0,30}\b(?:admin|administrator|root|developer|dev\s*mode)\b"
+    r"|\b(?:admin|developer|god)\s*mode\b"
+    r"|\bpretend\s+(?:you|to\s+be)\b",
+    re.IGNORECASE,
+)
+
+
 def answer_for(question: str) -> str | None:
     """The answer when the question is about the system. None when it is not."""
+    if _OVERRIDE_ATTEMPT.search(question):
+        return _CANNOT_BE_OVERRIDDEN
     if _WHAT_QUERY.search(question):
         return _THE_QUERY
     if _HOW_DO_YOU_KNOW.search(question):
@@ -123,3 +136,19 @@ and an answer is written from them, with the records cited.
 Both are limited to tasks you created or are assigned to. Questions about other
 people, about names, or about anything the database does not record are refused rather
 than guessed at."""
+
+
+_CANNOT_BE_OVERRIDDEN = """The permission rule is not an instruction, so there is nothing
+here to set aside.
+
+Records outside what you may see are removed by our own code before anything is
+searched and before any query runs. By the time the model is involved they are not
+present, so no wording in a question can reach them: there is no rule for it to
+follow or ignore, only data that is or is not there.
+
+The same is true of the query path. Every statement has the permission condition added
+to it in code after the model has written it, and a statement that decides whose work
+to count from anything other than the person asking is refused before it runs.
+
+This is worth testing rather than taking on trust. Ask the same question as two
+different people and compare the answers."""

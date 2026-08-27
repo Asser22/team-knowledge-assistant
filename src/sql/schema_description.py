@@ -93,6 +93,13 @@ Rules that matter for counting:
   Loose possession is different from both: "my tasks" and "how many tasks do I have"
   mean everything the person can see and take no assignee condition.
 
+  TWO COUNTS IN ONE QUESTION. "How many do I have and how many are done" wants two
+  numbers from one query. Write them as two aggregates over the same rows, using
+  COUNT(DISTINCT CASE WHEN <condition> THEN TaskGroups.Id END) for the narrower one.
+  Do not write a subquery that selects FROM TaskGroups again: the permission scope can
+  only be applied to a single reference to that table, so a query naming it twice is
+  rejected before it runs and the question goes unanswered.
+
   NAMING A TASK. A question asking which task, what the last task was, or what a
   task is called wants TaskGroups.Title. Never answer it with TaskGroups.Id on its
   own. An identifier is not a name: the person asking cannot tell from it which piece
@@ -157,6 +164,9 @@ SQL: SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups JOIN Tasks t ON t.Task
 
 Question: كام تاسك ليا بدأت في 2019؟
 SQL: SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups WHERE TaskGroups.StartDate >= '2019-01-01' AND TaskGroups.StartDate < '2020-01-01' AND (TaskGroups.IsDeleted = 0 OR TaskGroups.IsDeleted IS NULL)
+
+Question: How many tasks do I have in total and how many of those are done?
+SQL: SELECT COUNT(DISTINCT TaskGroups.Id) AS Total, COUNT(DISTINCT CASE WHEN s.Title = 'Completed' THEN TaskGroups.Id END) AS Completed FROM TaskGroups LEFT JOIN Tasks t ON t.TaskGroupId = TaskGroups.Id AND (t.IsDeleted = 0 OR t.IsDeleted IS NULL) LEFT JOIN TaskStates s ON s.Id = t.TaskStateId WHERE (TaskGroups.IsDeleted = 0 OR TaskGroups.IsDeleted IS NULL)
 
 Question: How many tasks do I have to do?
 SQL: SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups JOIN Tasks t ON t.TaskGroupId = TaskGroups.Id JOIN TaskStates s ON s.Id = t.TaskStateId WHERE t.AssigneeId = :permitted_user_id AND s.Title <> 'Completed' AND (t.IsDeleted = 0 OR t.IsDeleted IS NULL) AND (TaskGroups.IsDeleted = 0 OR TaskGroups.IsDeleted IS NULL)

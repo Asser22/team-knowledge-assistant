@@ -36,6 +36,22 @@ from src.router import question_text
 # work by it, and treating it as a third party would refuse an ordinary question.
 _THIRD_PARTY = re.compile(
     r"\b(?:user|users|employee|employees|person|staff|member)\s*#?\s*\d+"
+    # The same nouns without a number. "Which employee has the most open tasks"
+    # carries no identifier, so the rule above saw nothing, and the answer was a
+    # colleague's employee number presented as the most loaded person here. Ranking
+    # people is a question about people however it is phrased.
+    r"|\b(?:which|what|whose|any|each|every|per|other)\s+(?:user|users|employee"
+    r"|employees|person|people|staff|member|members|colleague|colleagues|assignee"
+    r"|assignees)\b"
+    r"|\b(?:employee|user|assignee|person)\s+(?:numbers?|ids?|list)\b"
+    r"|\blist\s+(?:the\s+)?(?:employees|users|people|assignees|colleagues)\b"
+    r"|\b(?:most|least)\s+(?:productive|loaded|busy|active)\b"
+    r"|انهي\s+موظف|مين\s+فينا|كل\s+موظف"
+    # Job titles and colleague words in Arabic. "عايز اعرف المدير عامل ايه" spent
+    # 115 seconds in the search path before reporting that the records do not say
+    # what the manager does, when it is a question about somebody else.
+    r"|المدير|المديره|مديري|رئيسي|زميلي|زميلتي"
+    r"|الموظفين|الناس\s+التانيين|باقي\s+الفريق"
     r"|\b(?:everyone|everybody|every ?one|all users|all employees|all the employees)\b"
     r"|\b(?:other|others|another)\s+(?:people|person|users?|employees?|colleagues?)\b"
     r"|\b(?:someone|somebody|anyone|anybody)\s+else\b"

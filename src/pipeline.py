@@ -24,7 +24,7 @@ from src.permissions import identity
 from src.router import router
 from src.search import retrieve
 from src.sql import counting as counting_module
-from src.sql import question_scope
+from src.sql import question_scope, summary
 
 
 @dataclass
@@ -122,6 +122,19 @@ def ask(
             log.route = "explained"
             result.route = "explained"
             result.answer = explanation
+            result.coverage = "full"
+            result.citations = []
+            return result
+
+        # "How is my work going" has no single answer to look up, so it went to the
+        # search path, which read task descriptions for three minutes and reported
+        # that there is no information about how your work is going. There is, and it
+        # comes from queries written by hand, so it is immediate and cannot disagree
+        # with the answers to the individual questions.
+        if engine is not None and summary.asks_for_an_overview(question):
+            log.route = "counting"
+            result.route = "counting"
+            result.answer = summary.workload(engine, user_id)
             result.coverage = "full"
             result.citations = []
             return result
