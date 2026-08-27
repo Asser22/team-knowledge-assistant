@@ -334,6 +334,10 @@ def _no_content_message(question: str) -> str:
     )
 
 
+# Matches sql.row_limit in config.yaml, which is what the query was capped at.
+_ROW_LIMIT = config.get("sql", "row_limit", default=1000)
+
+
 def format_counting_answer(
     question: str,
     rows: list[dict],
@@ -369,12 +373,19 @@ def format_counting_answer(
 
     lines = [", ".join(f"{k}: {_readable(v)}" for k, v in row.items()) for row in rows[:50]]
     more = f"\n(and {len(rows) - 50} more)" if len(rows) > 50 else ""
-    return (
-        f"{len(rows)} records found.\n\n"
-        + "\n".join(lines)
-        + more
-        + f"\n\nConditions used: {criteria}"
+
+    # A list that filled the row limit is a page, not a total. "1,000 records found"
+    # was printed for a list that had been cut off at exactly the cap, which reads as
+    # a count and is the same fault as presenting three retrieved passages as somebody's
+    # complete list: the reader has no way to tell it is partial.
+    heading = (
+        f"At least {len(rows):,} records. The list was cut off at {len(rows):,}, "
+        "so there may be more. Ask for a count to get the exact figure, or narrow the "
+        "question by state or by period."
+        if len(rows) >= _ROW_LIMIT
+        else f"{len(rows):,} records found."
     )
+    return heading + "\n\n" + "\n".join(lines) + more + f"\n\nConditions used: {criteria}"
 
 
 def _examples_block(examples: list[dict] | None, number: object) -> str:
