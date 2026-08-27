@@ -213,6 +213,16 @@ def answer_counting_question(
         # request failed outright rather than falling back to search. Treated as a
         # rejection, the count is simply unavailable and the question is answered
         # from the records instead. The full error goes to the log.
+        # A database that cannot be opened is not a query that failed. Both arrive
+        # here as a DatabaseError, and treating them alike sent a counting question to
+        # the search path, which reported that the records do not contain the number.
+        # An unreachable database has no bearing on what the records contain.
+        if _is_unreachable(exc):
+            result.rejected_reason = f"the task database could not be reached: {exc.orig or exc}"
+            result.refusal_message = out_of_scope.DATABASE_UNREACHABLE
+            result.rows = []
+            return result
+
         if isinstance(exc, DatabaseError):
             result.rejected_reason = f"the generated query could not run: {exc.orig or exc}"
             result.rows = []
@@ -506,6 +516,27 @@ _SQL_OPENERS = (
     "ATTACH",
     "EXEC",
 )
+
+
+# What a database being absent or unreadable looks like, as opposed to a query being
+# wrong. Matched on the message because every driver words it differently and none of
+# them uses a distinct exception type for it.
+_UNREACHABLE = (
+    "unable to open database file",
+    "no such file",
+    "could not connect",
+    "connection refused",
+    "connection to server",
+    "database is locked",
+    "server closed the connection",
+    "login failed",
+    "does not exist",
+)
+
+
+def _is_unreachable(error: Exception) -> bool:
+    """Whether the database could not be reached, rather than the query being wrong."""
+    return any(marker in str(error).lower() for marker in _UNREACHABLE)
 
 
 def _looks_like_a_query(sql: str) -> bool:

@@ -107,3 +107,18 @@ Ask about the work itself: what is assigned to you, what you have finished, what
 overdue, or what a particular task says.
 
 ده مش موجود في البيانات دي. فيه بيانات التاسكات بس، من غير مرتبات أو بيانات اتصال."""
+
+
+# A database that cannot be opened is not a query that failed, and it is not a
+# statement about anybody's tasks. Both arrive as the same exception type, and
+# treating them alike sent a counting question to the search path, which reported
+# that the records do not contain the number.
+DATABASE_UNREACHABLE = """The task database could not be reached, so no count can be \
+produced.
+
+This is a fault in the system, not an answer about your tasks. Nothing here says \
+anything about how many you have.
+
+Check it with GET /health, which reports the database separately.
+
+مش قادر أوصل لقاعدة بيانات التاسكات، فمش هينفع يطلع أي رقم."""

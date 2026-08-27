@@ -151,6 +151,24 @@ def ask(
         log.route = chosen_route
         result.route = chosen_route
 
+        # The service this question needs is not there. Falling back to the other path
+        # is what produced the worst answers this system has given: a counting question
+        # with no database reached the search path and reported that the records do not
+        # contain the number, and a search question with no index reported that nothing
+        # matched. Both are findings about the data from a system that never reached
+        # it, and neither is distinguishable from a real answer.
+        #
+        # Falling back is right when the service is present and one query failed. It is
+        # never right when the service is absent, because then there is nothing to
+        # fall back to and nothing to report except that.
+        missing = _missing_service(chosen_route, engine, qdrant)
+        if missing is not None:
+            log.route = "failed"
+            result.route = "failed"
+            result.coverage = "none"
+            result.answer = missing
+            return result
+
         counting_output = None
         if chosen_route in ("counting", "both"):
             counting_output = _run_counting(engine, question, user_id, log, today)
@@ -169,6 +187,18 @@ def ask(
             log.coverage = "none"
             result.sql_used = counting_output.sql_executed
             result.sql_criteria = counting_output.criteria
+            return result
+
+        # Neither path could run. Answered here because the alternative is the shape
+        # of failure this whole system has been fixed for: with no database a counting
+        # question fell through to search and reported that the records do not contain
+        # the number, and with neither service it reported that nothing matched. Both
+        # are answers about the data given by a system that never reached the data.
+        if engine is None and qdrant is None:
+            log.route = "failed"
+            result.route = "failed"
+            result.coverage = "none"
+            result.answer = _NOTHING_TO_ASK
             return result
 
         search_output = None
@@ -221,12 +251,16 @@ def ask(
         result.route = "failed"
         result.coverage = "none"
         result.citations = []
+        # Named, rather than always blaming the model. Pointing at a collection that
+        # does not exist reported that the language model could not be reached, which
+        # sends whoever is debugging it to the wrong service entirely.
         result.answer = (
-            "The system could not reach the language model in time, so this question "
-            "was not answered. Nothing is wrong with the question. Ask it again, and "
-            "if it keeps happening check that Ollama is running with: ollama ps"
+            f"This question was not answered because {exc}.\n\n"
+            "Nothing is wrong with the question, and nothing here is a statement about "
+            "your tasks. Ask it again, and if it keeps happening check the services "
+            "with GET /health, or with: curl -s localhost:6333/readyz && ollama ps"
             "\n\n"
-            "النظام مقدرش يوصل للموديل، جرب تسأل تاني."
+            "السؤال ده مااتجاوبش بسبب مشكلة في النظام، مش في السؤال."
         )
         return result
     finally:
@@ -238,6 +272,7 @@ def ask(
 
 
 _SERVICE_FAILURES = (
+    "does not exist in this vector store",
     "timed out",
     "timeout",
     "connection refused",
@@ -247,6 +282,43 @@ _SERVICE_FAILURES = (
     "temporarily unavailable",
     "max retries",
 )
+
+
+_NOTHING_TO_ASK = """This system has nothing to read.
+
+Neither the task database nor the search index is available to it, so no question can be answered: not a count, and not a search. Nothing here is a statement about your tasks.
+
+Check the services with GET /health, or on the command line with:
+
+    curl -s localhost:6333/readyz && ollama ps
+
+النظام مش قادر يوصل لأي بيانات دلوقتي."""
+
+
+def _missing_service(route: str, engine, qdrant) -> str | None:
+    """What to say when the route chosen has no service behind it."""
+    if route in ("counting", "both") and engine is None:
+        return _NO_DATABASE
+    if route in ("search", "both") and qdrant is None:
+        return _NO_INDEX
+    return None
+
+
+_NO_DATABASE = """The task database is not available, so no count can be produced.
+
+This is a fault in the system, not an answer about your tasks. Nothing here says anything about how many you have.
+
+Check it with GET /health, which reports the database separately.
+
+قاعدة بيانات التاسكات مش متاحة دلوقتي، فمش هينفع يطلع أي رقم."""
+
+_NO_INDEX = """The search index is not available, so the records cannot be read.
+
+This is a fault in the system, not an answer about your tasks. Nothing here says the records are empty or that they do not cover the question.
+
+Check it with GET /health, or with: curl -s localhost:6333/readyz
+
+فهرس البحث مش متاح دلوقتي، فمش هينفع يتقرا أي سجل."""
 
 
 def _is_service_failure(error: Exception) -> bool:
@@ -294,6 +366,34 @@ def _run_counting(engine, question: str, user_id: str, log: RequestLog, today: d
     return output
 
 
+def _retrieve_or_none(qdrant, question, user_id, *, history, today, collection_name):
+    """Retrieval, with a missing collection treated as a service fault rather than a crash.
+
+    Pointing at a collection that does not exist raised a 404 out of the client and
+    ended the request with a stack trace. That is a configuration mistake, not a
+    programming error, and it is one somebody will make: the collection name is a
+    setting, and a rebuilt index under a new name leaves the old one in config.
+    """
+    from qdrant_client.http.exceptions import UnexpectedResponse
+
+    try:
+        return retrieve.search(
+            qdrant,
+            question,
+            user_id,
+            history=history,
+            today=today,
+            collection_name=collection_name,
+        )
+    except UnexpectedResponse as exc:
+        if exc.status_code == 404:
+            raise RuntimeError(
+                f"the collection {collection_name!r} does not exist in this vector "
+                "store, so nothing could be searched"
+            ) from exc
+        raise
+
+
 def _run_search(
     qdrant,
     question: str,
@@ -306,7 +406,7 @@ def _run_search(
     if qdrant is None:
         return None
 
-    outcome = retrieve.search(
+    outcome = _retrieve_or_none(
         qdrant,
         question,
         user_id,
@@ -314,6 +414,8 @@ def _run_search(
         today=today,
         collection_name=collection_name,
     )
+    if outcome is None:
+        return None
     log.rewritten_queries = outcome.queries_used
     log.retrieved_piece_ids = outcome.candidate_piece_ids
     log.reranked_piece_ids = [p.piece_id for p in outcome.pieces]

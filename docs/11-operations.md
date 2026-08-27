@@ -107,6 +107,43 @@ indefinitely in `data/logs/`. Before real use, decide:
 
 ---
 
+## When something is broken
+
+Every failure below says what failed rather than making a statement about the data.
+That distinction is the whole of this section: an answer like "the records do not
+contain that number", produced by a system that never reached the records, is
+indistinguishable from a real answer and is how the worst answers this system has
+given were produced.
+
+| What is wrong | What a person asking sees | Where to look |
+| --- | --- | --- |
+| No database configured | the task database is not available, so no count can be produced | `TASKEDIN_DB_URL` |
+| Database unreachable | the task database could not be reached | file path, permissions, server |
+| Database has no statistics | counts are slow and may be cancelled | `sqlite3 data/taskedin.db "ANALYZE;"` |
+| Vector store down | the search index is not available | `curl -s localhost:6333/readyz` |
+| Collection name wrong | the collection *name* does not exist | `collection` in `config.yaml` |
+| Language model slow or absent | this question was not answered, with the reason | `ollama ps` |
+| Neither service present | this system has nothing to read | both of the above |
+
+`GET /health` reports each service separately and the overall verdict is `degraded`
+unless all three are `ok`. The database check covers the statistics, because a database
+with none connects perfectly and then fails every counting question by timing out.
+
+Two things deliberately do **not** produce a failure message, because they are ordinary
+and the fallback is correct:
+
+- A generated query that is rejected or invalid. The service is there and one query
+  was wrong, so the question falls through to searching the records, which is a worse
+  answer rather than no answer.
+- A search question asked with no database configured. Search does not need one.
+
+The request log records which of the seven query corrections were applied, under
+`sql_corrections`, alongside the query the model wrote and the query that ran. Without
+that, a rewritten query cannot be told apart afterwards from the one the model
+produced.
+
+---
+
 ## Egyptian data protection law, design document 14.5
 
 Employee names, chat messages, and voice recordings are personal data. The

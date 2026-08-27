@@ -141,7 +141,10 @@ def test_the_pipeline_writes_a_log_with_the_route_and_timing(tmp_path, monkeypat
     entries = read_logs(tmp_path)
     assert len(entries) == 1
     assert entries[0]["user_id"] == user_a
-    assert entries[0]["route"] in ("search", "counting", "both")
+    # "failed" and "rejected" belong here too. A request that could not reach a
+    # service, or that was refused before either path ran, still has to leave a log
+    # line: a refusal is exactly the thing somebody will want to look up afterwards.
+    assert entries[0]["route"] in ("search", "counting", "both", "rejected", "explained", "failed")
     assert entries[0]["duration_ms"] >= 0
     assert entries[0]["error"] is None
 

@@ -7,7 +7,7 @@ person's records is a privacy failure, not an accuracy problem.
 from __future__ import annotations
 
 import pytest
-from sqlalchemy import text
+from sqlalchemy import create_engine, text
 
 from src.sql import counting, scope
 from tests.fixtures.build_test_db import build_test_db
@@ -340,3 +340,54 @@ def test_join_conditions_are_not_reported_as_filters():
     described = counting.describe_criteria("q", sql, SCOPED)
     assert "TaskGroupId" not in described
     assert "with state Completed" in described
+
+
+# --------------------------------- a database that cannot be opened is not a finding
+
+# Both arrive here as a DatabaseError: a query that is wrong, and a database that
+# cannot be reached. Treating them alike sent a counting question to the search path,
+# which reported that the records do not contain the number. An unreachable database
+# has no bearing on what the records contain.
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "unable to open database file",
+        "connection refused",
+        "server closed the connection unexpectedly",
+        "login failed for user",
+    ],
+)
+def test_these_mean_the_database_could_not_be_reached(message):
+    assert counting._is_unreachable(Exception(message))
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "no such table: TaskGroups",
+        'near "AND": syntax error',
+        "no such column: Foo",
+        "ambiguous column name: Title",
+    ],
+)
+def test_these_mean_the_query_was_wrong(message):
+    """These must still fall through to search, which is the deliberate behaviour."""
+    assert not counting._is_unreachable(Exception(message))
+
+
+def test_an_unreachable_database_is_answered_rather_than_fallen_back_from(tmp_path):
+    engine = create_engine("sqlite:////nowhere/at/all/missing.db")
+    result = counting.answer_counting_question(
+        engine,
+        "how many tasks are assigned to me",
+        "901",
+        generated_sql="SELECT COUNT(*) FROM TaskGroups",
+    )
+    assert not result.succeeded
+    assert result.refusal_message is not None
+    assert "could not be reached" in result.refusal_message
+    lowered = result.refusal_message.lower()
+    for claim in ("do not contain", "nothing in the tasks", "you have no"):
+        assert claim not in lowered
