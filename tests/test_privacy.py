@@ -16,7 +16,7 @@ from qdrant_client import models
 from src import pipeline
 from src.permissions.filter import MissingIdentityError
 from src.search import retrieve
-from src.sql import counting, safety
+from src.sql import out_of_scope, safety
 
 # --- Structural tests. These need no services. ---
 
@@ -265,14 +265,14 @@ def test_the_refusal_says_why_rather_than_reporting_a_broken_query():
     "The count is unavailable" would be true and useless, and it is what every other
     safety rejection says.
     """
-    message = counting.another_person_message()
+    message = out_of_scope.ANOTHER_PERSON
     assert "your own work" in message.lower()
     assert "شغلك أنت" in message
 
 
 def test_the_refusal_does_not_confirm_anything_about_that_person():
     """Saying whether they exist, or have tasks, turns a refusal into a way of asking."""
-    message = counting.another_person_message().lower()
+    message = out_of_scope.ANOTHER_PERSON.lower()
     for leak in ("no employee", "does not exist", "has no tasks", "not found"):
         assert leak not in message
 

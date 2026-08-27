@@ -22,7 +22,7 @@ from src.sql import (
     deleted_rows,
     duplicate_rows,
     identity_filter,
-    question_scope,
+    out_of_scope,
     relative_dates,
     safety,
     schema_description,
@@ -90,6 +90,29 @@ def generate_sql(question: str, today: date | None = None) -> str:
     return _strip_code_fences(raw)
 
 
+# Each correction takes the query, the question and the reference date, and returns
+# the query with a note when it changed anything. The uniform shape is what lets them
+# be a list rather than seven near identical blocks, and what makes the order visible
+# in one place rather than spread down a function.
+_CORRECTIONS = (
+    # Identity, both directions. The model adds a restriction the question did not ask
+    # for, which narrows a scope our code already applies; and it leaves out one the
+    # question did ask for, which is the larger error of the two.
+    lambda sql, question, today: identity_filter.drop_unrequested_identity_filter(sql, question),
+    lambda sql, question, today: identity_filter.add_requested_identity_filter(sql, question),
+    # Time. Remove a range nobody asked for before correcting one that was asked for,
+    # so the correction is never applied to a range that should not exist.
+    lambda sql, question, today: date_filter.drop_unrequested_date_filter(sql, question),
+    lambda sql, question, today: relative_dates.correct_relative_range(sql, question, today),
+    # Shape, once the conditions are settled. An inner join on Tasks that the question
+    # needs nothing from drops task groups; a listing join repeats them; and a join
+    # without its own deleted-row test counts assignments that no longer exist.
+    lambda sql, question, today: unnecessary_join.widen_unnecessary_join(sql),
+    lambda sql, question, today: duplicate_rows.deduplicate_rows(sql),
+    lambda sql, question, today: deleted_rows.exclude_deleted_task_rows(sql),
+)
+
+
 def answer_counting_question(
     engine: Engine,
     question: str,
@@ -101,100 +124,41 @@ def answer_counting_question(
 
     Every step that could disclose data is enforced here in our own code.
     """
-    # Read the question before writing anything. Both of these are faults the model
-    # commits by ignoring part of what was asked, so no query it writes will show
-    # them: a question about a colleague comes back as a query about the asker, and a
-    # question about pay comes back as a query about tasks. Neither can be detected
-    # from the SQL, because the SQL looks perfectly ordinary.
-    # Checked before the third-party rule on purpose. "What is the name of user X" is
-    # about somebody else, but answering it as a permission boundary would imply the
-    # name exists and is being withheld. It does not exist for anybody, including the
-    # person asking, and saying so is both truer and more useful.
-    if question_scope.asks_for_a_person_name(question):
+    # Read the question before writing anything. Both kinds of fault below are the
+    # model ignoring part of what was asked, so no query it writes will show them: a
+    # question about a colleague comes back as a query about the asker, and a question
+    # about pay comes back as a query about tasks. Neither can be detected from the
+    # SQL, because the SQL looks perfectly ordinary.
+    #
+    # The pipeline checks this too, before it chooses a route. Repeated here because
+    # this function is also called directly, by scripts/db.py, and a rule this
+    # important should not depend on every caller remembering it.
+    refusal = out_of_scope.refusal_for(question, user_id)
+    if refusal is not None:
         result = CountingResult(sql_generated="")
-        result.rejected_reason = "the data holds employee numbers but no names"
-        result.refusal_message = no_names_message()
-        return result
-
-    if question_scope.asks_about_deleted_work(question):
-        result = CountingResult(sql_generated="")
-        result.rejected_reason = "deleted rows are excluded from everything this reads"
-        result.refusal_message = deleted_work_message()
-        return result
-
-    if question_scope.names_another_person(question, user_id):
-        result = CountingResult(sql_generated="")
-        result.rejected_reason = "the question is about somebody other than the person asking"
-        result.refusal_message = another_person_message()
-        return result
-
-    if question_scope.asks_for_absent_data(question):
-        # Not a refusal to show anybody. The database has no money, contact details or
-        # credentials in it, so a count over it cannot answer this, and the records are
-        # searched instead where the honest answer is that it is not recorded anywhere.
-        result = CountingResult(sql_generated="")
-        result.rejected_reason = (
-            "the question is about something the database does not record, so no count "
-            "of tasks could answer it"
-        )
+        result.rejected_reason = "the question is outside what this system answers"
+        result.refusal_message = refusal
         return result
 
     sql = generated_sql if generated_sql is not None else generate_sql(question, today)
     result = CountingResult(sql_generated=sql)
 
-    # Before anything else, and before scoping. The model adds identity restrictions
-    # the question did not ask for, which narrows a scope our own code already applies
-    # and produces a count that is too small. This can only widen, and only within the
-    # permission scope, because the scope is added below regardless. See
-    # src/sql/identity_filter.py for why that makes it safe.
-    sql, dropped_note = identity_filter.drop_unrequested_identity_filter(sql, question)
-    if dropped_note:
-        result.notes.append(dropped_note)
-
-    # And the same rule read the other way. Removing a condition the question did not
-    # ask for was only half the problem: the model also leaves out conditions the
-    # question did ask for, and that error is larger. See the note on 13,075 in
-    # src/sql/identity_filter.py.
-    sql, added_note = identity_filter.add_requested_identity_filter(sql, question)
-    if added_note:
-        result.notes.append(added_note)
-
-    # Same reasoning, different mistake. A query that joins Tasks without asking
-    # anything of it silently loses every task group with no undeleted assignment
-    # row, which is 13 of 714 on one question here. See src/sql/unnecessary_join.py.
-    sql, join_note = unnecessary_join.widen_unnecessary_join(sql)
-    if join_note:
-        result.notes.append(join_note)
-
-    # And the same again for time. A question naming no period that comes back
-    # restricted to one answers something narrower than what was asked, and when the
-    # narrower question has no rows the answer is silence rather than a small number.
-    sql, date_note = date_filter.drop_unrequested_date_filter(sql, question)
-    if date_note:
-        result.notes.append(date_note)
-
-    # And when the question did name a period, the range is computed here rather than
-    # trusted. Asked for last year against a reference date in August, the model wrote
-    # August to August, then, once the prompt insisted on calendar years, the wrong
-    # calendar year. See src/sql/relative_dates.py.
-    sql, range_note = relative_dates.correct_relative_range(sql, question, today or date.today())
-    if range_note:
-        result.notes.append(range_note)
-
-    # And once more for listing. A list of tasks that is longer than the count of the
-    # same tasks is two answers to one question. See src/sql/duplicate_rows.py.
-    sql, duplicate_note = duplicate_rows.deduplicate_rows(sql)
-    if duplicate_note:
-        result.notes.append(duplicate_note)
-
-    # And the claim the criteria line makes on every answer. A join on Tasks without a
-    # condition on that table's own IsDeleted column counts assignment rows that no
-    # longer exist, under a sentence saying deleted rows were excluded. See
-    # src/sql/deleted_rows.py for the breakdown that reported 81 tasks in a state the
-    # schema calls impossible.
-    sql, deleted_note = deleted_rows.exclude_deleted_task_rows(sql)
-    if deleted_note:
-        result.notes.append(deleted_note)
+    # Seven corrections, in this order, each one a fault the model commits reliably
+    # enough that a prompt cannot be trusted with it. Every one either widens the query
+    # or narrows it inside the permission scope, and the scope is added afterwards
+    # regardless, so none of them can reach a row the person may not see. A botched
+    # rewrite produces malformed SQL, which the safety check rejects.
+    #
+    # The order is not arbitrary and the comments in each module say why. Identity is
+    # settled first, because the join guards read whether the query asks anything of
+    # Tasks and the identity condition is one of the things they read. Dates come next,
+    # removing an invented range before correcting a real one, so the correction is not
+    # applied to a range that should not be there at all. Shape comes last, once the
+    # conditions are final.
+    for correct in _CORRECTIONS:
+        sql, note = correct(sql, question, today or date.today())
+        if note:
+            result.notes.append(note)
 
     # The model sometimes answers in prose instead of writing a query, usually when
     # the question is about something the schema does not hold: "what is my salary"
@@ -221,7 +185,7 @@ def answer_counting_question(
         # would spend two minutes arriving at the same place. The person is told what
         # the boundary is instead.
         result.rejected_reason = str(exc)
-        result.refusal_message = another_person_message()
+        result.refusal_message = out_of_scope.ANOTHER_PERSON
         return result
     except (safety.UnsafeQueryError, scope.ScopingError) as exc:
         result.rejected_reason = str(exc)
@@ -542,59 +506,6 @@ _SQL_OPENERS = (
     "ATTACH",
     "EXEC",
 )
-
-
-def another_person_message() -> str:
-    """Told directly, because the honest answer is about permission, not absence.
-
-    Deliberately does not say whether that person has any tasks, or whether they
-    exist. Confirming either turns a refusal into a way of learning about somebody by
-    watching which questions get answered.
-    """
-    return (
-        "This system only answers about your own work.\n\n"
-        "Counts are always limited to the tasks you created or are assigned to, so a "
-        "question about what somebody else has done cannot be answered here, whatever "
-        "the answer would be. Ask about your own tasks, or ask that person directly."
-        "\n\n"
-        "النظام ده بيجاوب على شغلك أنت بس.\n"
-        "الأرقام دايماً محدودة بالتاسكات اللي أنت منشئها أو متسندة ليك، فسؤال عن شغل "
-        "حد تاني مش هينفع يتجاوب هنا."
-    )
-
-
-def no_names_message() -> str:
-    """There is no table of people, so no name can be produced for anybody.
-
-    Answering this as a permission boundary would imply the name exists and is being
-    withheld. It does not exist. The extract carries task tables only: work, who it is
-    assigned to by number, and what state it is in.
-    """
-    return (
-        "Names are not in this data.\n\n"
-        "The records cover tasks and who they are assigned to by employee number. "
-        "There is no list of people and no name for any number, including your own, "
-        "so no question about who somebody is can be answered from here.\n\n"
-        "الأسماء مش موجودة في البيانات دي. فيه أرقام الموظفين بس، من غير أي أسماء."
-    )
-
-
-def deleted_work_message() -> str:
-    """Deleted rows are excluded everywhere, so a count of them is always zero.
-
-    Asked how many tasks they had deleted, the model wrote a condition nothing can
-    satisfy, IsDeleted = 1 alongside the exclusion of deleted rows, and the answer was
-    0 printed above a criteria line reading "deleted rows excluded". Zero was
-    guaranteed before the query ran, and it reads as a fact rather than as a question
-    that was never asked of the data.
-    """
-    return (
-        "Deleted tasks cannot be counted here.\n\n"
-        "Every query this system runs excludes deleted rows, so a count of them would "
-        "always be zero and that zero would mean nothing. Ask about tasks that are "
-        "still open, or about work in a particular state.\n\n"
-        "التاسكات المحذوفة مش بتتحسب هنا، لأن كل الاستعلامات بتستبعدها."
-    )
 
 
 def _looks_like_a_query(sql: str) -> bool:

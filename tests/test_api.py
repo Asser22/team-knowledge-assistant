@@ -6,8 +6,11 @@ from the authenticated session, and any identity in the request body is ignored.
 
 from __future__ import annotations
 
+import sqlite3
+
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
 
 from src.api import auth, main
 
@@ -138,3 +141,46 @@ def test_ingestion_without_a_configured_source_reports_unavailable(client, dev_a
 
     response = client.post("/admin/ingest", json={}, headers={dev_auth: "user_admin"})
     assert response.status_code == 503
+
+
+# ----------------------------------------------- health has to see the invisible fault
+
+# Connecting is not enough. The fault that made counting unusable was a database with
+# no index statistics: it connects, every table and index is there, and the planner
+# guesses. One counting query took 18.5 seconds against a 10 second budget, was
+# cancelled, and the question fell through to the search path, which answered a
+# counting question out of prose. Nothing about that database looks wrong from outside.
+
+
+def _database(tmp_path, *, analyse: bool) -> str:
+    path = tmp_path / "health.db"
+    connection = sqlite3.connect(path)
+    connection.executescript(
+        "CREATE TABLE TaskGroups (Id INTEGER, TaskGroupCreatorId INTEGER);"
+        "CREATE INDEX ix ON TaskGroups (TaskGroupCreatorId);"
+        "INSERT INTO TaskGroups VALUES (1, 901);"
+    )
+    if analyse:
+        connection.execute("ANALYZE")
+    connection.commit()
+    connection.close()
+    return f"sqlite:///{path}"
+
+
+def test_a_database_without_statistics_is_reported_rather_than_called_ok(tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        main, "get_engine", lambda: create_engine(_database(tmp_path, analyse=False))
+    )
+    assert "no statistics" in main._check_database()
+
+
+def test_a_database_with_statistics_is_ok(tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        main, "get_engine", lambda: create_engine(_database(tmp_path, analyse=True))
+    )
+    assert main._check_database() == "ok"
+
+
+def test_an_unreachable_database_is_reported(monkeypatch):
+    monkeypatch.setattr(main, "get_engine", lambda: create_engine("sqlite:////nowhere/x/y.db"))
+    assert main._check_database() == "unavailable"

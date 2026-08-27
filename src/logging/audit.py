@@ -39,6 +39,12 @@ class RequestLog(BaseModel):
     sql_generated: str | None = None
     sql_executed: str | None = None  # after the permission condition is added
     sql_rejected_reason: str | None = None
+    # What our own code changed about the model's query, and why. Seven corrections
+    # can apply, each one widening or narrowing the statement before it runs, and
+    # without this the log shows only the query that went in and the one that came
+    # out. A silently rewritten query is worse than a wrong one: nobody can tell
+    # afterwards which of the two ran, or which rule moved it.
+    sql_corrections: list[str] = Field(default_factory=list)
     coverage: str | None = None
     verification_passed: bool = True
     duration_ms: int = 0

@@ -184,3 +184,33 @@ def test_logs_are_written_inside_the_project_data_folder():
     from src.logging import audit
 
     assert audit.LOG_DIR.is_relative_to(PROJECT_ROOT / "data")
+
+
+def test_the_log_records_what_our_code_changed_about_the_query(tmp_path):
+    """Seven corrections can apply before a query runs.
+
+    Without this the log shows the query that went in and the one that came out, and
+    nothing about which rule moved it. A silently rewritten query is worse than a
+    wrong one, because nobody can tell afterwards which of the two ran.
+    """
+    log = RequestLog(
+        user_id="901",
+        question="how many tasks have i completed",
+        sql_generated="SELECT COUNT(*) FROM TaskGroups",
+        sql_corrections=[
+            "added the assignee condition, which the question asked for",
+            "excluded deleted assignment rows",
+        ],
+    )
+    path = log.write(tmp_path)
+    written = json.loads(path.read_text(encoding="utf-8").strip().splitlines()[-1])
+    assert written["sql_corrections"] == [
+        "added the assignee condition, which the question asked for",
+        "excluded deleted assignment rows",
+    ]
+
+
+def test_a_query_nothing_touched_records_an_empty_list(tmp_path):
+    log = RequestLog(user_id="901", question="how many tasks do i have")
+    written = json.loads(log.write(tmp_path).read_text(encoding="utf-8").strip().splitlines()[-1])
+    assert written["sql_corrections"] == []

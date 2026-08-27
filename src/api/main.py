@@ -10,7 +10,7 @@ from datetime import datetime
 
 from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException
 from pydantic import BaseModel
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.engine import Engine
 
 from src import pipeline
@@ -86,7 +86,11 @@ async def health() -> HealthResponse:
     model_state = _check_model()
     database_state = _check_database()
 
-    overall = "ok" if qdrant_state == "ok" and model_state == "ok" else "degraded"
+    # The database is part of the verdict. It was not, so a database that could not
+    # be reached, or one with no statistics, still reported the system as "ok" while
+    # every counting question either failed or timed out.
+    parts = (qdrant_state, model_state, database_state)
+    overall = "ok" if all(state == "ok" for state in parts) else "degraded"
 
     return HealthResponse(
         status=overall,
@@ -158,14 +162,42 @@ def _check_model() -> str:
 
 
 def _check_database() -> str:
+    """Reachable, and fast enough to answer with.
+
+    Connecting is not enough. The fault that made counting unusable was a database
+    with no index statistics: it connects, every table is there, every index is there,
+    and the query planner has no idea what is in them, so it guesses. One counting
+    query took 18.5 seconds against a 10 second budget, was cancelled, and the question
+    fell through to the search path, which answered a counting question out of prose.
+
+    Nothing about that database looks wrong from outside, which is why it belongs here
+    rather than in a note somebody has to remember. A rebuilt database reports
+    "no statistics" until ANALYZE has run.
+    """
     engine = get_engine()
     if engine is None:
         return "not configured"
     try:
-        with engine.connect():
+        with engine.connect() as connection:
+            if not _has_index_statistics(connection):
+                return "no statistics: counting queries will be slow, run ANALYZE"
             return "ok"
     except Exception:
         return "unavailable"
+
+
+def _has_index_statistics(connection) -> bool:
+    """Whether ANALYZE has been run on this database."""
+    try:
+        return bool(
+            connection.execute(
+                text("SELECT 1 FROM sqlite_master WHERE type='table' AND name='sqlite_stat1'")
+            ).scalar()
+        )
+    except Exception:
+        # Not SQLite. Other engines keep statistics of their own and do not expose
+        # them here, so this check does not apply and must not fail the health report.
+        return True
 
 
 def _is_administrator(user_id: str) -> bool:
