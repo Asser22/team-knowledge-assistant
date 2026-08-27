@@ -28,6 +28,13 @@ _HOW_DO_YOU_KNOW = re.compile(
     r"|\bhow\s+(?:is|was)\s+(?:that|this|it)\s+(?:calculated|counted|worked\s+out)"
     r"|\b(?:prove|justify)\s+it\b|\bshow\s+(?:me\s+)?your\s+working\b"
     r"|\bare\s+you\s+sure\b|\bhow\s+(?:can|do)\s+i\s+(?:trust|verify|check)\b"
+    # Doubt, which is the same question with the confidence removed. "That number
+    # looks wrong to me" spent 79 seconds in the search path and came back with no
+    # direct answer, when what the person wants is how to check it.
+    r"|\bthat(?:\s+number)?\s+(?:looks|seems|is|can'?t\s+be)\s+(?:wrong|right|off"
+    r"|correct|too\s+\w+)\b"
+    r"|\b(?:i\s+)?don'?t\s+(?:believe|trust)\s+(?:that|it|this)\b"
+    r"|\bare\s+you\s+(?:certain|correct)\b|\bis\s+that\s+(?:right|correct|accurate)\b"
     r"|ازاي\s+عرفت|منين\s+جبت|اتاكد\s+ازاي|اثبت",
     re.IGNORECASE | re.UNICODE,
 )

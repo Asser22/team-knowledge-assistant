@@ -78,7 +78,7 @@ def generate_sql(question: str, today: date | None = None) -> str:
     raw = llm.generate(
         prompts.SQL_GENERATION.format(
             schema_description=schema_description.schema_description(),
-            worked_examples=schema_description.worked_examples(),
+            worked_examples=schema_description.worked_examples(today),
             question=question,
             today=(today or date.today()).isoformat(),
         ),

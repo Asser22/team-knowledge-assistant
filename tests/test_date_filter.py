@@ -128,3 +128,55 @@ def test_since_meaning_because_is_not_a_period(question):
 )
 def test_since_followed_by_a_time_still_is(question):
     assert names_a_period(question)
+
+
+# ------------------------------------------------------------ deadlines are not periods
+
+# The guard removed a correct condition. Asked "how many of my tasks are overdue", the
+# model wrote exactly the right query, comparing EndDate against the reference date,
+# and this stripped it because "overdue" names no period. The answer became the count
+# of everything unfinished: 13,075 where it should be 718.
+#
+# A comparison against EndDate is a deadline test. The deadline is the subject of the
+# question, not a window invented around it, and the fault this guard exists for has
+# only ever been an invented range over the task's own start date.
+
+OVERDUE = (
+    "SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups "
+    "JOIN Tasks t ON t.TaskGroupId = TaskGroups.Id "
+    "JOIN TaskStates s ON s.Id = t.TaskStateId "
+    "WHERE t.AssigneeId = :permitted_user_id AND TaskGroups.EndDate < '2026-08-26' "
+    "AND s.Title <> 'Completed'"
+)
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "how many of my tasks are overdue",
+        "what is late",
+        "what is due",
+        "عندي كام تاسك متأخرة",
+        "how many did i miss the deadline on",
+    ],
+)
+def test_a_deadline_question_keeps_its_deadline(question):
+    kept, note = drop_unrequested_date_filter(OVERDUE, question)
+    assert kept == OVERDUE
+    assert note is None
+
+
+def test_a_deadline_is_never_stripped_even_when_no_period_is_named():
+    """EndDate is not in the columns this guard touches, whatever the question says."""
+    kept, note = drop_unrequested_date_filter(OVERDUE, "how many tasks are assigned to me")
+    assert "TaskGroups.EndDate < '2026-08-26'" in kept
+    assert note is None
+
+
+def test_an_invented_start_date_range_is_still_removed():
+    """The rule this guard exists for has to keep working."""
+    sql = OVERDUE + " AND TaskGroups.StartDate >= '2026-01-01'"
+    rewritten, note = drop_unrequested_date_filter(sql, "how many of my tasks are overdue")
+    assert "StartDate" not in rewritten
+    assert "TaskGroups.EndDate < '2026-08-26'" in rewritten
+    assert note is not None

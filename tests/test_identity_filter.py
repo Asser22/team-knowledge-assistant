@@ -314,3 +314,17 @@ def test_a_predicate_in_the_where_clause_is_still_removed():
 def test_doing_work_names_the_assignee_role(question):
     """ "How many tasks I have done" returned 7,890 where the answer was 155."""
     assert identity_filter._requested(question, "AssigneeId")
+
+
+@pytest.mark.parametrize(
+    "question",
+    ["how many of my tasks are overdue", "how many of my tasks are late", "am i late on anything"],
+)
+def test_a_missed_deadline_is_owed_work(question):
+    """Nobody is late on work that was never theirs.
+
+    By the letter of the loose-possession rule "my tasks" means everything visible, and
+    by the letter of it the answer was every unfinished task the person could see:
+    13,075, most of them belonging to other people.
+    """
+    assert identity_filter._requested(question, "AssigneeId")

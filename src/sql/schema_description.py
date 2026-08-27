@@ -12,6 +12,8 @@ writes against anything else is rejected before it runs.
 
 from __future__ import annotations
 
+from datetime import date
+
 SCHEMA_DESCRIPTION = """The database records work as task groups, each assigned to one
 or more people. Read this carefully: a task is two tables, not one.
 
@@ -100,6 +102,12 @@ Rules that matter for counting:
   only be applied to a single reference to that table, so a query naming it twice is
   rejected before it runs and the question goes unanswered.
 
+  TWO COLUMNS ARE CALLED Title. TaskGroups.Title is the task's name and
+  TaskStates.Title is its state, so a query selecting the state without renaming it
+  produces a row reading "Title: Completed", which reads as a task called Completed.
+  Always write `s.Title AS State` when you select it, and `TaskGroups.Title` for the
+  name, so a person reading the answer can tell which is which.
+
   NAMING A TASK. A question asking which task, what the last task was, or what a
   task is called wants TaskGroups.Title. Never answer it with TaskGroups.Id on its
   own. An identifier is not a name: the person asking cannot tell from it which piece
@@ -151,10 +159,10 @@ Question: List my tasks that are still new
 SQL: SELECT TaskGroups.Id, TaskGroups.Title, TaskGroups.StartDate FROM TaskGroups JOIN Tasks t ON t.TaskGroupId = TaskGroups.Id JOIN TaskStates s ON s.Id = t.TaskStateId WHERE s.Title = 'New' AND (t.IsDeleted = 0 OR t.IsDeleted IS NULL) AND (TaskGroups.IsDeleted = 0 OR TaskGroups.IsDeleted IS NULL)
 
 Question: عندي كام تاسك متأخرة؟
-SQL: SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups JOIN Tasks t ON t.TaskGroupId = TaskGroups.Id JOIN TaskStates s ON s.Id = t.TaskStateId WHERE (t.IsDeleted = 0 OR t.IsDeleted IS NULL) AND TaskGroups.EndDate < CURRENT_DATE AND s.Title NOT IN ('Completed','Cancelled') AND (TaskGroups.IsDeleted = 0 OR TaskGroups.IsDeleted IS NULL)
+SQL: SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups JOIN Tasks t ON t.TaskGroupId = TaskGroups.Id JOIN TaskStates s ON s.Id = t.TaskStateId WHERE t.AssigneeId = :permitted_user_id AND TaskGroups.EndDate < '{today}' AND s.Title <> 'Completed' AND (t.IsDeleted = 0 OR t.IsDeleted IS NULL) AND (TaskGroups.IsDeleted = 0 OR TaskGroups.IsDeleted IS NULL)
 
-Question: How many tasks is each person assigned?
-SQL: SELECT t.AssigneeId, COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups JOIN Tasks t ON t.TaskGroupId = TaskGroups.Id WHERE (t.IsDeleted = 0 OR t.IsDeleted IS NULL) AND (TaskGroups.IsDeleted = 0 OR TaskGroups.IsDeleted IS NULL) GROUP BY t.AssigneeId
+Question: How many of my tasks are overdue?
+SQL: SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups JOIN Tasks t ON t.TaskGroupId = TaskGroups.Id JOIN TaskStates s ON s.Id = t.TaskStateId WHERE t.AssigneeId = :permitted_user_id AND TaskGroups.EndDate < '{today}' AND s.Title <> 'Completed' AND (t.IsDeleted = 0 OR t.IsDeleted IS NULL) AND (TaskGroups.IsDeleted = 0 OR TaskGroups.IsDeleted IS NULL)
 
 Question: كام تاسك أنا اللى أنشأتها؟
 SQL: SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups WHERE TaskGroups.TaskGroupCreatorId = :permitted_user_id AND (TaskGroups.IsDeleted = 0 OR TaskGroups.IsDeleted IS NULL)
@@ -180,6 +188,9 @@ SQL: SELECT TaskGroups.Title, TaskGroups.StartDate FROM TaskGroups ORDER BY Task
 Question: What is the last task I completed?
 SQL: SELECT TaskGroups.Title, TaskGroups.StartDate FROM TaskGroups JOIN Tasks t ON t.TaskGroupId = TaskGroups.Id JOIN TaskStates s ON s.Id = t.TaskStateId WHERE t.AssigneeId = :permitted_user_id AND s.Title = 'Completed' AND (t.IsDeleted = 0 OR t.IsDeleted IS NULL) AND (TaskGroups.IsDeleted = 0 OR TaskGroups.IsDeleted IS NULL) ORDER BY TaskGroups.StartDate DESC LIMIT 1
 
+Question: What is the status of task 12345?
+SQL: SELECT TaskGroups.Id, TaskGroups.Title, s.Title AS State FROM TaskGroups JOIN Tasks t ON t.TaskGroupId = TaskGroups.Id JOIN TaskStates s ON s.Id = t.TaskStateId WHERE TaskGroups.Id = 12345 AND (t.IsDeleted = 0 OR t.IsDeleted IS NULL) AND (TaskGroups.IsDeleted = 0 OR TaskGroups.IsDeleted IS NULL)
+
 Question: ايه عنوان التاسك رقم 12345؟
 SQL: SELECT TaskGroups.Title FROM TaskGroups WHERE TaskGroups.Id = 12345 AND (TaskGroups.IsDeleted = 0 OR TaskGroups.IsDeleted IS NULL)
 
@@ -192,5 +203,14 @@ def schema_description() -> str:
     return SCHEMA_DESCRIPTION
 
 
-def worked_examples() -> str:
-    return WORKED_EXAMPLES
+def worked_examples(today: date | None = None) -> str:
+    """The examples, with the reference date filled into the ones that need it.
+
+    "Overdue" means a deadline in the past, and the past has to be written as a date.
+    This example used CURRENT_DATE, which the prompt forbids three lines earlier
+    because the reference date a question is asked against is not always the machine's
+    clock. Faced with an example it had been told not to follow, the model dropped the
+    deadline condition altogether and answered "how many of my tasks are overdue" with
+    the count of everything unfinished: 13,075 where the answer is 718.
+    """
+    return WORKED_EXAMPLES.replace("{today}", (today or date.today()).isoformat())

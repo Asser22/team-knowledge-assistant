@@ -117,6 +117,13 @@ _ASSIGNEE_PATTERN = re.compile(
     # everything they can see: it returned 13,073 where the answer was 718.
     rf"|{_SUBJECT}(?:to\s+do|need\s+to|must)\b"
     r"|\bon\s+my\s+plate\b|\bmy\s+to-?do\b"
+    # A missed deadline is owed work. "How many of my tasks are overdue" reads as
+    # loose possession by the letter of the rule, and by the letter of the rule the
+    # answer was every unfinished task the person could see, 13,075 of them, most
+    # belonging to other people. Nobody is late on work that was never theirs.
+    r"|\bmy\b[^?]{0,20}\b(?:overdue|late|missed|expired)\b"
+    r"|\b(?:overdue|late|missed)\b[^?]{0,12}\b(?:for|on)\s+me\b"
+    r"|\bam\s+i\s+late\b"
     r"|عليا|مطلوب\s+مني|لازم\s+اعمل"
     r"|خلصت|انهيت|انهيت|قفلت|سلمت",
     re.IGNORECASE | re.UNICODE,

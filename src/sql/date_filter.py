@@ -36,9 +36,20 @@ from src.sql import prune
 
 # A comparison between a date column and a literal date. Only literals are considered:
 # a comparison against another column is structural rather than a period filter.
+# Only the columns that carry *when a task happened*. EndDate is deliberately absent.
+#
+# It was here, and the guard removed a correct condition. Asked "how many of my tasks
+# are overdue", the model wrote exactly the right query, comparing EndDate against the
+# reference date, and this stripped it because "overdue" names no period: the answer
+# became the count of everything unfinished, 13,075 where it should be 718.
+#
+# A comparison against EndDate is a deadline test, not a period filter. "Overdue",
+# "late", "due next week" are all questions about a deadline, and the deadline is the
+# subject of the question rather than a window the model invented around it. The fault
+# this guard exists for has only ever been an invented range over the task's own date.
 _DATE_PREDICATE = re.compile(
     r"(?:[A-Za-z_][A-Za-z0-9_]*\s*\.\s*)?"
-    r"(?:StartDate|EndDate|TaskStateDate|LastModificationDate|CreationDate)"
+    r"(?:StartDate|TaskStateDate|LastModificationDate|CreationDate)"
     r"\s*(?:>=|<=|>|<|=)\s*'[^']*'",
     re.IGNORECASE,
 )
