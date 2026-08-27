@@ -26,7 +26,13 @@ from src.router import question_text
 _ASKS_FOR_AN_OVERVIEW = re.compile(
     r"\bhow\s+(?:is|are|s)\s+(?:my|the)\s+(?:work|workload|tasks?|things?)\b"
     r"|\bhow\s+am\s+i\s+doing\b"
-    r"|\b(?:give|show)\s+me\s+(?:an?\s+)?(?:overview|summary|status|snapshot|breakdown)\b"
+    r"|\b(?:give|show|send)\s+me\s+(?:an?\s+)?(?:overview|summary|status|snapshot|breakdown)\b"
+    # The same request phrased as a need or a want, which is how people actually write
+    # it: "I need a breakdown of everything assigned to me showing how many are done
+    # and how many are left" spent 118 seconds in the search path.
+    r"|\b(?:need|want|like)\s+(?:a|an|the)\s+(?:overview|summary|breakdown|snapshot"
+    r"|picture|rundown)\b"
+    r"|\b(?:a|the)\s+breakdown\s+of\s+(?:everything|all|my)\b"
     r"|\bwhat\s+is\s+my\s+(?:status|workload|situation)\b"
     r"|\bsummar(?:y|ise|ize)\s+my\b"
     r"|\bwhere\s+do\s+i\s+stand\b"
