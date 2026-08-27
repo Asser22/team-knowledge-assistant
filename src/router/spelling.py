@@ -49,6 +49,107 @@ _CORRECTIONS: tuple[tuple[re.Pattern[str], str], ...] = tuple(
 )
 
 
+# The words whose spelling changes what the system does. A near miss on one of these
+# is not a cosmetic problem: "how many tasks i have compeleted" failed to match the
+# assignee pattern, so the guard concluded the model had invented the assignee
+# condition and stripped it, and the answer was 7,890 instead of 155.
+#
+# Only these words are corrected. A general speller would rewrite task titles and
+# transliterated names into whatever it thought was nearest, which is a worse failure
+# than the one being fixed, and a silent one.
+_VOCABULARY = frozenset(
+    (
+        "completed",
+        "complete",
+        "finished",
+        "finish",
+        "created",
+        "create",
+        "assigned",
+        "assign",
+        "deleted",
+        "overdue",
+        "cancelled",
+        "rejected",
+        "pending",
+        "tasks",
+        "task",
+        "many",
+        "much",
+        "list",
+        "show",
+        "query",
+        "number",
+    )
+)
+
+
+def _distance(word: str, target: str, allowed: int) -> int | None:
+    """Damerau-Levenshtein distance, or None once it is certain to exceed `allowed`.
+
+    Transpositions count as one edit rather than two, because they are what fast
+    typing produces: "mnay" for "many" is a single slip and two substitutions.
+    """
+    if abs(len(word) - len(target)) > allowed:
+        return None
+
+    previous, current = list(range(len(target) + 1)), []
+    before_previous: list[int] = []
+    for i, letter in enumerate(word, start=1):
+        current = [i]
+        for j, other in enumerate(target, start=1):
+            cost = 0 if letter == other else 1
+            step = min(previous[j] + 1, current[j - 1] + 1, previous[j - 1] + cost)
+            if (
+                i > 1
+                and j > 1
+                and letter == target[j - 2]
+                and word[i - 2] == other
+                and before_previous
+            ):
+                step = min(step, before_previous[j - 2] + 1)
+            current.append(step)
+        if min(current) > allowed:
+            return None
+        before_previous, previous = previous, current
+    return previous[-1] if previous[-1] <= allowed else None
+
+
+def _nearest(word: str) -> str | None:
+    """The vocabulary word this is a near miss for, or None.
+
+    The tolerance grows with length because a long word has more room to go wrong and
+    less chance of colliding with a different one: two edits on four letters reaches
+    most of the dictionary, two edits on nine letters reaches almost nothing.
+
+    The closest candidate wins, and ties are broken alphabetically. Returning the
+    first match instead made the correction depend on iteration order, which turned
+    "compeleted" into "complete" on one run and "completed" on another.
+    """
+    if len(word) < 4 or word in _VOCABULARY:
+        # Checked against the whole vocabulary before any fuzzy matching. Scanning in
+        # order and returning the first near miss rewrote "task 2753" into "tasks
+        # 2753", because "tasks" is one edit away.
+        return None
+
+    allowed = 1 if len(word) < 8 else 2
+    scored = [
+        (distance, target)
+        for target in _VOCABULARY
+        if (distance := _distance(word, target, allowed)) is not None
+    ]
+    return min(scored)[1] if scored else None
+
+
+def _correct_near_misses(question: str) -> str:
+    """Replace near misses of the vocabulary above, leaving everything else alone."""
+    return re.sub(
+        r"[A-Za-z]{4,}",
+        lambda m: _nearest(m.group(0).lower()) or m.group(0),
+        question,
+    )
+
+
 def normalise_for_routing(question: str) -> str:
     """The question spelled the way the router's patterns expect.
 
@@ -59,4 +160,4 @@ def normalise_for_routing(question: str) -> str:
     question = question_text.for_matching(question)
     for pattern, replacement in _CORRECTIONS:
         question = pattern.sub(replacement, question)
-    return question
+    return _correct_near_misses(question)

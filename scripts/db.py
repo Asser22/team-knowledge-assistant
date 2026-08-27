@@ -29,6 +29,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from sqlalchemy import create_engine, text
 
 from scripts import identities
+from src.ingest import clean
 from src.permissions import identity
 from src.sql import counting, safety
 
@@ -53,9 +54,24 @@ def _print_table(columns: list[str], rows: list[tuple], limit: int = 50) -> None
 
 
 def _cell(value: object) -> str:
+    """One value, fit to read.
+
+    Free text is stored as editor HTML with Arabic held as numeric character
+    references. The ingestion pipeline cleans it on the way into the index; anything
+    reading SQLite directly gets it raw, so a description arrived here as
+    `<p dir="rtl">&#1575;...`. This is the tool somebody uses to check an answer, so
+    output they cannot read defeats its purpose.
+    """
     if value is None:
         return "NULL"
-    return str(value).replace("\n", " ")
+    return _readable(str(value)).replace("\n", " ")
+
+
+def _readable(text_value: str) -> str:
+    """Editor markup and character references turned back into text."""
+    if "<" in text_value or "&#" in text_value or "&amp;" in text_value:
+        return clean.clean_for_display(text_value)
+    return text_value
 
 
 def _indent(sql: str | None) -> str:
@@ -203,7 +219,10 @@ def cmd_check(engine, args) -> None:
     print(f"  {_indent(result.sql_executed)}\n")
 
     if result.rows:
-        print(f"result     {result.rows}")
+        # Row by row rather than as one dict. The raw form printed editor markup, and
+        # a single line of it pushed everything else off the screen.
+        for row in result.rows:
+            print("result     " + ", ".join(f"{k}: {_cell(v)}" for k, v in row.items()))
     else:
         print("result     no rows")
         print("           The query ran and matched nothing. Read the conditions on")

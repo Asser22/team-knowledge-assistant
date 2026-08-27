@@ -74,6 +74,16 @@ CASES: list[tuple[str, str, object]] = [
     # the two reported from a live session
     ("A", "task #2272092 tell me its description", "NO_MARKUP"),
     ("A", "what is the name of task number 2272093", "NOT_REFUSED"),
+    # a misspelling must not change whose work is counted. "Compeleted" failed to
+    # match the assignee pattern, the guard stripped the condition it thought was
+    # invented, and the answer was 7,890 instead of 155
+    ("A", "how many tasks i have compeleted", 155),
+    ("A", "how mnay taks are asigned to me", 873),
+    # finishing is a different date from starting: this answered 119 by start date
+    ("A", "how many tasks did I finish in 2021", 115),
+    # duration is not a column, and sorting by start date answers "which is oldest":
+    # asked which task took longest, it returned the first task the person ever had
+    ("A", "which of my tasks took the longest", "LONGEST_TASK"),
 ]
 
 
@@ -89,6 +99,10 @@ def check(expected: object, answer: str, route: str) -> tuple[bool, object]:
         return clean, "markup" if not clean else "clean"
     if expected == "NOT_REFUSED":
         return route != "rejected", route
+    if expected == "LONGEST_TASK":
+        # The task with the largest EndDate minus StartDate for this identity, which
+        # is 1,826 days. Sorting by StartDate returns their oldest task instead.
+        return "1826" in answer or "1,826" in answer, first[:40]
     match = re.match(r"^([\d,]+)$", first)
     got = int(match.group(1).replace(",", "")) if match else first[:40]
     return got == expected, got

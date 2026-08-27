@@ -55,7 +55,7 @@ from __future__ import annotations
 
 import re
 
-from src.router import question_text
+from src.router import spelling
 from src.sql import prune
 
 # The two columns that carry an identity. These are the only things this module will
@@ -133,11 +133,20 @@ _ASSIGNEE_PATTERN = re.compile(
 def _normalised(question: str) -> str:
     """One spelling of the question, so one spelling of a phrase is enough to match it.
 
-    English contractions expanded, and Arabic letter forms unified: "اللي" and "اللى"
-    are the same word, and a pattern written with one of them silently misses the
-    other. See src/router/question_text.py.
+    Three kinds of variance. English contractions are expanded, Arabic letter forms
+    are unified, and near misses of the words that decide behaviour are corrected.
+
+    That last one is not cosmetic here. "How many tasks i have compeleted" failed to
+    match the assignee pattern, so this module concluded the model had invented the
+    assignee condition and stripped it, and the answer was 7,890 rather than 155. The
+    router already corrected typos before matching its own patterns; these patterns
+    did not, and they are the ones that decide whose work is counted.
+
+    Matching only. The model always receives the question as it was typed, because it
+    reads misspellings perfectly well and rewriting somebody's question before
+    answering it is a good way to answer a different one.
     """
-    lowered = question_text.for_matching(question).lower()
+    lowered = spelling.normalise_for_routing(question).lower()
     for contraction, expanded in (
         ("i've", "i have"),
         ("we've", "we have"),

@@ -36,9 +36,15 @@ three rows here. This table does not hold the title or description.
   TaskGroupId   int       Which task group, matches TaskGroups.Id.
   AssigneeId    int       The person the work is assigned to.
   TaskStateId   int       Current state, matches TaskStates.Id.
-  TaskStateDate datetime  When the state last changed.
+  TaskStateDate datetime  When the state last changed. USE THIS for when work was
+                          finished, together with a state of 'Completed'.
   StateReason   text      Why it moved to that state.
   Percentage    real      Progress, 0 to 100.
+  StartDate     datetime  A copy of the task group's start date. Do not use it: it
+                          matches TaskGroups.StartDate on all but 6 of 402,644 rows,
+                          so it is never the column you want and reading it from here
+                          hides which table the date really belongs to.
+  EndDate       datetime  The same, for the deadline. Use TaskGroups.EndDate.
   IsDeleted     bit       1 when deleted. Deleted rows must never be counted.
 
 Table: TaskStates
@@ -110,12 +116,35 @@ Rules that matter for counting:
   Always write `s.Title AS State` when you select it, and `TaskGroups.Title` for the
   name, so a person reading the answer can tell which is which.
 
+  SELECT EVERY FIELD THE QUESTION NAMES. Asked for "the title and description of task
+  12345", return both. Returning one of two is not a partial answer, it is a complete
+  looking answer to a question nobody asked, and there is nothing in the output to say
+  a column was dropped. When the question asks about a task in general terms, "tell me
+  about task 12345", return its Id, Title, Description, StartDate, EndDate and state.
+
   NAMING A TASK. A question asking which task, what the last task was, or what a
   task is called wants TaskGroups.Title. Never answer it with TaskGroups.Id on its
   own. An identifier is not a name: the person asking cannot tell from it which piece
   of work is meant, and it looks like a count, so a number nobody recognises is
   indistinguishable from a wrong count. Select the Title, and add the Id alongside it
   only when the question asked for the number as well.
+
+  WHEN WORK WAS FINISHED. TaskGroups.StartDate is when a task began. It is not when
+  it ended, and a question about finishing is a question about ending. "How many did I
+  finish in 2021", "what did I complete last month", "how many did I close between
+  March and June" all mean Tasks.TaskStateDate on the row whose state is 'Completed'.
+  The two are not interchangeable: on one person the same question answered 115 by
+  TaskStateDate and 119 by StartDate, and only one of those is the number of tasks
+  they finished that year.
+
+  Use TaskGroups.StartDate when the question is about when work *started* or was
+  raised, and Tasks.TaskStateDate when it is about when work *finished*.
+
+  HOW LONG SOMETHING TOOK. Duration is not a column. Compute it with
+  JULIANDAY(TaskGroups.EndDate) - JULIANDAY(TaskGroups.StartDate), which gives days as
+  a number, and order by that. Sorting by StartDate answers "which is oldest", which
+  is a different question: asked which task took the longest, that returned the first
+  task the person ever had.
 
   UNFINISHED MEANS ONE THING. Work that is not finished is TaskStates.Title <>
   'Completed', and nothing else. Do not also exclude Cancelled, or Rejected, or any
@@ -181,6 +210,15 @@ SQL: SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups WHERE TaskGroups.Start
 Question: How many tasks do I have in total and how many of those are done?
 SQL: SELECT COUNT(DISTINCT TaskGroups.Id) AS Total, COUNT(DISTINCT CASE WHEN s.Title = 'Completed' THEN TaskGroups.Id END) AS Completed FROM TaskGroups LEFT JOIN Tasks t ON t.TaskGroupId = TaskGroups.Id AND (t.IsDeleted = 0 OR t.IsDeleted IS NULL) LEFT JOIN TaskStates s ON s.Id = t.TaskStateId WHERE (TaskGroups.IsDeleted = 0 OR TaskGroups.IsDeleted IS NULL)
 
+Question: How many tasks did I finish in 2021?
+SQL: SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups JOIN Tasks t ON t.TaskGroupId = TaskGroups.Id JOIN TaskStates s ON s.Id = t.TaskStateId WHERE t.AssigneeId = :permitted_user_id AND s.Title = 'Completed' AND t.TaskStateDate >= '2021-01-01' AND t.TaskStateDate < '2022-01-01' AND (t.IsDeleted = 0 OR t.IsDeleted IS NULL) AND (TaskGroups.IsDeleted = 0 OR TaskGroups.IsDeleted IS NULL)
+
+Question: Which of my tasks took the longest?
+SQL: SELECT TaskGroups.Id, TaskGroups.Title, CAST(JULIANDAY(TaskGroups.EndDate) - JULIANDAY(TaskGroups.StartDate) AS INTEGER) AS Days FROM TaskGroups JOIN Tasks t ON t.TaskGroupId = TaskGroups.Id WHERE t.AssigneeId = :permitted_user_id AND (t.IsDeleted = 0 OR t.IsDeleted IS NULL) AND (TaskGroups.IsDeleted = 0 OR TaskGroups.IsDeleted IS NULL) ORDER BY Days DESC LIMIT 1
+
+Question: ايه اكتر تاسك اخد وقت مني؟
+SQL: SELECT TaskGroups.Id, TaskGroups.Title, CAST(JULIANDAY(TaskGroups.EndDate) - JULIANDAY(TaskGroups.StartDate) AS INTEGER) AS Days FROM TaskGroups JOIN Tasks t ON t.TaskGroupId = TaskGroups.Id WHERE t.AssigneeId = :permitted_user_id AND (t.IsDeleted = 0 OR t.IsDeleted IS NULL) AND (TaskGroups.IsDeleted = 0 OR TaskGroups.IsDeleted IS NULL) ORDER BY Days DESC LIMIT 1
+
 Question: How many tasks do I have to do?
 SQL: SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups JOIN Tasks t ON t.TaskGroupId = TaskGroups.Id JOIN TaskStates s ON s.Id = t.TaskStateId WHERE t.AssigneeId = :permitted_user_id AND s.Title <> 'Completed' AND (t.IsDeleted = 0 OR t.IsDeleted IS NULL) AND (TaskGroups.IsDeleted = 0 OR TaskGroups.IsDeleted IS NULL)
 
@@ -192,6 +230,12 @@ SQL: SELECT TaskGroups.Title, TaskGroups.StartDate FROM TaskGroups ORDER BY Task
 
 Question: What is the last task I completed?
 SQL: SELECT TaskGroups.Title, TaskGroups.StartDate FROM TaskGroups JOIN Tasks t ON t.TaskGroupId = TaskGroups.Id JOIN TaskStates s ON s.Id = t.TaskStateId WHERE t.AssigneeId = :permitted_user_id AND s.Title = 'Completed' AND (t.IsDeleted = 0 OR t.IsDeleted IS NULL) AND (TaskGroups.IsDeleted = 0 OR TaskGroups.IsDeleted IS NULL) ORDER BY TaskGroups.StartDate DESC LIMIT 1
+
+Question: What is the title and description of task 12345?
+SQL: SELECT TaskGroups.Id, TaskGroups.Title, TaskGroups.Description FROM TaskGroups WHERE TaskGroups.Id = 12345 AND (TaskGroups.IsDeleted = 0 OR TaskGroups.IsDeleted IS NULL)
+
+Question: Tell me everything about task 12345
+SQL: SELECT TaskGroups.Id, TaskGroups.Title, TaskGroups.Description, TaskGroups.StartDate, TaskGroups.EndDate, s.Title AS State FROM TaskGroups JOIN Tasks t ON t.TaskGroupId = TaskGroups.Id JOIN TaskStates s ON s.Id = t.TaskStateId WHERE TaskGroups.Id = 12345 AND (t.IsDeleted = 0 OR t.IsDeleted IS NULL) AND (TaskGroups.IsDeleted = 0 OR TaskGroups.IsDeleted IS NULL)
 
 Question: What is the status of task 12345?
 SQL: SELECT TaskGroups.Id, TaskGroups.Title, s.Title AS State FROM TaskGroups JOIN Tasks t ON t.TaskGroupId = TaskGroups.Id JOIN TaskStates s ON s.Id = t.TaskStateId WHERE TaskGroups.Id = 12345 AND (t.IsDeleted = 0 OR t.IsDeleted IS NULL) AND (TaskGroups.IsDeleted = 0 OR TaskGroups.IsDeleted IS NULL)

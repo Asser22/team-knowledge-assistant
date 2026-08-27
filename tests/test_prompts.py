@@ -12,6 +12,7 @@ here so that editing a prompt cannot quietly drop them.
 from __future__ import annotations
 
 import string
+from datetime import date
 
 import pytest
 
@@ -243,3 +244,57 @@ def test_the_worked_examples_cover_it_in_both_languages():
         block = examples.split(question)[1].split("Question:")[0]
         assert "t.AssigneeId = :permitted_user_id" in block
         assert "s.Title <> 'Completed'" in block
+
+
+# ------------------------------------------------ dates, durations, and which table
+
+# Three faults from one place. The schema told the model to use StartDate for
+# chronology and said nothing about the rest, so it used StartDate for finishing,
+# which is a different date; it sorted by StartDate when asked which task took the
+# longest, which answers "which is oldest"; and it read StartDate off the Tasks alias,
+# which does hold that column but is never the one meant.
+
+
+def test_the_schema_says_when_work_was_finished_is_a_different_column():
+    """Finishing in 2021 answered 115 by completion date and 119 by start date."""
+    described = schema_description.schema_description()
+    assert "WHEN WORK WAS FINISHED" in described
+    assert "Tasks.TaskStateDate" in described
+    assert "115" in described and "119" in described
+
+
+def test_the_schema_explains_the_duplicated_date_columns_on_tasks():
+    """Saying the column does not exist would be false: it does, on every row."""
+    described = schema_description.schema_description()
+    assert "A copy of the task group's start date" in described
+    assert "402,644" in described
+
+
+def test_the_schema_says_how_to_compute_a_duration():
+    described = schema_description.schema_description()
+    assert "HOW LONG SOMETHING TOOK" in described
+    assert "JULIANDAY" in described
+
+
+def test_the_schema_requires_every_named_field_to_be_returned():
+    """Returning one of two columns is a complete looking answer to a question
+    nobody asked, and nothing in the output says a column was dropped."""
+    described = schema_description.schema_description()
+    assert "SELECT EVERY FIELD THE QUESTION NAMES" in described
+
+
+@pytest.mark.parametrize(
+    ("question", "must_contain"),
+    [
+        ("How many tasks did I finish in 2021?", "t.TaskStateDate"),
+        ("Which of my tasks took the longest?", "JULIANDAY"),
+        ("ايه اكتر تاسك اخد وقت مني؟", "JULIANDAY"),
+        ("What is the title and description of task 12345?", "TaskGroups.Description"),
+        ("Tell me everything about task 12345", "TaskGroups.Description"),
+    ],
+)
+def test_the_worked_examples_show_each_of_them(question, must_contain):
+    examples = schema_description.worked_examples(date(2026, 8, 27))
+    assert question in examples
+    block = examples.split(question)[1].split("Question:")[0]
+    assert must_contain in block

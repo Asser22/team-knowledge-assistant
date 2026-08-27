@@ -1096,6 +1096,87 @@ python -m eval.regression --first <id> --second <id>
 
 ---
 
+## A ninth round: three from a diagnostics report
+
+### A typo changed whose work was counted
+
+"How many tasks i have **compeleted**" returned **7,890**. The answer is **155**.
+
+The router had been given typo tolerance a round earlier, and it worked. The identity
+patterns had not, and they are the ones that decide whose work a number covers. The
+misspelled verb failed to match, so the guard concluded the model had invented the
+assignee condition and stripped it, and the count silently became every completed task
+the person can see.
+
+Both now go through the same correction, which matches a small vocabulary of words
+whose spelling changes behaviour by edit distance, transpositions counted as one edit
+because that is what fast typing produces. Nothing else is touched: a general speller
+would rewrite task titles and transliterated names into whatever it thought was
+nearest, which is a worse failure and a silent one.
+
+Two mistakes while building it, both caught by tests. Scanning in order and returning
+the first near miss rewrote "task 2753" into "tasks 2753", so exact matches are
+checked against the whole vocabulary first. And scanning a set made the correction
+depend on iteration order, so "compeleted" became "complete" on one run and "completed"
+on another; the closest candidate wins now, ties broken alphabetically.
+
+The direction of the risk is worth stating, because it is why moderate tolerance is
+acceptable here. Matching too eagerly keeps or adds an assignee condition, which
+narrows inside a scope our code applies anyway: the count comes out too small and the
+criteria line says so. Matching too little strips it, and the count silently covers
+everybody.
+
+### Finishing is not starting
+
+"How many tasks did I finish in 2021" filtered on `TaskGroups.StartDate`, when a task
+started. Finishing is `Tasks.TaskStateDate` on the row whose state is Completed.
+
+They are not interchangeable. For one person the same question answers **115** by
+completion date and **119** by start date, and only one of those is the number of
+tasks they finished that year. The schema had a rule saying to use `StartDate` for a
+task's date and nothing at all about finishing, so the model applied the only rule it
+had been given.
+
+### Duration is not a column
+
+"ايه اكتر تاسك اخد وقت مني؟", which task took the most of my time, returned the
+person's **oldest** task. The model sorted by `StartDate`, because sorting is the only
+thing the schema showed it how to do with a date, and sorting by start date answers
+"which is oldest".
+
+The schema now shows the arithmetic:
+`JULIANDAY(TaskGroups.EndDate) - JULIANDAY(TaskGroups.StartDate)`. The same question
+now returns the task that ran for **1,826 days**, matching a hand written query.
+
+### One correction to the report that prompted this
+
+The report stated that `Tasks` has no `StartDate` column and that reading `t.StartDate`
+was a hallucination producing a syntax error. It is not: the column exists and is
+populated on all 402,644 rows. It is a copy of the task group's, differing on six rows
+out of 402,644, so the queries that used it were returning right answers by a route
+nobody intended.
+
+Writing down "this column does not exist" would have been false, and a false rule in
+the schema is worse than a missing one because the model cannot tell which parts to
+believe. The column is documented instead, with the reason not to read it.
+
+### The verification tool was unreadable
+
+`scripts/db.py` printed rows as raw dictionaries, so a description arrived as
+`<p dir="rtl">&#1575;...`. The answer path had been fixed a round earlier; the tool
+somebody uses to *check* an answer had not, which is the one place where output nobody
+can read defeats the entire purpose.
+
+### And a smaller one found while checking
+
+Asked for "the title and description" of a task, the model returned the title. Half an
+answer that looks whole: nothing in the output says a column was dropped.
+
+**Nothing regressed across the 29 questions, and the three faults above are now four
+more entries in that suite.**
+
+---
+
 ## 12. What this cost, and what it says
 
 Eight faults. Six of them were visible in the output at the time and none was caught,
@@ -1157,3 +1238,5 @@ in a meeting.
 | `src/sql/summary.py` | new: a person's own figures, from queries written by hand |
 | `src/sql/deleted_rows.py` | new: a join on Tasks excludes the deleted assignment rows |
 | `eval/regression.py` | new: every question that was once wrong, re-asked |
+| `src/router/spelling.py` | edit-distance correction of the words that change behaviour |
+| `scripts/db.py` | rows rendered as readable text, not raw dictionaries |
