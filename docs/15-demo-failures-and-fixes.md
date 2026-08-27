@@ -1175,6 +1175,32 @@ answer that looks whole: nothing in the output says a column was dropped.
 **Nothing regressed across the 29 questions, and the three faults above are now four
 more entries in that suite.**
 
+### One found by the checks themselves, an hour later
+
+Counting precision dropped from 10/10 to 9/10 after the changes above. That is exactly
+what the metric is for, so it was worth chasing rather than re-running until it passed.
+
+Asked "عندي كام تاسك إجمالاً؟" three times, the model produced the same correct query
+twice and, once, `ibas SELECT COUNT(DISTINCT TaskGroups.Id) FROM ...`: one stray token
+in front of a perfectly good statement. The check for whether the model wrote SQL at
+all requires the text to begin with a keyword, so that run was refused and the question
+fell through to search.
+
+A question that answers correctly two times in three is worse than one that always
+fails, because the failure looks like the data rather than like a defect, and nobody
+re-asks a question they were just given a confident answer to.
+
+Leading noise is trimmed now, and the rule is deliberately narrow: a stray token is a
+decoding slip and the statement should run, while a sentence in front of a statement
+is the model declining to answer. "This is a trick question. The database does not
+contain salary information. SQL: SELECT NULL" has to keep being refused, so a preamble
+counts as noise only when it is short and carries no sentence punctuation.
+
+An integration test failed in the same run and turned out to be genuine flakiness: it
+passes on its own, and that run took 557 seconds against a normal 85 because the
+precision evaluation was competing for the model. Worth separating from the real fault
+above rather than lumping them together as noise.
+
 ---
 
 ## 12. What this cost, and what it says

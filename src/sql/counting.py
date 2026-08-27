@@ -168,6 +168,7 @@ def answer_counting_question(
     # system declining. Recognised here so the reason is a sentence rather than an
     # excerpt. Any SQL after the prose is deliberately not salvaged: a model that
     # opens by saying the data is not there has not written a query worth running.
+    sql = _trim_leading_noise(sql)
     if not _looks_like_a_query(sql):
         result.rejected_reason = (
             "the model did not produce a query for this question, which usually means "
@@ -542,6 +543,46 @@ def _is_unreachable(error: Exception) -> bool:
 def _looks_like_a_query(sql: str) -> bool:
     """Whether the model wrote SQL at all, rather than prose about the question."""
     return sql.lstrip().upper().startswith(_SQL_OPENERS)
+
+
+# A statement that begins somewhere after the start of the response.
+_STATEMENT_START = re.compile(rf"\b(?:{'|'.join(_SQL_OPENERS)})\b", re.IGNORECASE)
+
+# How much noise may sit in front of a statement before it stops being noise. A stray
+# token is a decoding slip; a sentence is the model declining to answer, and those two
+# need opposite treatment.
+_MAX_NOISE = 24
+
+
+def _trim_leading_noise(sql: str) -> str:
+    """Drop a stray token in front of an otherwise valid statement.
+
+    The model occasionally emits one junk token before the SQL. Asked
+    "عندي كام تاسك إجمالاً؟" three times it produced the same correct query twice and
+    "ibas SELECT COUNT(...)" once, and that third run was refused, because the check
+    for whether the model wrote SQL at all requires the text to start with a keyword.
+    A question that answers correctly two times in three is worse than one that always
+    fails: the failure looks like the data rather than like a defect.
+
+    Deliberately narrow. Prose in front of a statement is not noise, it is the model
+    declining, and "This is a trick question. The database does not contain salary
+    information. SQL: SELECT NULL" has to keep being refused rather than run. A
+    preamble is treated as noise only when it is short and contains no sentence
+    punctuation.
+    """
+    text_value = sql.lstrip()
+    if _looks_like_a_query(text_value):
+        return text_value
+
+    match = _STATEMENT_START.search(text_value)
+    if match is None:
+        return text_value
+
+    preamble = text_value[: match.start()].strip()
+    if len(preamble) > _MAX_NOISE or any(mark in preamble for mark in ".!?:\n"):
+        return text_value
+
+    return text_value[match.start() :]
 
 
 def _strip_code_fences(raw: str) -> str:

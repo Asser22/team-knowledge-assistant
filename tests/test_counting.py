@@ -391,3 +391,50 @@ def test_an_unreachable_database_is_answered_rather_than_fallen_back_from(tmp_pa
     lowered = result.refusal_message.lower()
     for claim in ("do not contain", "nothing in the tasks", "you have no"):
         assert claim not in lowered
+
+
+# --------------------------------------- a stray token in front of a valid statement
+
+# The model occasionally emits one junk token before the SQL. Asked the same question
+# three times it produced the same correct query twice and "ibas SELECT COUNT(...)"
+# once, and that third run was refused, because the check for whether the model wrote
+# SQL at all requires the text to start with a keyword. A question that answers
+# correctly two times in three is worse than one that always fails: the failure looks
+# like the data rather than like a defect.
+#
+# The distinction that has to hold: a stray token is a decoding slip and the statement
+# should run; a sentence in front of a statement is the model declining to answer, and
+# that has to keep being refused.
+
+RUNS = [
+    "ibas SELECT COUNT(*) FROM TaskGroups",
+    "SELECT COUNT(*) FROM TaskGroups",
+    "   \n  SELECT COUNT(*) FROM TaskGroups",
+    "xy SELECT COUNT(*) FROM TaskGroups",
+    "```\nSELECT COUNT(*) FROM TaskGroups",
+]
+
+REFUSED = [
+    "This is a trick question. The database schema does not contain any salary "
+    "information.\n\nSQL: SELECT NULL",
+    "The records do not have that. SELECT NULL",
+    "I cannot answer this because the schema has no such column at all SELECT 1",
+    "No SQL here at all",
+    "",
+]
+
+
+@pytest.mark.parametrize("raw", RUNS)
+def test_a_stray_token_does_not_stop_a_valid_statement(raw):
+    assert counting._looks_like_a_query(counting._trim_leading_noise(raw))
+
+
+@pytest.mark.parametrize("raw", REFUSED)
+def test_the_model_declining_is_still_a_refusal(raw):
+    assert not counting._looks_like_a_query(counting._trim_leading_noise(raw))
+
+
+def test_the_statement_itself_is_not_altered():
+    """Only what sits in front of it comes off."""
+    statement = "SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups WHERE IsDeleted = 0"
+    assert counting._trim_leading_noise(f"ibas {statement}") == statement
