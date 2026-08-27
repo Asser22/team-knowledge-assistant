@@ -12,7 +12,13 @@ from __future__ import annotations
 
 import pytest
 
-from src.generate.answer import citations_for, cited_in, detect_coverage, strip_markers
+from src.generate.answer import (
+    citations_for,
+    cited_in,
+    detect_coverage,
+    format_counting_answer,
+    strip_markers,
+)
 from src.models import Citation
 from src.search.retrieve import RetrievedPiece
 
@@ -214,3 +220,17 @@ def test_real_content_in_brackets_is_not_swallowed():
     """The unbounded rule is for record markers only."""
     answer = "The task says to send three quotes (see the attached note) before Friday."
     assert strip_markers(answer) == answer
+
+
+def test_a_single_value_is_cleaned_like_every_other_value():
+    """The most direct question anybody asks was the one case printing editor markup.
+
+    Asked for one field of one task, this branch returned the column raw, so a
+    description came back as `<p dir="rtl">&#1575;...` while the same description
+    shown beside a title was legible.
+    """
+    raw = '<p dir="rtl">&#1575;&#1609; tactics &#1575;&#1602;&#1608;&#1605;</p>'
+    answer = format_counting_answer("q", [{"Description": raw}], "tasks you can see", None)
+    assert "<p" not in answer
+    assert "&#" not in answer
+    assert "اى tactics اقوم" in answer

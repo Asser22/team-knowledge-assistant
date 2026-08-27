@@ -359,7 +359,12 @@ def format_counting_answer(
         value = next(iter(rows[0].values()))
         if value is None or str(value).strip() == "":
             return f"That field is empty on this record. Looked at: {criteria}"
-        return f"{value}\n\nFrom: {criteria}"
+        # Through _readable like every other value. This branch returned the column
+        # raw, so asking for one field of one task, which is the most direct question
+        # anybody asks, was the one case that printed editor markup: a description
+        # came back as `<p dir="rtl">&#1575;...` while the same description shown
+        # beside a title was legible.
+        return f"{_readable(value)}\n\nFrom: {criteria}"
 
     if not rows:
         return f"No records match this. Conditions used: {criteria}"

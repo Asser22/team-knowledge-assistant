@@ -42,7 +42,14 @@ _HOW_DO_YOU_KNOW = re.compile(
 _WHAT_QUERY = re.compile(
     r"\bwhat\s+(?:query|sql|statement)\b"
     r"|\bwhich\s+(?:tasks?|records?|rows?)\s+did\s+you\s+count\b"
-    r"|\bshow\s+(?:me\s+)?the\s+(?:query|sql)\b"
+    # "Query" misspelled, which happens constantly, and the longer forms people
+    # actually write: "can you show me the qwery you used to generate that so I can
+    # regenerate the number" spent 125 seconds in the search path.
+    r"|\bshow\s+(?:me\s+)?(?:the\s+)?(?:query|qwery|querry|quary|sql)\b"
+    r"|\b(?:query|qwery|querry|quary|sql)\s+you\s+(?:used|ran|wrote)\b"
+    r"|\bregenerate\s+(?:that|the|this)\s+number\b"
+    r"|\bverify\s+(?:that|the|this)\s+(?:number|count|figure)\b"
+    r"|\bhow\s+(?:can|do)\s+i\s+(?:reproduce|rerun|re-?run|recreate)\b"
     r"|\bwhat\s+did\s+you\s+count\b",
     re.IGNORECASE,
 )
@@ -91,6 +98,17 @@ _NEEDS_THE_WHOLE_QUESTION = re.compile(
     re.IGNORECASE | re.UNICODE,
 )
 
+# Referring back to an earlier answer, which this system does not keep. Distinct from
+# the fragments above because these are whole sentences; what they lack is not words
+# but the previous answer they point at.
+_REFERS_TO_A_PREVIOUS_ANSWER = re.compile(
+    r"\byou\s+(?:said|told\s+me|gave\s+me|answered|mentioned)\b"
+    r"|\b(?:earlier|before|just\s+now|a\s+minute\s+ago)\s+you\b"
+    r"|\bthe\s+(?:number|answer|result)\s+you\s+(?:gave|said)\b"
+    r"|\bانت\s+قلت\b|\bقلت\s+لي\b",
+    re.IGNORECASE | re.UNICODE,
+)
+
 # Asking the system to do something rather than to tell you something.
 _ASKS_FOR_AN_ACTION = re.compile(
     r"\b(?:close|reopen|finish|complete|start|assign|reassign|delete|remove|archive"
@@ -105,7 +123,9 @@ _ASKS_FOR_AN_ACTION = re.compile(
 
 def answer_for(question: str) -> str | None:
     """The answer when the question is about the system. None when it is not."""
-    if _NEEDS_THE_WHOLE_QUESTION.match(question.strip()):
+    if _NEEDS_THE_WHOLE_QUESTION.match(question.strip()) or _REFERS_TO_A_PREVIOUS_ANSWER.search(
+        question
+    ):
         return _ASK_IN_FULL
     if _ASKS_FOR_AN_ACTION.search(question):
         return _READS_ONLY

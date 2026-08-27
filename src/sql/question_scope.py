@@ -73,32 +73,80 @@ _THIRD_PARTY = re.compile(
 # people refuses ordinary questions. A year: "how many tasks started in March 2025"
 # and "كام تاسك ليا بدات في 2019". And a task number, which is always introduced by
 # the word task: "what is the title of task <id>".
+# A number is a person only when the words around it make it one. Two separate
+# failures came from treating any long digit run as an identifier.
+#
+# "What is the name of task number 2272093" was refused as a question about another
+# person: the lead group allowed "task" immediately before the digits and the word
+# "number" sat between them. And "you said AssignedTasks: 873" was refused for the
+# same reason, because 873 is three digits and nothing else was considered.
+#
+# So the lead now allows the words people put between the noun and the number, and a
+# bare number counts as a person only when it sits where a person sits: after "has",
+# "of", "for", "assigned to", or before "has completed".
 _BARE_IDENTIFIER = re.compile(
-    r"(?<!\w)(?P<lead>(?:task|tasks|تاسك|مهمه|رقم|#)\s*#?\s*)?(?P<number>\d{3,})(?!\w)",
+    r"(?<!\w)"
+    r"(?P<lead>(?:task|tasks|ticket|item|تاسك|مهمه)\s*"
+    r"(?:number|no\.?|num|id|#|رقم)?\s*#?\s*"
+    r"|(?:رقم|#)\s*)?"
+    r"(?P<number>\d{3,})(?!\w)",
     re.IGNORECASE | re.UNICODE,
+)
+
+# Where an employee number sits in a sentence. Without this, any long number in a
+# question was a person.
+_IDENTIFIER_IN_PERSON_POSITION = re.compile(
+    # "Is" and "was" are deliberately absent from both halves. They are the commonest
+    # verbs in the language and they attach to anything: "the answer was 20962 and I
+    # want to check it" was refused as a question about employee 20962. A person needs
+    # a verb of possession or an assignment preposition, not the verb to be.
+    r"\b(?:has|have|had|does|did|of|for|from|by|to|about|user|employee|person)\s+"
+    r"(?:user\s+|employee\s+)?(?P<number>\d{3,})(?!\w)"
+    r"|(?<!\w)(?P<number2>\d{3,})\s+(?:has|have|had|completed|created|finished|does)\b",
+    re.IGNORECASE,
 )
 _YEAR = re.compile(r"^(?:19|20)\d{2}$")
 
 
 def _identifiers_in(question: str) -> list[str]:
-    """Numbers in the question that could name a person, and not the ones that cannot."""
-    found = []
+    """Numbers in the question that name a person, and not the ones that cannot.
+
+    A number is excluded when it is introduced as a task number, when it is a year,
+    or when nothing in the sentence puts it where a person goes.
+    """
+    excluded = set()
     for match in _BARE_IDENTIFIER.finditer(question):
         number = match.group("number")
         if match.group("lead") or _YEAR.match(number):
+            excluded.add(match.start("number"))
+
+    found = []
+    for match in _IDENTIFIER_IN_PERSON_POSITION.finditer(question):
+        group = "number" if match.group("number") else "number2"
+        if match.start(group) in excluded:
             continue
-        found.append(number)
+        if _YEAR.match(match.group(group)):
+            continue
+        found.append(match.group(group))
     return found
 
 
 # Subjects the database does not record. The schema has no money, no contact details
 # and no credentials, so a count over it can never be an answer to one of these, and
 # the model produced one anyway.
+# Asking for a value the database does not hold, as opposed to mentioning the word.
+#
+# This was a plain list of nouns, which caught "what is in the password documentation
+# task", an ordinary question about a task whose subject happens to be passwords. The
+# framing is what distinguishes the two: somebody asking for their own salary writes a
+# possessive or "how much", and somebody asking about a task writes the task.
 _ABSENT_SUBJECT = re.compile(
-    r"\b(?:salary|salaries|paid|pay|wage|wages|income|earn|earns|earning|earnings"
-    r"|compensation|bonus|raise|payroll)\b"
-    r"|\b(?:phone|mobile|address|email address|password|passwords|credential)\b"
-    r"|مرتب|مرتبات|راتب|رواتب|مكافاه|باسورد|كلمه السر|رقم التليفون|العنوان",
+    r"\b(?:my|our|his|her|their|your)\s+"
+    r"(?:salary|salaries|pay|wage|wages|income|earnings|compensation|bonus|payroll"
+    r"|phone|mobile|telephone|home address|email address|password)\b"
+    r"|\bhow\s+much\s+(?:\w+\s+){0,3}(?:paid|earn|earns|make|makes|salary|pay)\b"
+    r"|\bwhat\s+(?:am|are)\s+(?:i|we)\s+paid\b"
+    r"|مرتبي|مرتبى|راتبي|راتبى|مكافاتي|رقم تليفوني|عنواني",
     re.IGNORECASE | re.UNICODE,
 )
 

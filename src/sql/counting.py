@@ -19,6 +19,7 @@ from sqlalchemy.exc import DatabaseError
 from src import config
 from src.sql import (
     date_filter,
+    deleted_rows,
     duplicate_rows,
     identity_filter,
     question_scope,
@@ -185,6 +186,15 @@ def answer_counting_question(
     sql, duplicate_note = duplicate_rows.deduplicate_rows(sql)
     if duplicate_note:
         result.notes.append(duplicate_note)
+
+    # And the claim the criteria line makes on every answer. A join on Tasks without a
+    # condition on that table's own IsDeleted column counts assignment rows that no
+    # longer exist, under a sentence saying deleted rows were excluded. See
+    # src/sql/deleted_rows.py for the breakdown that reported 81 tasks in a state the
+    # schema calls impossible.
+    sql, deleted_note = deleted_rows.exclude_deleted_task_rows(sql)
+    if deleted_note:
+        result.notes.append(deleted_note)
 
     # The model sometimes answers in prose instead of writing a query, usually when
     # the question is about something the schema does not hold: "what is my salary"

@@ -42,10 +42,12 @@ three rows here. This table does not hold the title or description.
   IsDeleted     bit       1 when deleted. Deleted rows must never be counted.
 
 Table: TaskStates
-The eight defined states. Always join to this rather than using a number. Only six
-of the eight are ever used. Ended and Draft are defined but no task is in either of
-them, so a query that filters on one of those names returns zero every time, and the
-zero looks like an answer.
+The eight defined states. Always join to this rather than using a number. Only six of
+the eight are in use. Draft is never used at all. Ended appears on 12,142 assignment
+rows and every one of them is deleted, so it is present in the table and absent from
+any correct count. A query that filters on either name returns zero once deleted rows
+are excluded, and a query that forgets to exclude them reports tasks in a state that
+is supposed to be impossible.
   Id     int     Matches Tasks.TaskStateId.
   Title  text    In use: New, Completed, Rejected, Waiting for approve,
                  In Progress, Cancelled.
@@ -136,7 +138,10 @@ Rules that matter for counting:
   for some other reason and the question is not about assignment, use LEFT JOIN.
 
   DELETED ROWS. Always exclude them: (IsDeleted = 0 OR IsDeleted IS NULL) on every
-  table you read.
+  table you read, including Tasks when you join it. The permission scope carries the
+  condition for TaskGroups and for nothing else, so a join on Tasks without its own
+  condition counts assignment rows that no longer exist. On a breakdown by state that
+  produced 81 tasks in a state no live task is in.
 
   NO CLIENT. There is no client or customer column. A question about a particular
   client cannot be answered by a query and should not be attempted.

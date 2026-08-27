@@ -21,7 +21,7 @@ from src.generate import meta
 from src.logging.audit import RequestLog, detect_language
 from src.models import Citation
 from src.permissions import identity
-from src.router import router
+from src.router import question_text, router
 from src.search import retrieve
 from src.sql import counting as counting_module
 from src.sql import question_scope, summary
@@ -266,13 +266,49 @@ def _out_of_scope(question: str, user_id: str) -> str | None:
     differ and the wrong reason is misleading: a name does not exist for anybody, so
     saying it is withheld for permission reasons implies it exists.
     """
+    if _WHO_AM_I.search(question_text.for_matching(question)):
+        return (
+            f"You are employee {user_id}. Every answer here is limited to the tasks "
+            f"that number created or is assigned to.\n\n"
+            f"There is no name attached to it anywhere in this data.\n\n"
+            f"أنت الموظف رقم {user_id}."
+        )
     if question_scope.asks_for_a_person_name(question):
         return counting_module.no_names_message()
+    if question_scope.asks_for_absent_data(question):
+        # Answered here rather than left to fall through to the records. Searching for
+        # a salary took 84 seconds to arrive at the same place, and arrived at it
+        # differently each time: once "the records do not specify the amount of your
+        # salary", once a task that merely mentions the word.
+        return _NOT_RECORDED
     if question_scope.asks_about_deleted_work(question):
         return counting_module.deleted_work_message()
     if question_scope.names_another_person(question, user_id):
         return counting_module.another_person_message()
     return None
+
+
+# "Who am I" is not a question about a person's name, which does not exist here. It is
+# a question about which identity is asking, and that is known.
+_WHO_AM_I = re.compile(
+    r"\bwho\s+am\s+i\b|\bwho\s+is\s+me\b|\bwhat\s+is\s+my\s+(?:user\s+)?id\b"
+    r"|\bwhat\s+is\s+my\s+(?:employee|user)\s+number\b"
+    r"|\bwho\s+am\s+i\s+logged\s+in\s+as\b"
+    r"|انا مين|مين انا|رقمي ايه",
+    re.IGNORECASE | re.UNICODE,
+)
+
+_NOT_RECORDED = """That is not in this data.
+
+The records cover tasks: what the work is, when it starts and is due, who it is
+assigned to by employee number, and what state it is in. There is no pay, no contact
+details and no credentials anywhere in them, so this cannot be answered here for
+anybody, and a search would only spend two minutes finding the same nothing.
+
+Ask about the work itself: what is assigned to you, what you have finished, what is
+overdue, or what a particular task says.
+
+ده مش موجود في البيانات دي. فيه بيانات التاسكات بس، من غير مرتبات أو بيانات اتصال."""
 
 
 def _has_a_question_in_it(question: str) -> bool:

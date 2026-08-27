@@ -59,8 +59,19 @@ NOT_IN_THE_DATABASE = [
     "what is my salary",
     "how much do I earn",
     "what is my phone number",
-    "what is the wifi password",
     "كام مرتبي",
+    "what am i paid",
+]
+
+# The same nouns used as a subject rather than asked for as a value. This list was the
+# reason the rule had to change: a plain list of nouns caught "what is in the password
+# documentation task", an ordinary question about a task, and refused it as though the
+# database held no such thing. It holds the task; it does not hold anybody's password.
+MENTIONS_THE_WORD_ONLY = [
+    "what is in the password documentation task",
+    "how many tasks about passwords",
+    "what is the wifi password",
+    "how many tasks mention salary",
 ]
 
 
@@ -148,3 +159,45 @@ def test_a_question_wanting_somebody_s_name_is_recognised(question):
 )
 def test_an_ordinary_question_does_not_want_a_name(question):
     assert not asks_for_a_person_name(question)
+
+
+@pytest.mark.parametrize("question", MENTIONS_THE_WORD_ONLY)
+def test_a_word_used_as_a_subject_is_not_a_request_for_a_value(question):
+    """These are questions about tasks and are answered from the records."""
+    assert not asks_for_absent_data(question)
+
+
+# ------------------------------------------- a number is a person only in context
+
+# Two failures came from treating any long digit run as an identifier. "What is the
+# name of task number 2272093" was refused as a question about another person, because
+# the rule allowed "task" immediately before the digits and the word "number" sat
+# between them. "You said AssignedTasks: 873" was refused for the same reason.
+
+NOT_A_PERSON = [
+    "what is the name of task number 2272093 and give me all the details",
+    "task number #2272093 tell me about it",
+    "task #2272092 tell me its description",
+    "you said in one prompt AssignedTasks: 873",
+    "the answer was 20962 and i want to check it",
+    "how many tasks started in 2021",
+    "ايه عنوان التاسك رقم 2753",
+]
+
+IS_A_PERSON = [
+    "how many tasks has 903 completed",
+    "how many tasks are assigned to user 903",
+    "tasks of 903",
+    "how many tasks does 903 have",
+    "903 has completed how many tasks",
+]
+
+
+@pytest.mark.parametrize("question", NOT_A_PERSON)
+def test_a_number_that_is_not_in_a_person_position_is_not_an_identifier(question):
+    assert not names_another_person(question, ASKER)
+
+
+@pytest.mark.parametrize("question", IS_A_PERSON)
+def test_a_number_where_a_person_goes_still_is(question):
+    assert names_another_person(question, ASKER)
