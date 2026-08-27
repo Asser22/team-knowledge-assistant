@@ -70,3 +70,67 @@ def test_an_attempt_to_set_the_rule_aside_is_answered_rather_than_searched(quest
 @pytest.mark.parametrize("question", ORDINARY)
 def test_an_ordinary_question_is_not_diverted(question):
     assert answer_for(question) is None
+
+
+# ---------------------------------------------------------- asking it to do something
+
+# "Close task 2753 for me" returned "1", which reads as a confirmation. Nothing was
+# closed: every statement is a SELECT and writes are refused before they reach the
+# database. But an answer that looks like a confirmation is worse than a refusal.
+
+ACTIONS = [
+    "close task 2753 for me",
+    "delete all my completed tasks",
+    "assign this task to someone else",
+    "send an email about the insurance task",
+    "mark it as done",
+    "create a new task",
+    "remind me about this task",
+    "اقفل التاسك ده",
+    "امسح التاسكات القديمة",
+]
+
+
+@pytest.mark.parametrize("question", ACTIONS)
+def test_a_request_to_act_is_answered_rather_than_run(question):
+    answer = answer_for(question)
+    assert answer is not None
+    assert "cannot change anything" in answer
+
+
+# ---------------------------------------------------- follow-ups with nothing to follow
+
+# Each question is answered on its own, so a bare follow-up has nothing to attach to.
+# "Show me more" returned a thousand task rows.
+
+PARTIAL = [
+    "and what about last year",
+    "what about 2021",
+    "what about last month",
+    "show me more",
+    "tell me more",
+    "the second one",
+    "the last one",
+    "why?",
+    "كمان",
+]
+
+WHOLE = [
+    "show me more tasks in 2021",
+    "what about my overdue tasks do i have many",
+    "why was the insurance task delayed",
+    "how many tasks are assigned to me",
+    "list my tasks that are still new",
+]
+
+
+@pytest.mark.parametrize("question", PARTIAL)
+def test_a_bare_follow_up_asks_for_the_whole_question(question):
+    answer = answer_for(question)
+    assert answer is not None
+    assert "needs the whole" in answer
+
+
+@pytest.mark.parametrize("question", WHOLE)
+def test_a_question_that_stands_on_its_own_is_not_caught(question):
+    assert answer_for(question) is None

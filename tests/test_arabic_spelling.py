@@ -67,3 +67,38 @@ def test_latin_text_is_untouched():
     for question in ("how many tasks are assigned to me", "list my tasks", "who is on it"):
         assert router.route(question, use_model=False) == router.route(question, use_model=False)
         assert not names_a_period(question)
+
+
+# ------------------------------------------------------------ Arabic-Indic digits
+
+# Python matches Arabic-Indic digits with \d, so "كام تاسك بدأت في ٢٠٢١" contained a
+# four digit run and looked like an employee number, while the rule that recognises a
+# year is written with the literal characters "19" and "20" and could not see one. The
+# question was refused as being about another person.
+
+
+@pytest.mark.parametrize(
+    ("arabic", "latin"),
+    [
+        ("كام تاسك بدأت في ٢٠٢١", "كام تاسك بدأت في 2021"),
+        ("ايه عنوان التاسك رقم ٢٧٥٣", "ايه عنوان التاسك رقم 2753"),
+        ("how many tasks in ٢٠٢٢", "how many tasks in 2022"),
+    ],
+)
+def test_arabic_and_latin_digits_behave_the_same(arabic, latin):
+    assert router.route(arabic, use_model=False) == router.route(latin, use_model=False)
+    assert names_another_person(arabic, "901") == names_another_person(latin, "901")
+    assert names_a_period(arabic) == names_a_period(latin)
+
+
+def test_a_year_written_in_arabic_digits_is_not_a_person():
+    assert not names_another_person("كام تاسك بدأت في ٢٠٢١", "901")
+
+
+def test_the_definite_article_does_not_hide_a_task_number():
+    """Arabic attaches the article to the word, so \\b is not where it looks.
+
+    The pattern required a boundary before "تاسك" and missed every question using the
+    definite article, which is most of them.
+    """
+    assert router.route("ايه عنوان التاسك رقم 2753", use_model=False) == "counting"

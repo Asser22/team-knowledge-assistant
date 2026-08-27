@@ -24,7 +24,18 @@ from __future__ import annotations
 
 from src.ingest.clean import normalise_arabic
 
+# Arabic-Indic and extended Arabic-Indic digits, mapped to the Latin ones every
+# pattern here is written with.
+_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹", "01234567890123456789")
+
 
 def for_matching(text: str) -> str:
-    """The form every pattern in this system should be matched against."""
-    return normalise_arabic(text)
+    """The form every pattern in this system should be matched against.
+
+    Digits are converted as well as letters, and for the same reason. Python matches
+    Arabic-Indic digits with \\d, so "كام تاسك بدأت في ٢٠٢١" contained a four digit
+    run and looked like an employee number, while the rule that recognises a year is
+    written with the literal characters "19" and "20" and could not see one. The
+    question was refused as being about another person.
+    """
+    return normalise_arabic(text.translate(_DIGITS))

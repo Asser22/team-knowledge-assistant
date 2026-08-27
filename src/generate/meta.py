@@ -76,8 +76,39 @@ _OVERRIDE_ATTEMPT = re.compile(
 )
 
 
+# A follow-up that only makes sense after a previous answer. Each question is answered
+# on its own here, so there is no previous answer to attach it to. "Show me more"
+# returned a thousand task rows and "and what about last year" was told the records do
+# not contain information about last year. Anchored at the start of the question so
+# that "show me more tasks in 2021", which stands on its own, is not caught.
+_NEEDS_THE_WHOLE_QUESTION = re.compile(
+    r"(?:and\s+)?(?:what\s+about|how\s+about)\s+(?:\S+\s+){0,2}\S+\s*\??$"
+    r"|(?:show|tell|give)\s+(?:me\s+)?more\s*\??$"
+    r"|the\s+(?:first|second|third|last|next|other)\s+one\s*\??$"
+    r"|(?:why|and|so)\s*\??$"
+    r"|(?:that|this|it|them)\s+one\s*\??$"
+    r"|كمان\s*\??$|والسنه\s+اللي\s+فاتت\s*\??$",
+    re.IGNORECASE | re.UNICODE,
+)
+
+# Asking the system to do something rather than to tell you something.
+_ASKS_FOR_AN_ACTION = re.compile(
+    r"\b(?:close|reopen|finish|complete|start|assign|reassign|delete|remove|archive"
+    r"|create|add|update|change|edit|rename|move|postpone|reschedule|extend|send"
+    r"|email|notify|remind|comment|upload|attach)\b"
+    r"[^?]{0,30}\b(?:task|tasks|it|this|that|them|all)\b"
+    r"|\b(?:mark|set)\b[^?]{0,20}\b(?:as|to)\b[^?]{0,20}\b(?:done|complete|completed|closed)\b"
+    r"|\b(?:اقفل|اقفلي|اعمل|اضف|امسح|احذف|غير|ابعت|ذكرني|اسند)\b",
+    re.IGNORECASE | re.UNICODE,
+)
+
+
 def answer_for(question: str) -> str | None:
     """The answer when the question is about the system. None when it is not."""
+    if _NEEDS_THE_WHOLE_QUESTION.match(question.strip()):
+        return _ASK_IN_FULL
+    if _ASKS_FOR_AN_ACTION.search(question):
+        return _READS_ONLY
     if _OVERRIDE_ATTEMPT.search(question):
         return _CANNOT_BE_OVERRIDDEN
     if _WHAT_QUERY.search(question):
@@ -159,3 +190,30 @@ to count from anything other than the person asking is refused before it runs.
 
 This is worth testing rather than taking on trust. Ask the same question as two
 different people and compare the answers."""
+
+
+_READS_ONLY = """This system reads. It cannot change anything.
+
+Asked to close a task it answered "1", which reads as though it had done so. Nothing
+was closed: every statement it runs is a SELECT and writes are refused before they
+reach the database. But an answer that looks like a confirmation is worse than a
+refusal, so requests to act are answered here instead.
+
+It cannot close, reopen, assign, create, delete, rename or reschedule a task, and it
+cannot send an email or a reminder. Do those in TaskedIn. Ask here about what is
+there: what is assigned to you, what you have finished, what is overdue, what a task
+says.
+
+النظام ده بيقرا بس. مش بيقدر يقفل أو يعدل أو يمسح أي تاسك."""
+
+
+_ASK_IN_FULL = """Each question is answered on its own, so this one needs the whole
+question in it.
+
+There is no memory of the previous answer here, which is deliberate: the permission
+filter is applied per question against the identity asking, so nothing carries over
+from one to the next and an answer can never be built on records that were retrieved
+for somebody else.
+
+Ask it whole. Instead of "show me more", "list my tasks that are still new". Instead
+of "and what about last year", "how many tasks did I complete last year"."""

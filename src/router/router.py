@@ -60,7 +60,10 @@ _COUNTING_PATTERNS = [
 _FIELD_LOOKUP_PATTERNS = [
     # A specific record named by its id.
     re.compile(r"\btask\s*#?\s*\d{2,}", re.IGNORECASE),
-    re.compile(r"\bتاسك\s*(رقم\s*)?\d{2,}"),
+    # No word boundary before the noun: Arabic attaches the article to the word, so
+    # "التاسك رقم 2753" has no boundary where \b expects one and the pattern missed
+    # every question that used the definite article, which is most of them.
+    re.compile(r"(?:تاسك|مهمه)\s*(?:رقم\s*)?\d{2,}"),
     # A field of a task, asked directly.
     re.compile(
         r"\b(what|which)\s+is\s+the\s+(title|name|status|state|owner|creator|"
