@@ -183,11 +183,20 @@ def test_a_search_question_takes_the_retrieval_path(
 
 
 @pytest.mark.integration
-def test_a_counting_question_falls_back_to_search_when_no_database_is_configured(
+def test_a_counting_question_with_no_database_is_not_answered_from_prose(
     indexed_collection, qdrant_client, monkeypatch, user_a
 ):
-    """Without a database the counting path cannot run. The log must record that
-    search ran, not counting, or a wrong answer is debugged against the wrong path."""
+    """This asserted the opposite, and the opposite was wrong.
+
+    It required the question to fall back to search, on the reasoning that a worse
+    answer beats no answer. That holds when the database is there and one query
+    failed. It does not hold when there is no database: search then reported that the
+    records do not contain the number, which is a finding about records the system
+    never reached, and it reads exactly like a real answer.
+
+    The log still has to say which path ran, which was the other half of the original
+    point and is why this test existed.
+    """
     from src.generate import answer as answer_module
 
     monkeypatch.setattr(answer_module.llm, "generate", lambda *a, **kw: "no figure available")
@@ -203,8 +212,35 @@ def test_a_counting_question_falls_back_to_search_when_no_database_is_configured
         write_log=False,
     )
 
+    assert result.route == "failed"
+    assert result.log.route == "failed"
+    assert "database is not available" in result.answer
+    lowered = result.answer.lower()
+    for claim in ("do not contain", "nothing in the tasks", "no figure available"):
+        assert claim not in lowered
+
+
+@pytest.mark.integration
+def test_a_search_question_with_no_database_still_works(
+    indexed_collection, qdrant_client, monkeypatch, user_a
+):
+    """The database is not needed to read records, so its absence must not block this."""
+    from src.generate import answer as answer_module
+
+    monkeypatch.setattr(answer_module.llm, "generate", lambda *a, **kw: "an answer from records")
+    monkeypatch.setattr(answer_module.llm, "generate_json", lambda *a, **kw: {"supported": True})
+
+    result = pipeline.ask(
+        "What was decided about the contract?",
+        user_a,
+        engine=None,
+        qdrant=qdrant_client,
+        use_model_router=False,
+        collection_name=indexed_collection,
+        write_log=False,
+    )
+
     assert result.route == "search"
-    assert result.log.route == "search"
 
 
 @pytest.mark.integration
