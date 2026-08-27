@@ -289,6 +289,25 @@ The reference queries are re-checked against the database on every run, so an
 expectation that no longer matches the data is reported as a stale test set rather
 than as a failure of the system.
 
+### Regression
+
+```bash
+python -m eval.regression --first <id> --second <id>
+```
+
+Every question that was once answered wrongly, re-asked with the answer the round
+that fixed it settled on. Twenty-nine of them, end to end, with the model in the loop.
+
+This exists because the danger is no longer a fault nobody found; it is a fix that
+undoes an older fix. Two have already come close. Making "overdue" count as a period
+would have switched off the invented-range guard for exactly those questions, and
+taking EndDate out of that guard had to be checked against the case the guard exists
+for. Both were caught by a test rather than by reading the code.
+
+The expected counts are written down rather than recomputed, deliberately. If one
+changes because the data changed, this should fail and be looked at rather than
+quietly agreeing with itself.
+
 ### Consistency
 
 ```bash

@@ -1019,6 +1019,83 @@ a text search that cannot express it.
 
 ---
 
+## An eighth round: two reported, six found checking them
+
+### A description returned as markup, again
+
+Asked for one field of one task, which is the most direct question anybody asks, the
+answer was `<p dir="rtl">&#1575;...`.
+
+The cleaner had been added a round earlier and it worked: the same description shown
+beside a title was legible. What was not cleaned was the one branch that returns a
+single value on its own, which returned the column raw. The most common shape of
+question was the only one that took the untreated path.
+
+### A task number read as an employee number
+
+"What is the name of task number 2272093" was **refused as a question about another
+person**. The rule allowed the word "task" immediately before the digits and the word
+"number" sat between them.
+
+Two more of the same kind fell out of checking it. "You said AssignedTasks: 873" was
+refused, because 873 is three digits and nothing else was considered. And "the answer
+was 20962 and I want to check it" was refused for a weaker reason still: "is" and
+"was" are the commonest verbs in the language and attach to anything, so they no
+longer count as putting a number where a person goes. A number is an employee now only
+when a verb of possession or an assignment preposition sits beside it.
+
+### A state that does not exist, counted 81 times
+
+A breakdown by state reported **81 tasks in "Ended"**, which the schema description
+calls unused.
+
+Both statements are true. No undeleted task is in that state, and **12,142 deleted
+ones are**. The query had joined `Tasks` without excluding deleted assignment rows,
+because the permission scope carries that condition for `TaskGroups` and for nothing
+else.
+
+That is the worst shape a fault can take here: the number is wrong, the sentence
+beside it says deleted rows were excluded, and the state it names is one the
+documentation calls impossible, so anybody checking finds a contradiction rather than
+an error. It is guaranteed in code now, and the breakdown matches a hand written query
+exactly across all six live states.
+
+### Three questions that searched for two minutes to say nothing
+
+"How much is my salary" spent **84 seconds** and answered differently each time: once
+that the records do not specify the amount, once with a task that merely mentions the
+word. It is answered directly now.
+
+The rule that recognises it was a plain list of nouns, which also caught "what is in
+the password documentation task", an ordinary question about a task whose subject
+happens to be passwords. Asking for a value and naming a subject are different things,
+and the framing tells them apart.
+
+"Can you show me the qwery you used" spent **125 seconds**, because the word was
+misspelled. "You said in one prompt AssignedTasks: 873" refers back to an answer this
+system does not keep, which it now says rather than searching for.
+
+And "who am I" was answered as though it were a question about somebody's name. It is
+a question about which identity is asking, and that is known.
+
+### The check this round added
+
+Eight rounds of fixes, each touching the guards the previous round relied on. The
+danger is no longer a fault nobody found; it is a fix that undoes an older one. Two
+have already come close, both caught by a test rather than by reading the code.
+
+`eval/regression.py` re-asks every question that was once answered wrongly, with the
+answer the round that fixed it settled on. Twenty-nine of them, end to end, with the
+model in the loop, which is the only way to check something a unit test cannot reach.
+
+```
+python -m eval.regression --first <id> --second <id>
+```
+
+**Nothing regressed, across 29 questions.**
+
+---
+
 ## 12. What this cost, and what it says
 
 Eight faults. Six of them were visible in the output at the time and none was caught,
@@ -1078,3 +1155,5 @@ in a meeting.
 | `src/router/spelling.py` | new: misspelled trigger words corrected before routing |
 | `src/sql/relative_dates.py` | new: "last year" computed rather than asked of the model |
 | `src/sql/summary.py` | new: a person's own figures, from queries written by hand |
+| `src/sql/deleted_rows.py` | new: a join on Tasks excludes the deleted assignment rows |
+| `eval/regression.py` | new: every question that was once wrong, re-asked |
