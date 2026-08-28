@@ -84,6 +84,13 @@ CASES: list[tuple[str, str, object]] = [
     # duration is not a column, and sorting by start date answers "which is oldest":
     # asked which task took longest, it returned the first task the person ever had
     ("A", "which of my tasks took the longest", "LONGEST_TASK"),
+    # asking about yourself by number was refused, with a message saying the query
+    # decides whose work to count from somebody who is not the person asking
+    ("A", "how many tasks user {self} has completed", 155),
+    # an unrequested state condition made "my last task" mean "my last completed task"
+    ("A", "what was my last task title", "NOT_COMPLETED_ONLY"),
+    # the same question in two languages gave 13,066 and 718
+    ("A", "عندي كام مهمه متأخره؟", 718),
 ]
 
 
@@ -99,6 +106,10 @@ def check(expected: object, answer: str, route: str) -> tuple[bool, object]:
         return clean, "markup" if not clean else "clean"
     if expected == "NOT_REFUSED":
         return route != "rejected", route
+    if expected == "NOT_COMPLETED_ONLY":
+        # The answer must not be scoped to completed work: the question named no state,
+        # and the last task somebody had may be one they never started.
+        return "Completed" not in answer, first[:40]
     if expected == "LONGEST_TASK":
         # The task with the largest EndDate minus StartDate for this identity, which
         # is 1,826 days. Sorting by StartDate returns their oldest task instead.
@@ -127,6 +138,7 @@ def main() -> None:
     for who, template, expected in CASES:
         user = identities[who]
         question = template.replace("{other}", identities["B" if who == "A" else "A"])
+        question = question.replace("{self}", user)
         started = time.monotonic()
         try:
             result = pipeline.ask(

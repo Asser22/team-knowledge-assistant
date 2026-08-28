@@ -99,8 +99,9 @@ def main() -> int:
     parser.add_argument("--database", default="data/taskedin.db")
     parser.add_argument(
         "--today",
-        default="2026-08-16",
-        help="Reference date, so that questions about relative time are reproducible",
+        default=date.today().isoformat(),
+        help="Reference date for relative time. Defaults to today; pass a fixed date "
+        "only when reproducing a recorded run",
     )
     args = parser.parse_args()
 

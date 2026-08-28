@@ -19,9 +19,15 @@ def engine(fixture_paths):
     return build_test_db(tasks_path=tasks_path)
 
 
-def run(engine, sql: str, user_id: str):
-    """Run a pre-written query through the same safety and scoping path as generated SQL."""
-    return counting.answer_counting_question(engine, "test question", user_id, generated_sql=sql)
+def run(engine, sql: str, user_id: str, question: str = "test question"):
+    """Run a pre-written query through the same safety and scoping path as generated SQL.
+
+    The question matters even when the SQL is supplied. The corrections read it to
+    decide whether each condition in the query was asked for, so a query about a state
+    handed over with a question that mentions none has its state condition removed, as
+    it should be. Tests that supply SQL should supply a question that matches it.
+    """
+    return counting.answer_counting_question(engine, question, user_id, generated_sql=sql)
 
 
 def test_a_count_executed_as_user_a_never_includes_records_belonging_only_to_user_b(
@@ -44,16 +50,14 @@ def test_a_count_executed_as_user_a_never_includes_records_belonging_only_to_use
 
 
 def test_counts_respect_permissions_with_additional_conditions(engine, user_a, user_b):
-    as_alice = run(
-        engine,
-        "SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups JOIN Tasks t ON t.TaskGroupId=TaskGroups.Id JOIN TaskStates s ON s.Id=t.TaskStateId WHERE s.Title='Completed'",
-        user_a,
+    completed = (
+        "SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups "
+        "JOIN Tasks t ON t.TaskGroupId=TaskGroups.Id "
+        "JOIN TaskStates s ON s.Id=t.TaskStateId WHERE s.Title='Completed'"
     )
-    as_bassem = run(
-        engine,
-        "SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups JOIN Tasks t ON t.TaskGroupId=TaskGroups.Id JOIN TaskStates s ON s.Id=t.TaskStateId WHERE s.Title='Completed'",
-        user_b,
-    )
+    asked = "how many tasks are completed"
+    as_alice = run(engine, completed, user_a, asked)
+    as_bassem = run(engine, completed, user_b, asked)
 
     assert as_alice.single_number == 5  # T-1001, 1002, 1004, 1006, 1009
     assert as_bassem.single_number == 4  # T-2001, 2004, 2006, 2009
@@ -126,8 +130,11 @@ def test_row_limit_is_applied_to_the_executed_query(engine, user_a):
 def test_criteria_are_reported_so_the_number_can_be_checked(engine, user_a):
     result = run(
         engine,
-        "SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups JOIN Tasks t ON t.TaskGroupId=TaskGroups.Id JOIN TaskStates s ON s.Id=t.TaskStateId WHERE s.Title='Completed'",
+        "SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups "
+        "JOIN Tasks t ON t.TaskGroupId=TaskGroups.Id "
+        "JOIN TaskStates s ON s.Id=t.TaskStateId WHERE s.Title='Completed'",
         user_a,
+        "how many tasks are completed",
     )
     assert result.succeeded
     assert "Completed" in result.criteria

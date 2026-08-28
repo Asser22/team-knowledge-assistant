@@ -102,3 +102,74 @@ def test_words_that_are_already_right_are_left_alone(question):
     for word in question.split():
         if word.isalpha() and len(word) >= 4:
             assert word in normalise_for_routing(question), f"{word!r} was rewritten"
+
+
+# ---------------------------------------- ordinary words a corrector must not touch
+
+# The correction is one edit on a short word, and short words collide. "Last" is one
+# letter from "list", and rewriting it turned "last month" into "list month", which
+# stopped every relative period being recognised: an over-eager speller broke more
+# than the typos it fixed.
+#
+# Every entry below is a word that appears in real questions and sits within the
+# tolerance of something in the vocabulary.
+
+MUST_SURVIVE = [
+    "last month",
+    "last year",
+    "what did I complete last year",
+    "the next task",
+    "the most tasks",
+    "the best one",
+    "how many days",
+    "what is the task name",
+    # These mean a person rather than a state, and rewriting them stopped a question
+    # about who somebody is being recognised as one.
+    "tell me the assignee names",
+    "who is the creator of this task",
+]
+
+
+@pytest.mark.parametrize("question", MUST_SURVIVE)
+def test_an_ordinary_word_is_never_rewritten_into_the_vocabulary(question):
+    assert normalise_for_routing(question) == question
+
+
+def test_the_longer_target_wins_a_tie():
+    """ "Taks" is a dropped letter from "tasks" more often than a stray one on "task"."""
+    assert "tasks" in normalise_for_routing("how mnay taks are asigned to me")
+
+
+# ------------------------------------------- one normaliser, used by every matcher
+
+# The correction lived beside the router alone, so the router understood "compeleted"
+# and the guard deciding whether a state was asked for did not. The state condition
+# was stripped and 155 became 873. Every matcher now shares one normaliser, and this
+# asserts they agree rather than trusting that they do.
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "how many tasks i have compeleted",
+        "how mnay taks are asigned to me",
+        "how many tasks i have creaed",
+    ],
+)
+def test_every_matcher_sees_the_same_corrected_question(question):
+    from src.sql.date_filter import names_a_period
+    from src.sql.question_scope import names_another_person
+    from src.sql.state_filter import names_a_state
+
+    corrected = normalise_for_routing(question)
+    assert corrected != question, "the question under test has to contain a typo"
+
+    # Each of these matches against the normalised form, so each must reach the same
+    # verdict on the misspelled question as on the corrected one.
+    assert names_a_state(question) == names_a_state(corrected)
+    assert names_a_period(question) == names_a_period(corrected)
+    assert names_another_person(question, "901") == names_another_person(corrected, "901")
+    for column in ("AssigneeId", "TaskGroupCreatorId"):
+        assert identity_filter._requested(question, column) == identity_filter._requested(
+            corrected, column
+        )

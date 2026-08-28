@@ -328,3 +328,75 @@ def test_a_missed_deadline_is_owed_work(question):
     13,075, most of them belonging to other people.
     """
     assert identity_filter._requested(question, "AssigneeId")
+
+
+# ------------------------------------------ the asker's own number, written out
+
+# Asked "how many tasks user 4352 has completed" by employee 4352, the model wrote
+# `AssigneeId = 4352`. The safety rule refuses any literal in an identity column, so
+# the question was refused with a message saying the query decides whose work to count
+# from somebody who is not the person asking. It was the person asking.
+
+
+def test_your_own_number_becomes_the_parameter():
+    sql = "SELECT COUNT(*) FROM Tasks t WHERE t.AssigneeId = 901"
+    rewritten, note = identity_filter.substitute_own_identifier(sql, "901")
+    assert "t.AssigneeId = :permitted_user_id" in rewritten
+    assert "901" not in rewritten
+    assert note is not None
+
+
+def test_somebody_else_s_number_is_left_for_the_safety_check():
+    sql = "SELECT COUNT(*) FROM Tasks t WHERE t.AssigneeId = 902"
+    assert identity_filter.substitute_own_identifier(sql, "901") == (sql, None)
+
+
+def test_a_longer_number_beginning_with_yours_is_not_yours():
+    sql = "SELECT COUNT(*) FROM Tasks t WHERE t.AssigneeId = 9017"
+    assert identity_filter.substitute_own_identifier(sql, "901") == (sql, None)
+
+
+def test_the_creator_column_is_covered_too():
+    sql = "SELECT COUNT(*) FROM TaskGroups WHERE TaskGroupCreatorId = 901"
+    rewritten, _ = identity_filter.substitute_own_identifier(sql, "901")
+    assert "TaskGroupCreatorId = :permitted_user_id" in rewritten
+
+
+def test_a_query_already_using_the_parameter_is_unchanged():
+    sql = "SELECT COUNT(*) FROM Tasks t WHERE t.AssigneeId = :permitted_user_id"
+    assert identity_filter.substitute_own_identifier(sql, "901") == (sql, None)
+
+
+def test_substitution_happens_after_removal_not_before():
+    """Order, asserted rather than left to a comment.
+
+    Running the substitution first turned the literal into the bind parameter, which
+    the removal step then stripped because "user 4352 has completed" does not read as
+    naming a role. The answer became every completed task the person could see.
+    """
+    sql = (
+        "SELECT COUNT(*) FROM TaskGroups JOIN Tasks t ON t.TaskGroupId = TaskGroups.Id "
+        "JOIN TaskStates s ON s.Id = t.TaskStateId "
+        "WHERE t.AssigneeId = 901 AND s.Title = 'Completed'"
+    )
+    question = "how many tasks user 901 has completed"
+
+    after_removal, _ = identity_filter.drop_unrequested_identity_filter(sql, question)
+    assert "t.AssigneeId = 901" in after_removal, "a literal must be invisible to the removal"
+
+    final, _ = identity_filter.substitute_own_identifier(after_removal, "901")
+    assert "t.AssigneeId = :permitted_user_id" in final
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "عندي كام مهمه متأخره؟",
+        "عندي كام تاسك متاخره",
+        "متاخر عليا كام تاسك",
+        "how many of my tasks are overdue",
+    ],
+)
+def test_overdue_names_the_assignee_role_in_both_languages(question):
+    """ "عندي كام مهمه متأخره" answered 13,066 where the English phrasing answered 718."""
+    assert identity_filter._requested(question, "AssigneeId")

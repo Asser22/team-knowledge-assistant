@@ -124,6 +124,13 @@ _ASSIGNEE_PATTERN = re.compile(
     r"|\bmy\b[^?]{0,20}\b(?:overdue|late|missed|expired)\b"
     r"|\b(?:overdue|late|missed)\b[^?]{0,12}\b(?:for|on)\s+me\b"
     r"|\bam\s+i\s+late\b"
+    # The same in Arabic. "عندي كام مهمه متأخره" answered 13,066 where the English
+    # "how many of my tasks are overdue" answered 718, because only the English
+    # phrasing was written down. The same question in two languages must not give
+    # two answers.
+    r"|عندي[^؟]{0,24}متاخر"
+    r"|متاخر[^؟]{0,16}(?:عليا|ليا)"
+    r"|عليا[^؟]{0,16}متاخر"
     r"|عليا|مطلوب\s+مني|لازم\s+اعمل"
     r"|خلصت|انهيت|انهيت|قفلت|سلمت",
     re.IGNORECASE | re.UNICODE,
@@ -298,5 +305,50 @@ def add_requested_identity_filter(sql: str, question: str) -> tuple[str, str | N
     note = (
         "added the assignee condition, which the question asked for and the query did "
         "not carry: without it the count covers everyone's work, not the person's own"
+    )
+    return rewritten, note
+
+
+# The asker's own number, written out rather than left as the parameter.
+#
+# Asked "how many tasks user 4352 has completed" by employee 4352, the model wrote
+# `AssigneeId = 4352`. The safety rule refuses any literal in an identity column, so
+# the question was refused with a message saying the query decides whose work to count
+# from somebody who is not the person asking. It was the person asking.
+#
+# Rewriting it to the bind parameter changes nothing about which rows the query
+# returns, since the parameter is filled with that same number, and it lets the safety
+# rule keep its simple shape: a literal identity is always refused, because by the time
+# it is checked there are none left that belong to the asker.
+_OWN_IDENTIFIER = (
+    r"(?:(?P<table>[A-Za-z_][A-Za-z0-9_]*)\s*\.\s*)?"
+    r"(?P<column>AssigneeId|TaskGroupCreatorId|ReporterId)\s*=\s*{user}(?![0-9])"
+)
+
+
+def substitute_own_identifier(sql: str, user_id: str) -> tuple[str, str | None]:
+    """Replace the asker's own number in an identity column with the bind parameter.
+
+    Returns the query and, when it changed, a note for the request log. Only an exact
+    match on the asker's own identifier is touched; every other literal is left for the
+    safety check to refuse.
+    """
+    if not str(user_id).isdigit():
+        return sql, None
+
+    pattern = re.compile(_OWN_IDENTIFIER.format(user=re.escape(str(user_id))), re.IGNORECASE)
+
+    def replace(match: re.Match[str]) -> str:
+        table = match.group("table")
+        name = f"{table}.{match.group('column')}" if table else match.group("column")
+        return f"{name} = :permitted_user_id"
+
+    rewritten, count = pattern.subn(replace, sql)
+    if not count:
+        return sql, None
+
+    note = (
+        f"replaced your own employee number, written out as {user_id}, with the "
+        "parameter our code fills in. The query is unchanged in what it returns"
     )
     return rewritten, note

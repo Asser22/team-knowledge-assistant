@@ -1203,6 +1203,89 @@ above rather than lumping them together as noise.
 
 ---
 
+## A tenth round: a stale date, and three questions answering narrower ones
+
+### The demonstration tool was eleven days behind
+
+`scripts/ask.py` had a reference date written into it, `2026-08-16`, from the day it
+was built. `scripts/db.py` uses the real date. So the two terminals in a demonstration,
+the one asking questions and the one proving the answers, **disagreed with each other**
+on every question about a period: overdue, last month, this year.
+
+Asked "عندي كام مهمه متأخره", the assistant answered against 16 August and the
+verification tool would have answered against 27 August. Nothing about either output
+said which date it used, beyond a line in the criteria that nobody compares between
+terminals.
+
+Both use today now, with the fixed date left as an option for reproducing a recorded
+evaluation.
+
+### Asking about yourself was refused
+
+Employee 4352 asked "how many tasks user 4352 has completed" and was told the system
+only answers about their own work. It was their own work.
+
+The model had written the number out rather than using the parameter, and the safety
+rule refuses every literal in an identity column, which is right: that rule is what
+stops a query slicing by a colleague. It just had no notion of the asker's own number
+being written down.
+
+Their own number is now turned back into the parameter before the safety check, which
+changes nothing about which rows the query returns and lets the safety rule keep its
+simple shape. **The order among the identity steps had to be settled to make that
+work**: running the substitution first turned the literal into the parameter, which the
+step that removes unrequested conditions then stripped, because "user 4352 has
+completed" does not read as naming a role. The answer became 7,890 rather than 155.
+Left until after that removal, the literal is invisible to it and survives.
+
+### "My last task" meant "my last completed task"
+
+Asked "what was my last task title", the model added `s.Title = 'Completed'` and
+returned the last task the person **finished**. Their last task might be one they have
+not started, and the answer looked exactly as confident either way.
+
+This is the third of the same family, after the invented identity condition and the
+invented date range: the model narrows a question and answers the narrower one. The
+schema description already carried the rule and the model broke it anyway, which is
+what every guard in that directory records. A state condition is now removed when the
+question named no state.
+
+### The same question in two languages, two answers
+
+"عندي كام مهمه متأخره" answered **13,066**. "How many of my tasks are overdue"
+answered **718**. Only the English phrasing had been written into the rule that
+recognises owed work.
+
+### One normaliser, not two
+
+Fixing the state guard broke two things at once, and the regression suite caught both
+within a minute of each other. That is the round's real lesson, so it is worth setting
+out.
+
+**First:** "how many tasks do I have to do" went from 718 to 873. Obligation names a
+state without naming a state name, so the not-completed condition was stripped as
+unrequested.
+
+**Second, and more instructive:** "how many tasks i have compeleted" went from 155 to
+873. The typo correction lived beside the router, so the router understood the
+misspelling and the new state guard did not. Two normalisers, one question, two
+different readings of it.
+
+That correction now lives in the single normaliser every matcher uses. Which promptly
+exposed a third fault: the corrector rewrote **"last" into "list"**, one edit between
+two ordinary words, and "last month" became "list month" so no relative period was
+recognised at all. An over-eager speller broke more than the typos it fixed.
+
+Short words collide and long ones do not, so a list of ordinary words that sit within
+tolerance of the vocabulary is now left alone, and a tie prefers the longer target
+because a dropped letter is commoner than a stray one. Sixteen tests hold that line,
+including one asserting that every matcher reaches the same verdict on a misspelled
+question as on its corrected form.
+
+**Nothing regressed across the 33 questions, and these are now 36.**
+
+---
+
 ## 12. What this cost, and what it says
 
 Eight faults. Six of them were visible in the output at the time and none was caught,
@@ -1266,3 +1349,6 @@ in a meeting.
 | `eval/regression.py` | new: every question that was once wrong, re-asked |
 | `src/router/spelling.py` | edit-distance correction of the words that change behaviour |
 | `scripts/db.py` | rows rendered as readable text, not raw dictionaries |
+| `src/sql/state_filter.py` | new: a state condition the question did not ask for is removed |
+| `src/router/question_text.py` | the one normaliser every matcher uses, typos included |
+| `scripts/ask.py` | the reference date is today, not the day the file was written |

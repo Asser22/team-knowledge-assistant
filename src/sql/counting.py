@@ -27,6 +27,7 @@ from src.sql import (
     safety,
     schema_description,
     scope,
+    state_filter,
     timeout,
     unnecessary_join,
 )
@@ -95,21 +96,33 @@ def generate_sql(question: str, today: date | None = None) -> str:
 # be a list rather than seven near identical blocks, and what makes the order visible
 # in one place rather than spread down a function.
 _CORRECTIONS = (
-    # Identity, both directions. The model adds a restriction the question did not ask
-    # for, which narrows a scope our code already applies; and it leaves out one the
-    # question did ask for, which is the larger error of the two.
-    lambda sql, question, today: identity_filter.drop_unrequested_identity_filter(sql, question),
-    lambda sql, question, today: identity_filter.add_requested_identity_filter(sql, question),
+    # Identity, three ways, and the order among them matters.
+    #
+    # A restriction the question did not ask for is removed first, then one it did ask
+    # for is added, then the asker's own number written out is turned back into the
+    # parameter. That last step is deliberately last. Running it first turned
+    # "how many tasks user 4352 has completed", asked by 4352, into a query holding the
+    # bind parameter, which the removal step then stripped because the phrase does not
+    # read as naming a role: the answer became 7,890 rather than 155. Left until after
+    # the removal, the literal is invisible to it and survives.
+    lambda sql, question, today, user: identity_filter.drop_unrequested_identity_filter(
+        sql, question
+    ),
+    lambda sql, question, today, user: identity_filter.add_requested_identity_filter(sql, question),
+    lambda sql, question, today, user: identity_filter.substitute_own_identifier(sql, user),
+    # State. A question naming no state that comes back restricted to one answers
+    # something narrower: "what was my last task" became "my last completed task".
+    lambda sql, question, today, user: state_filter.drop_unrequested_state_filter(sql, question),
     # Time. Remove a range nobody asked for before correcting one that was asked for,
     # so the correction is never applied to a range that should not exist.
-    lambda sql, question, today: date_filter.drop_unrequested_date_filter(sql, question),
-    lambda sql, question, today: relative_dates.correct_relative_range(sql, question, today),
+    lambda sql, question, today, user: date_filter.drop_unrequested_date_filter(sql, question),
+    lambda sql, question, today, user: relative_dates.correct_relative_range(sql, question, today),
     # Shape, once the conditions are settled. An inner join on Tasks that the question
     # needs nothing from drops task groups; a listing join repeats them; and a join
     # without its own deleted-row test counts assignments that no longer exist.
-    lambda sql, question, today: unnecessary_join.widen_unnecessary_join(sql),
-    lambda sql, question, today: duplicate_rows.deduplicate_rows(sql),
-    lambda sql, question, today: deleted_rows.exclude_deleted_task_rows(sql),
+    lambda sql, question, today, user: unnecessary_join.widen_unnecessary_join(sql),
+    lambda sql, question, today, user: duplicate_rows.deduplicate_rows(sql),
+    lambda sql, question, today, user: deleted_rows.exclude_deleted_task_rows(sql),
 )
 
 
@@ -143,7 +156,7 @@ def answer_counting_question(
     sql = generated_sql if generated_sql is not None else generate_sql(question, today)
     result = CountingResult(sql_generated=sql)
 
-    # Seven corrections, in this order, each one a fault the model commits reliably
+    # Nine corrections, in this order, each one a fault the model commits reliably
     # enough that a prompt cannot be trusted with it. Every one either widens the query
     # or narrows it inside the permission scope, and the scope is added afterwards
     # regardless, so none of them can reach a row the person may not see. A botched
@@ -156,7 +169,7 @@ def answer_counting_question(
     # applied to a range that should not be there at all. Shape comes last, once the
     # conditions are final.
     for correct in _CORRECTIONS:
-        sql, note = correct(sql, question, today or date.today())
+        sql, note = correct(sql, question, today or date.today(), user_id)
         if note:
             result.notes.append(note)
 
