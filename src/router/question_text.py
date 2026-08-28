@@ -50,6 +50,15 @@ _VOCABULARY = frozenset(
         "assigned",
         "assign",
         "deleted",
+        # The bare imperative forms as well as the participles. Without "delete" here it
+        # was one edit from "deleted" and got corrected into it, so "can you delete this
+        # task" stopped matching the rule that recognises a request to act.
+        "delete",
+        "close",
+        "assign",
+        "remove",
+        "cancel",
+        "update",
         "overdue",
         "cancelled",
         "rejected",

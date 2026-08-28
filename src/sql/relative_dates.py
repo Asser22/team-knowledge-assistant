@@ -77,11 +77,26 @@ _PERIODS: tuple[tuple[re.Pattern[str], object], ...] = tuple(
 
 # A comparison between a date column and a literal, which is the shape the schema
 # description asks for and the shape the model writes.
+# A date column compared against something. The right-hand side is deliberately wider
+# than a literal.
+#
+# The prompt forbids CURRENT_DATE and the schema asks for literals, and the model
+# writes `date('now', 'start of year')` anyway. Worse, it invents modifiers: "start of
+# next year" is not one SQLite has, so that expression is NULL, every comparison
+# against it is NULL, and the count came back as 0 for a question whose answer is
+# 3,637. A zero from a malformed date is indistinguishable from a zero that is true.
 _DATE_BOUND = re.compile(
     r"(?P<column>(?:[A-Za-z_][A-Za-z0-9_]*\s*\.\s*)?(?:StartDate|EndDate|TaskStateDate))"
-    r"\s*(?P<operator>>=|<=|>|<)\s*'(?P<value>[^']*)'",
+    r"\s*(?P<operator>>=|<=|>|<)\s*"
+    r"(?P<value>'[^']*'|date\s*\([^()]*(?:\([^()]*\))?[^()]*\)|datetime\s*\([^()]*\)"
+    r"|CURRENT_DATE|CURRENT_TIMESTAMP)",
     re.IGNORECASE,
 )
+
+# Whether the right-hand side is computed by the database rather than written down.
+# These are always wrong here: the reference date a question is asked against is not
+# always the machine's clock, and an invented modifier fails silently.
+_COMPUTED_DATE = re.compile(r"^\s*(?:date\s*\(|datetime\s*\(|CURRENT_)", re.IGNORECASE)
 
 
 def resolve(question: str, today: date) -> tuple[date, date] | None:
@@ -102,7 +117,12 @@ def correct_relative_range(sql: str, question: str, today: date) -> tuple[str, s
     """
     wanted = resolve(question, today)
     if wanted is None:
-        return sql, None
+        # No relative period named, so there is no range to impose. A date the database
+        # computes still has to go: it reads the machine's clock, which is not the
+        # reference date the question is being asked against, and an invented modifier
+        # such as "start of next year" is NULL rather than an error. Each one becomes
+        # the reference date, which is what "now" was meant to be.
+        return _replace_computed_dates(sql, today)
     if not _DATE_BOUND.search(sql):
         return sql, None
 
@@ -118,7 +138,7 @@ def correct_relative_range(sql: str, question: str, today: date) -> tuple[str, s
         boundary = ">=" if operator in (">=", ">") else "<"
         written = f"{match.group('column')} {boundary} '{value.isoformat()}'"
         if written != match.group(0):
-            replaced.append(match.group("value"))
+            replaced.append(match.group("value").strip("'"))
         return written
 
     rewritten = _DATE_BOUND.sub(rewrite, sql)
@@ -128,5 +148,27 @@ def correct_relative_range(sql: str, question: str, today: date) -> tuple[str, s
     note = (
         f"corrected the date range to {start.isoformat()} up to {end.isoformat()}, "
         f"which is what the question's period means relative to {today.isoformat()}"
+    )
+    return rewritten, note
+
+
+def _replace_computed_dates(sql: str, today: date) -> tuple[str, str | None]:
+    """Turn every database-computed date bound into the reference date."""
+    replaced: list[str] = []
+
+    def rewrite(match: re.Match[str]) -> str:
+        if not _COMPUTED_DATE.match(match.group("value")):
+            return match.group(0)
+        replaced.append(" ".join(match.group("value").split()))
+        return f"{match.group('column')} {match.group('operator')} '{today.isoformat()}'"
+
+    rewritten = _DATE_BOUND.sub(rewrite, sql)
+    if not replaced:
+        return sql, None
+
+    note = (
+        "replaced " + "; ".join(replaced) + f" with {today.isoformat()}, the date this "
+        "question is being asked against. A date the database computes reads the "
+        "machine's clock, and an invented modifier is null rather than an error"
     )
     return rewritten, note

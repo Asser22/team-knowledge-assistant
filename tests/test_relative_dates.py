@@ -96,3 +96,52 @@ def test_an_explicit_year_is_left_alone():
 def test_a_query_with_no_dates_is_left_alone():
     sql = "SELECT COUNT(*) FROM TaskGroups g WHERE g.IsDeleted = 0"
     assert correct_relative_range(sql, "what did I complete last year", TODAY) == (sql, None)
+
+
+# ------------------------------------------------ dates the database computes
+
+# The prompt forbids CURRENT_DATE and the schema asks for literals. The model wrote
+# `date('now', 'start of year')` anyway, and worse, invented a modifier: "start of next
+# year" is not one SQLite has, so the expression is NULL, every comparison against it
+# is NULL, and "how many tasks started this year" came back as 0 where the answer is
+# 3,637. A zero from a malformed date is indistinguishable from a zero that is true.
+
+COMPUTED = (
+    "SELECT COUNT(*) FROM TaskGroups WHERE "
+    "TaskGroups.StartDate >= date('now', 'start of year') AND "
+    "TaskGroups.StartDate < date('now', 'start of next year')"
+)
+
+
+def test_a_computed_range_is_replaced_when_the_question_names_a_period():
+    rewritten, note = correct_relative_range(COMPUTED, "how many tasks started this year", TODAY)
+    assert "date(" not in rewritten
+    assert "'2026-01-01'" in rewritten
+    assert "'2027-01-01'" in rewritten
+    assert note is not None
+
+
+def test_a_computed_date_is_replaced_even_with_no_period_named():
+    """It reads the machine's clock, which is not the date the question is asked against."""
+    sql = "SELECT COUNT(*) FROM TaskGroups WHERE TaskGroups.EndDate < date('now')"
+    rewritten, note = correct_relative_range(sql, "how many of my tasks are overdue", TODAY)
+    assert "date(" not in rewritten
+    assert "'2026-08-26'" in rewritten
+    assert note is not None
+
+
+@pytest.mark.parametrize(
+    "expression", ["CURRENT_DATE", "CURRENT_TIMESTAMP", "datetime('now')", "date('now', '-1 day')"]
+)
+def test_every_form_of_computed_date_is_caught(expression):
+    sql = f"SELECT COUNT(*) FROM TaskGroups WHERE TaskGroups.EndDate < {expression}"
+    rewritten, note = correct_relative_range(sql, "what is overdue", TODAY)
+    assert note is not None
+    assert "CURRENT" not in rewritten.upper()
+    assert "date(" not in rewritten.lower()
+
+
+def test_a_literal_date_with_no_period_named_is_left_alone():
+    """Only computed dates are touched here; an invented literal range is the other guard."""
+    sql = "SELECT COUNT(*) FROM TaskGroups WHERE TaskGroups.StartDate >= '2019-01-01'"
+    assert correct_relative_range(sql, "how many tasks are assigned to me", TODAY) == (sql, None)

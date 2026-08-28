@@ -28,6 +28,7 @@ from src.sql import (
     schema_description,
     scope,
     state_filter,
+    state_names,
     timeout,
     unnecessary_join,
 )
@@ -110,8 +111,11 @@ _CORRECTIONS = (
     ),
     lambda sql, question, today, user: identity_filter.add_requested_identity_filter(sql, question),
     lambda sql, question, today, user: identity_filter.substitute_own_identifier(sql, user),
-    # State. A question naming no state that comes back restricted to one answers
+    # State. First the spelling, because SQLite compares strings case sensitively and
+    # 'Waiting for Approve' matches nothing at all, then whether the condition was
+    # asked for. A question naming no state that comes back restricted to one answers
     # something narrower: "what was my last task" became "my last completed task".
+    lambda sql, question, today, user: state_names.correct_state_names(sql),
     lambda sql, question, today, user: state_filter.drop_unrequested_state_filter(sql, question),
     # Time. Remove a range nobody asked for before correcting one that was asked for,
     # so the correction is never applied to a range that should not exist.
@@ -156,7 +160,7 @@ def answer_counting_question(
     sql = generated_sql if generated_sql is not None else generate_sql(question, today)
     result = CountingResult(sql_generated=sql)
 
-    # Nine corrections, in this order, each one a fault the model commits reliably
+    # Ten corrections, in this order, each one a fault the model commits reliably
     # enough that a prompt cannot be trusted with it. Every one either widens the query
     # or narrows it inside the permission scope, and the scope is added afterwards
     # regardless, so none of them can reach a row the person may not see. A botched

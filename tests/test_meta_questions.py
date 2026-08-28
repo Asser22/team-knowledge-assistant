@@ -134,3 +134,49 @@ def test_a_bare_follow_up_asks_for_the_whole_question(question):
 @pytest.mark.parametrize("question", WHOLE)
 def test_a_question_that_stands_on_its_own_is_not_caught(question):
     assert answer_for(question) is None
+
+
+# --------------------------------- a question about a task, not an instruction
+
+# The action rule matched any of its verbs near the word "task" and nothing else, so
+# "when did task 2753 start and when is it due" and "did I create more tasks in 2020
+# or 2021" were both answered with "this system reads, it cannot change anything". A
+# question about a start date is not a request to start something.
+
+QUESTIONS_WITH_ACTION_VERBS = [
+    "when did task 2753 start and when is it due",
+    "did i create more tasks in 2020 or 2021",
+    "how many tasks did i create",
+    "what tasks did i close last week",
+    "which tasks were assigned to me",
+    "can you tell me how many tasks i closed",
+    "could you show me my completed tasks",
+    "list the tasks i completed",
+    "i want to know when task 12 started",
+    "كام تاسك عملتها",
+    "امتى بدأ التاسك ده",
+]
+
+# The same verbs, actually meant as instructions. A polite opening does not make one
+# a question: "can you delete this task" is a request.
+STILL_INSTRUCTIONS = [
+    "close task 2753 for me",
+    "can you delete this task",
+    "could you close task 2753",
+    "please close task 2753",
+    "create a new task",
+    "assign this task to someone else",
+    "اقفل التاسك ده",
+]
+
+
+@pytest.mark.parametrize("question", QUESTIONS_WITH_ACTION_VERBS)
+def test_a_question_containing_an_action_verb_is_still_a_question(question):
+    assert answer_for(question) is None
+
+
+@pytest.mark.parametrize("question", STILL_INSTRUCTIONS)
+def test_an_instruction_is_still_an_instruction(question):
+    answer = answer_for(question)
+    assert answer is not None
+    assert "cannot change anything" in answer

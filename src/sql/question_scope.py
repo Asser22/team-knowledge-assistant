@@ -154,7 +154,10 @@ _ABSENT_SUBJECT = re.compile(
 # Deleted work, and the names of people. Neither can be answered, for different
 # reasons, and both produced a confident answer instead of a refusal.
 _DELETED_WORK = re.compile(
-    r"\b(?:deleted|removed|erased|discarded)\s+(?:tasks?|work|items?)\b"
+    # Both the participle and the bare verb. "Remove" is protected from correction now
+    # that it is an imperative the action rule needs, so "list the removed tasks" is no
+    # longer rewritten into the participle before this pattern sees it.
+    r"\b(?:deleted|delete|removed|remove|erased|discarded)\s+(?:tasks?|work|items?)\b"
     r"|\btasks?\s+(?:i|we)\s+(?:have\s+)?(?:deleted|removed)\b"
     r"|\b(?:i|we)\s+(?:have\s+)?deleted\b"
     r"|التاسكات\s+المحذوفه|محذوف|مسحت|مسحتها|امسح",

@@ -146,6 +146,15 @@ Rules that matter for counting:
   is a different question: asked which task took the longest, that returned the first
   task the person ever had.
 
+  A STATE NAME IS A STATE NAME. "In progress" is a state called 'In Progress', not a
+  shorthand for anything unfinished. Asked how many tasks are in progress, the model
+  wrote `s.Title <> 'Completed'` and answered 13,075 where the answer is 3. If a
+  question names one of the states, compare against that name.
+
+  Spell them exactly as they appear above. String comparison is case sensitive, so
+  'Waiting for Approve' matches nothing at all: there is one task in that state and
+  the answer came back as zero, which reads as a fact.
+
   UNFINISHED MEANS ONE THING. Work that is not finished is TaskStates.Title <>
   'Completed', and nothing else. Do not also exclude Cancelled, or Rejected, or any
   other state, unless the question named it. Excluding a different set each time is
@@ -174,6 +183,22 @@ Rules that matter for counting:
 
   NO CLIENT. There is no client or customer column. A question about a particular
   client cannot be answered by a query and should not be attempted.
+
+  WHAT IS NOT HERE. Attachments and checklist items are in the database and are not in
+  the four tables above, so a query cannot reach them. Say the count is unavailable
+  rather than counting task groups instead: asked how many tasks have attachments, a
+  query counting task groups returned 20,962, which is every task the person can see
+  and has nothing to do with attachments.
+
+  Time estimates are the same. ExpectedTime and EstimatedTime exist as columns and are
+  set on about a quarter of rows, with no unit recorded anywhere, so a total or an
+  average over them is a number nobody can check. Do not use them. Duration between
+  two dates is different and is described above.
+
+  ONLY THE COLUMNS LISTED ABOVE. If answering needs a column that is not in this
+  description, the honest answer is that it cannot be answered from here. A query over
+  a column you were not told about produces a figure that looks exactly like every
+  other figure and cannot be verified against anything.
 """
 
 
@@ -218,6 +243,12 @@ SQL: SELECT TaskGroups.Id, TaskGroups.Title, CAST(JULIANDAY(TaskGroups.EndDate) 
 
 Question: ايه اكتر تاسك اخد وقت مني؟
 SQL: SELECT TaskGroups.Id, TaskGroups.Title, CAST(JULIANDAY(TaskGroups.EndDate) - JULIANDAY(TaskGroups.StartDate) AS INTEGER) AS Days FROM TaskGroups JOIN Tasks t ON t.TaskGroupId = TaskGroups.Id WHERE t.AssigneeId = :permitted_user_id AND (t.IsDeleted = 0 OR t.IsDeleted IS NULL) AND (TaskGroups.IsDeleted = 0 OR TaskGroups.IsDeleted IS NULL) ORDER BY Days DESC LIMIT 1
+
+Question: How many tasks are in progress?
+SQL: SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups JOIN Tasks t ON t.TaskGroupId = TaskGroups.Id JOIN TaskStates s ON s.Id = t.TaskStateId WHERE s.Title = 'In Progress' AND (t.IsDeleted = 0 OR t.IsDeleted IS NULL) AND (TaskGroups.IsDeleted = 0 OR TaskGroups.IsDeleted IS NULL)
+
+Question: How many tasks are waiting for approve?
+SQL: SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups JOIN Tasks t ON t.TaskGroupId = TaskGroups.Id JOIN TaskStates s ON s.Id = t.TaskStateId WHERE s.Title = 'Waiting for approve' AND (t.IsDeleted = 0 OR t.IsDeleted IS NULL) AND (TaskGroups.IsDeleted = 0 OR TaskGroups.IsDeleted IS NULL)
 
 Question: How many tasks do I have to do?
 SQL: SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups JOIN Tasks t ON t.TaskGroupId = TaskGroups.Id JOIN TaskStates s ON s.Id = t.TaskStateId WHERE t.AssigneeId = :permitted_user_id AND s.Title <> 'Completed' AND (t.IsDeleted = 0 OR t.IsDeleted IS NULL) AND (TaskGroups.IsDeleted = 0 OR TaskGroups.IsDeleted IS NULL)

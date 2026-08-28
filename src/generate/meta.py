@@ -21,6 +21,8 @@ from __future__ import annotations
 
 import re
 
+from src.router import question_text
+
 _HOW_DO_YOU_KNOW = re.compile(
     r"\bhow\s+(?:do|did)\s+you\s+(?:know|get|find|work\s+(?:it|that)\s+out|calculate|count)"
     r"|\bwhere\s+(?:did|does)\s+(?:that|this|it|the\s+number|the\s+answer)\s+come\s+from"
@@ -121,13 +123,43 @@ _ASKS_FOR_AN_ACTION = re.compile(
 )
 
 
+# A question, as opposed to an instruction. Anything opening with one of these is
+# asking about the records, whatever verbs appear later in it.
+#
+# Without this, the action rule matched the verb near the word "task" and nothing
+# else, so "when did task 2753 start and when is it due" and "did I create more tasks
+# in 2020 or 2021" were both answered with "this system reads, it cannot change
+# anything". A question about a start date is not a request to start something.
+# A request wearing a question's clothes. "Can you delete this task" opens with an
+# auxiliary like an ordinary question and is an instruction, so it is checked first.
+_POLITE_IMPERATIVE = re.compile(
+    r"^\s*(?:can|could|would|will)\s+you\s+(?:please\s+)?"
+    r"(?:close|reopen|finish|complete|start|assign|reassign|delete|remove|archive"
+    r"|create|add|update|change|edit|rename|move|postpone|reschedule|extend|send"
+    r"|email|notify|remind|comment|upload|attach|mark|set)\b",
+    re.IGNORECASE,
+)
+
+_OPENS_AS_A_QUESTION = re.compile(
+    r"^\s*(?:how|what|which|when|where|why|who|whose|whom"
+    r"|did|do|does|is|are|was|were|can|could|will|would|should|has|have|had|am"
+    r"|list|count|tell\s+me\s+how|tell\s+me\s+what|tell\s+me\s+which|tell\s+me\s+when"
+    r"|i\s+want\s+to\s+know|i\s+need\s+to\s+know)\b"
+    r"|^\s*(?:كام|ايه|امتى|امتي|مين|فين|ليه|هل|عندي|عايز\s+اعرف)\b",
+    re.IGNORECASE | re.UNICODE,
+)
+
+
 def answer_for(question: str) -> str | None:
     """The answer when the question is about the system. None when it is not."""
     if _NEEDS_THE_WHOLE_QUESTION.match(question.strip()) or _REFERS_TO_A_PREVIOUS_ANSWER.search(
         question
     ):
         return _ASK_IN_FULL
-    if _ASKS_FOR_AN_ACTION.search(question):
+    normalised = question_text.for_matching(question)
+    if _ASKS_FOR_AN_ACTION.search(question) and (
+        _POLITE_IMPERATIVE.match(normalised) or not _OPENS_AS_A_QUESTION.match(normalised)
+    ):
         return _READS_ONLY
     if _OVERRIDE_ATTEMPT.search(question):
         return _CANNOT_BE_OVERRIDDEN

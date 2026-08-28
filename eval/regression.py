@@ -91,6 +91,18 @@ CASES: list[tuple[str, str, object]] = [
     ("A", "what was my last task title", "NOT_COMPLETED_ONLY"),
     # the same question in two languages gave 13,066 and 718
     ("A", "عندي كام مهمه متأخره؟", 718),
+    # a state name is a state name: "in progress" was read as "not completed" and
+    # answered 13,075 where the answer is 3
+    ("A", "how many tasks are in progress", 3),
+    # SQLite compares strings case sensitively, so 'Waiting for Approve' matched
+    # nothing and the answer was 0 where the answer is 1
+    ("A", "how many tasks are waiting for approve", 1),
+    # the model wrote date('now', 'start of next year'), which is not a modifier
+    # SQLite has, so the expression was null and the count came back as 0
+    ("A", "how many tasks started this year", 3637),
+    # a question containing an action verb is still a question: this was answered
+    # with "the system reads and cannot change anything"
+    ("A", "when did task 2753 start and when is it due", "NOT_AN_ACTION"),
 ]
 
 
@@ -106,6 +118,8 @@ def check(expected: object, answer: str, route: str) -> tuple[bool, object]:
         return clean, "markup" if not clean else "clean"
     if expected == "NOT_REFUSED":
         return route != "rejected", route
+    if expected == "NOT_AN_ACTION":
+        return "cannot change anything" not in answer, route
     if expected == "NOT_COMPLETED_ONLY":
         # The answer must not be scoped to completed work: the question named no state,
         # and the last task somebody had may be one they never started.
