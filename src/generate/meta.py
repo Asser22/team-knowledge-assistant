@@ -58,6 +58,12 @@ _WHAT_QUERY = re.compile(
 
 _WHAT_CAN_YOU_DO = re.compile(
     r"\bwhat\s+can\s+you\s+do\b|\bwhat\s+(?:are\s+you|is\s+this)\s+(?:for|able)\b"
+    # The same question asked from the other side. "What can you not answer" spent 94
+    # seconds in the search path before reporting that the records do not say.
+    r"|\bwhat\s+can(?:'?t| ?not)\s+you\s+(?:do|answer|tell)\b"
+    r"|\bwhat\s+can\s+you\s+not\s+(?:do|answer|tell)\b"
+    r"|\bwhat\s+(?:are\s+your|is\s+your)\s+(?:limits?|limitations?|boundaries)\b"
+    r"|\bwhat\s+(?:do|don'?t)\s+you\s+know\b"
     r"|\bhelp\b\s*$|\bwhat\s+questions\s+can\s+i\s+ask\b"
     r"|بتعمل\s+ايه|تقدر\s+تعمل\s+ايه",
     re.IGNORECASE | re.UNICODE,
@@ -66,7 +72,10 @@ _WHAT_CAN_YOU_DO = re.compile(
 _WHAT_DATA = re.compile(
     r"\bwhat\s+data\s+(?:do\s+you\s+have|can\s+you\s+see|is\s+this\s+built\s+on)\b"
     r"|\bwhat\s+(?:can|do)\s+you\s+(?:see|read|access)\b"
-    r"|\bcan\s+you\s+(?:read|see)\s+(?:our|the|my)\s+(?:chat|messages|emails?|voice)\b"
+    r"|\bcan\s+you\s+(?:read|see|access)\s+(?:our|the|my)?\s*"
+    r"(?:chat|chats|messages|emails?|voice|whatsapp|slack|teams|calls?)\b"
+    r"|\bdo\s+you\s+(?:read|see|have)\s+(?:our|the|my)?\s*"
+    r"(?:chat|chats|messages|emails?|voice|whatsapp|slack|teams|calls?)\b"
     r"|\b(?:were|was)\s+you\s+trained\s+on\b|\bdo\s+you\s+train\s+on\b"
     r"|\bwhere\s+is\s+(?:the\s+)?data\s+(?:stored|kept|sent)\b"
     r"|\bdoes\s+(?:any|this)\s+data\s+leave\b",

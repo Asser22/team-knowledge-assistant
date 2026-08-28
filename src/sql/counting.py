@@ -26,6 +26,7 @@ from src.sql import (
     out_of_scope,
     relative_dates,
     safety,
+    sanity,
     schema_description,
     scope,
     state_filter,
@@ -49,6 +50,10 @@ class CountingResult:
     # Set only when the refusal is worth showing to the person who asked, rather than
     # being an internal reason for falling back to search.
     refusal_message: str | None = None
+    # Set when the number contradicts the scope it says it counted. See
+    # src/sql/sanity.py: this is the one check here that does not need to know how the
+    # fault was produced.
+    warning: str | None = None
     # A few of the rows the count counted, so a number is not the only thing offered.
     examples: list[dict[str, Any]] = field(default_factory=list)
 
@@ -259,6 +264,10 @@ def answer_counting_question(
     # either alone has been shipped and each was wrong in its own direction.
     result.criteria = describe_criteria(question, checked, limited)
     result.examples = _sample_counted_rows(engine, limited, user_id, seconds)
+
+    # Last, once the number and the sentence describing it both exist, because the
+    # check is on the two of them together rather than on either alone.
+    result.warning = sanity.warning_for(engine, user_id, result.criteria, result.single_number)
     return result
 
 

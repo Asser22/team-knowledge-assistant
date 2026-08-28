@@ -43,6 +43,10 @@ _COUNTING_PATTERNS = [
     re.compile(r"\b(show|give|tell)\s+(me|us)\b", re.IGNORECASE),
     re.compile(r"\bwhich\s+tasks\b", re.IGNORECASE),
     re.compile(r"\bwhat\s+tasks\b", re.IGNORECASE),
+    # A fragment with no verb in it. "Tasks assigned to me?" is the same question as
+    # "how many tasks are assigned to me", written the way somebody types when they
+    # are in a hurry, and it went to a text search that cannot answer it.
+    re.compile(r"^\s*(?:my\s+)?tasks?\b[^?]{0,40}\?*\s*$", re.IGNORECASE),
     re.compile(r"\ball\s+(?:my|the|of\s+my)\s+tasks\b", re.IGNORECASE),
     re.compile(r"اعرض|اعرض|وريني|هاتلي|قوللي|قول لي"),
     re.compile(r"\bايه\s+التاسكات|\bايه\s+التاسكات|\bالتاسكات\s+اللي|\bالتاسكات\s+اللي"),
@@ -91,6 +95,13 @@ _FIELD_LOOKUP_PATTERNS = [
         re.IGNORECASE,
     ),
     re.compile(r"\btasks?\b.{0,30}\b(?:took|takes)\s+the\s+(?:longest|shortest)\b", re.IGNORECASE),
+    # The superlative after the noun rather than before it. "Which of my unfinished
+    # tasks has been open longest" puts the word at the end, and matching only the
+    # forward order sent it to a text search, which cannot express ordering at all.
+    re.compile(
+        r"\btasks?\b.{0,44}\b(?:longest|shortest|oldest|newest|earliest|latest|most|least)\b",
+        re.IGNORECASE,
+    ),
     re.compile(r"\b(?:more|fewer|less)\s+tasks?\b.{0,40}\bor\b", re.IGNORECASE),
     re.compile(
         r"\bcompare\b.{0,30}\btasks?\b|\btasks?\b.{0,30}\bcompared\s+(?:to|with)\b", re.IGNORECASE

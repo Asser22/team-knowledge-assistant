@@ -34,7 +34,10 @@ _ASKS_FOR_AN_OVERVIEW = re.compile(
     r"|picture|rundown)\b"
     r"|\b(?:a|the)\s+breakdown\s+of\s+(?:everything|all|my)\b"
     r"|\bwhat\s+is\s+my\s+(?:status|workload|situation)\b"
-    r"|\bsummar(?:y|ise|ize)\s+my\b"
+    # "Summarise my work" is the overview. "Summarise my five most recent tasks" is a
+    # request for a list of five tasks, and answering it with the overview replaced a
+    # bounded list with five totals nobody asked for.
+    r"|\bsummar(?:y|ise|ize)\s+my\s+(?:work|workload|situation|status|tasks?\s*$|tasks?\s*[.?!])"
     r"|\bwhere\s+do\s+i\s+stand\b"
     r"|شغلي\s+عامل\s+ايه|ايه\s+اخبار\s+شغلي|اعملي\s+ملخص|ملخص\s+شغلي",
     re.IGNORECASE | re.UNICODE,

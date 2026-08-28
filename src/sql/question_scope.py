@@ -204,6 +204,26 @@ def asks_for_a_person_name(question: str) -> bool:
     return bool(_PERSON_NAMES.search(question_text.for_matching(question)))
 
 
+# A collective noun, which reads as a third party and often is not one. "How many
+# tasks did I complete before I joined the company" is a question about the asker;
+# "the company" is where they work, not whose tasks are being counted.
+_COLLECTIVE_ONLY = re.compile(
+    r"\bthe\s+(?:whole\s+)?(?:company|office|organisation|organization|firm)\b",
+    re.IGNORECASE,
+)
+
+# The asker claiming the work as their own, in the same sentence. Not merely "my",
+# which appears in "my manager": a verb they performed, or work assigned to them.
+_CLAIMS_THE_WORK = re.compile(
+    r"\b(?:i|we)\s+(?:have\s+|had\s+|already\s+)?"
+    r"(?:completed|complete|finished|finish|done|did|created|create|made|closed|close|"
+    r"started|start|joined|join|worked)\b"
+    r"|\bassigned\s+to\s+(?:me|us)\b"
+    r"|\bmy\s+(?:own\s+)?tasks?\b",
+    re.IGNORECASE,
+)
+
+
 def names_another_person(question: str, user_id: str) -> bool:
     """Whether the question is about somebody other than the person asking.
 
@@ -211,7 +231,14 @@ def names_another_person(question: str, user_id: str) -> bool:
     <my own id> have" is an ordinary question phrased awkwardly.
     """
     question = question_text.for_matching(question)
-    if _THIRD_PARTY.search(question):
+    match = _THIRD_PARTY.search(question)
+    if match:
+        # A collective noun on its own, in a sentence where the person has claimed the
+        # work, is not a third party. "How many tasks did I complete before I joined
+        # the company" was refused as a question about somebody else.
+        only_collective = _COLLECTIVE_ONLY.fullmatch(match.group(0).strip()) is not None
+        if only_collective and _CLAIMS_THE_WORK.search(question):
+            return False
         return _only_reference_is_the_asker(question, user_id) is False
     return any(found != str(user_id) for found in _identifiers_in(question))
 

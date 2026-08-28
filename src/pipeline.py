@@ -441,6 +441,12 @@ def _combine(question, counting_output, search_output, result: Answer):
             counting_output.single_number,
             counting_output.examples,
         )
+        # A number that contradicts its own scope is shown with the contradiction
+        # attached rather than withheld. Both figures in front of a reader settle
+        # it faster than any explanation, and hiding the answer would take that
+        # away. See src/sql/sanity.py.
+        if counting_output.warning:
+            counting_text = f"{counting_text}\n\n{counting_output.warning}"
 
     if counting_output is not None and not counting_output.succeeded and not search_pieces:
         # The query was rejected by a safety check and there is nothing to fall back on.
