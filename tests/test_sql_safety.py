@@ -234,3 +234,35 @@ def test_a_column_genuinely_named_user_id_is_not_mistaken_for_a_placeholder():
     sql = "SELECT COUNT(*) FROM TaskGroups WHERE user_id = :permitted_user_id"
 
     assert safety.check_query(sql, allowed_tables=["TaskGroups"])
+
+
+# ------------------------------------- a bind parameter nothing will ever supply
+
+# The model invented :join_date on "how many tasks did I complete before I joined the
+# company". Nothing supplies it, so the request raised out of the driver instead of
+# answering: a stack trace where an explanation belongs. Only :permitted_user_id is
+# ever bound, so any other name is a placeholder that will not be filled.
+
+INVENTED_PARAMETERS = [
+    "SELECT COUNT(*) FROM Tasks t WHERE t.TaskStateDate < :join_date",
+    "SELECT COUNT(*) FROM Tasks t WHERE t.AssigneeId = :user_id",
+    "SELECT COUNT(*) FROM TaskGroups WHERE StartDate >= :start AND EndDate < :finish",
+]
+
+OUR_OWN_PARAMETER = [
+    "SELECT COUNT(*) FROM Tasks t WHERE t.AssigneeId = :permitted_user_id",
+    "SELECT COUNT(*) FROM TaskGroups WHERE TaskGroupCreatorId = :permitted_user_id",
+    # A colon inside a string literal is not a parameter: times are written this way.
+    "SELECT COUNT(*) FROM Tasks t WHERE t.StateReason LIKE '%12:30%'",
+]
+
+
+@pytest.mark.parametrize("sql", INVENTED_PARAMETERS)
+def test_a_parameter_nothing_supplies_is_refused(sql):
+    with pytest.raises(safety.UnsafeQueryError):
+        safety.check_query(sql, allowed_tables=["Tasks", "TaskGroups"])
+
+
+@pytest.mark.parametrize("sql", OUR_OWN_PARAMETER)
+def test_our_own_parameter_is_allowed(sql):
+    safety.check_query(sql, allowed_tables=["Tasks", "TaskGroups"])

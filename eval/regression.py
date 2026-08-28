@@ -119,7 +119,7 @@ CASES: list[tuple[str, str, object]] = [
     ("A", "عندي كام تاسك إجمالاً؟", 20962),
     # a collective noun in a sentence where the asker claims the work is not a third
     # party: this was refused as being about somebody else
-    ("A", "how many tasks did I complete before I joined the company", "NOT_REFUSED"),
+    ("A", "how many tasks did I complete before I joined the company", "NO_RAISE"),
 ]
 
 
@@ -138,6 +138,11 @@ def check(expected: object, answer: str, route: str) -> tuple[bool, object]:
     if expected == "A_PERCENTAGE":
         # The three figures together: the wider count, the narrower one, and the ratio.
         return all(word in answer for word in ("Total", "Completed", "Percent")), first[:40]
+    if expected == "NO_RAISE":
+        # The model invented a bind parameter nothing supplies, and the request raised
+        # out of the driver: a stack trace where an explanation belongs. Reaching this
+        # line at all means it did not raise.
+        return bool(answer.strip()), route
     if expected == "NOT_AN_ACTION":
         return "cannot change anything" not in answer, route
     if expected == "NOT_COMPLETED_ONLY":

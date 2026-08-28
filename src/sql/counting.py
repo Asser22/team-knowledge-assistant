@@ -14,7 +14,7 @@ from typing import Any
 
 from sqlalchemy import text
 from sqlalchemy.engine import Engine
-from sqlalchemy.exc import DatabaseError
+from sqlalchemy.exc import DatabaseError, StatementError
 
 from src import config
 from src.sql import (
@@ -257,7 +257,11 @@ def answer_counting_question(
             result.rows = []
             return result
 
-        if isinstance(exc, DatabaseError):
+        # StatementError as well as DatabaseError. A query the driver refuses before
+        # it reaches the database, such as one naming a bind parameter nothing
+        # supplies, arrives as the former, and treating only the latter as an ordinary
+        # failure meant the request raised rather than falling back to search.
+        if isinstance(exc, DatabaseError | StatementError):
             result.rejected_reason = f"the generated query could not run: {exc.orig or exc}"
             result.rows = []
             return result

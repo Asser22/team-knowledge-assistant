@@ -65,7 +65,13 @@ _UNFILLED_PLACEHOLDER = re.compile(
     r"\[\s*\w+\s*\]"  # [user_id]
     r"|\{\{?\s*\w+\s*\}?\}"  # {user_id} or {{user_id}}
     r"|<\s*\w+\s*>"  # <user_id>
-    r"|(?<!\w)(?:your_user_id|current_user_id)(?!\w)",  # named, not bracketed
+    r"|(?<!\w)(?:your_user_id|current_user_id)(?!\w)"  # named, not bracketed
+    # Any bind parameter other than the one our code fills in. The model invented
+    # :join_date on "how many tasks did I complete before I joined the company", and
+    # nothing supplies it, so the request raised out of the driver instead of
+    # answering: a stack trace where an explanation belongs. Only :permitted_user_id
+    # is ever bound, so any other name is a placeholder nobody will fill.
+    r"|(?<!\w):(?!permitted_user_id\b)[A-Za-z_]\w*",
     re.IGNORECASE,
 )
 
