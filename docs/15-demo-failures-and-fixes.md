@@ -1286,6 +1286,95 @@ question as on its corrected form.
 
 ---
 
+## An eleventh round: thirty-five hard questions, one mechanism each
+
+Not more of the same questions. Each one probed a different mechanism, and each was
+paired with SQL written by hand so the comparison was arithmetic rather than judgement:
+three conditions at once, a negation on a state that is not Completed, a set of states,
+a month that ends a year, a leap February, a range crossing a year, completion date
+against start date, a rare state, a multi-word state name, both identities, Arabic
+phrasings, mixed language in one sentence, aggregates that are not counts, tables
+outside the allow list, ordering both ways, three fields at once, and a question with
+several typos in it.
+
+**Nineteen matched their hand-written SQL exactly.** Five did not, and the five had
+five different causes.
+
+### A state name read as a category
+
+"How many tasks are in progress" answered **13,075**. The answer is **3**.
+
+The model read "in progress" as a synonym for unfinished and wrote a negation against
+Completed. In Progress is a state with a name and three tasks in it. The schema now
+says a state name is a state name.
+
+### One capital letter
+
+"How many tasks are waiting for approve" answered **0**. The answer is **1**.
+
+The model wrote `'Waiting for Approve'`. The value stored has a small a, and SQLite
+compares strings case sensitively, so it matched nothing.
+
+Zero is the worst possible wrong answer here. It is plausible, it carries no hint that
+anything went wrong, and the criteria line beside it names the state correctly, because
+that line is read from the query rather than from the database.
+
+Getting capitalisation right every time is not something to ask of a model. The eight
+names are fixed and few, so a literal matching one apart from case or spacing is
+rewritten to the stored spelling. A literal matching none is left alone, because
+guessing would turn a query that returns nothing into one that lies.
+
+### A date function that does not exist
+
+"How many tasks started this year" answered **0**. The answer is **3,637**.
+
+The model wrote `date('now', 'start of next year')`. SQLite has `start of year`,
+`start of month` and `start of day`, and no `start of next year`, so the expression is
+**null**, every comparison against it is null, and the count is zero.
+
+The prompt forbids computed dates and the schema asks for literals; the model wrote one
+anyway, and the guard that corrects relative ranges only ever replaced literals, so it
+saw nothing to correct. It now replaces computed dates too, with the reference date the
+question is being asked against, which is what "now" was meant to be and is not the
+machine's clock.
+
+### A question mistaken for an instruction
+
+"When did task 2753 start and when is it due" was answered with **"this system reads
+and cannot change anything"**. So was "did I create more tasks in 2020 or 2021".
+
+The rule recognising a request to act matched any of its verbs within thirty characters
+of the word "task", and "start", "create" and "close" are all verbs people ask
+questions about. A question about a start date is not a request to start something.
+
+It now requires an instruction's shape: anything opening with an interrogative or an
+auxiliary is a question, whatever verbs follow. "Can you delete this task" is still an
+instruction, because a polite opening does not make a request into a question.
+
+### Counting something else entirely
+
+Asked how many tasks have attachments, the answer was **20,962**: every task the person
+can see. Checklists and time estimates behaved the same way.
+
+None of those is in the four tables a query can reach, so the model substituted
+something it could count. The schema now names what is absent, including that
+`EstimatedTime` exists as a column, is set on about a quarter of rows, records no unit
+anywhere, and must not be used. Those questions decline now and the records are
+searched instead.
+
+### Two knock-on faults, both caught by tests
+
+Protecting the bare verb "remove" from the speller, so that "can you remove this task"
+would be recognised as an instruction, broke the rule that recognises questions about
+deleted work, which had only ever been written with the participle. And "delete" was
+being corrected into "deleted" before the action rule could see it at all.
+
+Neither was found by reading the change. Both were found by running the tests.
+
+**Nothing regressed across the 36 questions, and these are now 40.**
+
+---
+
 ## 12. What this cost, and what it says
 
 Eight faults. Six of them were visible in the output at the time and none was caught,
@@ -1352,3 +1441,6 @@ in a meeting.
 | `src/sql/state_filter.py` | new: a state condition the question did not ask for is removed |
 | `src/router/question_text.py` | the one normaliser every matcher uses, typos included |
 | `scripts/ask.py` | the reference date is today, not the day the file was written |
+| `src/sql/state_names.py` | new: a state literal is spelled the way the database holds it |
+| `src/sql/relative_dates.py` | a date the database computes is replaced, not only a literal |
+| `src/generate/meta.py` | a question containing an action verb is still a question |
