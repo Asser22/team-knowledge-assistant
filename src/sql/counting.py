@@ -101,7 +101,7 @@ _CORRECTIONS = (
     # A restriction the question did not ask for is removed first, then one it did ask
     # for is added, then the asker's own number written out is turned back into the
     # parameter. That last step is deliberately last. Running it first turned
-    # "how many tasks user 4352 has completed", asked by 4352, into a query holding the
+    # "how many tasks user <id> has completed", asked by <id>, into a query holding the
     # bind parameter, which the removal step then stripped because the phrase does not
     # read as naming a role: the answer became 7,890 rather than 155. Left until after
     # the removal, the literal is invisible to it and survives.

@@ -1222,7 +1222,7 @@ evaluation.
 
 ### Asking about yourself was refused
 
-Employee 4352 asked "how many tasks user 4352 has completed" and was told the system
+Employee <id> asked "how many tasks user <id> has completed" and was told the system
 only answers about their own work. It was their own work.
 
 The model had written the number out rather than using the parameter, and the safety
@@ -1234,7 +1234,7 @@ Their own number is now turned back into the parameter before the safety check, 
 changes nothing about which rows the query returns and lets the safety rule keep its
 simple shape. **The order among the identity steps had to be settled to make that
 work**: running the substitution first turned the literal into the parameter, which the
-step that removes unrequested conditions then stripped, because "user 4352 has
+step that removes unrequested conditions then stripped, because "user <id> has
 completed" does not read as naming a role. The answer became 7,890 rather than 155.
 Left until after that removal, the literal is invisible to it and survives.
 

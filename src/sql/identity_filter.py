@@ -311,8 +311,8 @@ def add_requested_identity_filter(sql: str, question: str) -> tuple[str, str | N
 
 # The asker's own number, written out rather than left as the parameter.
 #
-# Asked "how many tasks user 4352 has completed" by employee 4352, the model wrote
-# `AssigneeId = 4352`. The safety rule refuses any literal in an identity column, so
+# Asked "how many tasks user <id> has completed" by employee <id>, the model wrote
+# `AssigneeId = <id>`. The safety rule refuses any literal in an identity column, so
 # the question was refused with a message saying the query decides whose work to count
 # from somebody who is not the person asking. It was the person asking.
 #

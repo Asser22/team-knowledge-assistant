@@ -332,8 +332,8 @@ def test_a_missed_deadline_is_owed_work(question):
 
 # ------------------------------------------ the asker's own number, written out
 
-# Asked "how many tasks user 4352 has completed" by employee 4352, the model wrote
-# `AssigneeId = 4352`. The safety rule refuses any literal in an identity column, so
+# Asked "how many tasks user <id> has completed" by employee <id>, the model wrote
+# `AssigneeId = <id>`. The safety rule refuses any literal in an identity column, so
 # the question was refused with a message saying the query decides whose work to count
 # from somebody who is not the person asking. It was the person asking.
 
@@ -371,7 +371,7 @@ def test_substitution_happens_after_removal_not_before():
     """Order, asserted rather than left to a comment.
 
     Running the substitution first turned the literal into the bind parameter, which
-    the removal step then stripped because "user 4352 has completed" does not read as
+    the removal step then stripped because "user <id> has completed" does not read as
     naming a role. The answer became every completed task the person could see.
     """
     sql = (
