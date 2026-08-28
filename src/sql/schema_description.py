@@ -161,6 +161,12 @@ Rules that matter for counting:
   Use TaskGroups.StartDate when the question is about when work *started* or was
   raised, and Tasks.TaskStateDate when it is about when work *finished*.
 
+  Read which word the period is attached to, not which words the question contains.
+  "How many tasks assigned to me are completed and started in 2021" names both, and
+  the year belongs to "started", so the range goes on StartDate. Putting it on the
+  completion date answered 115 where the answer is 119: both are real numbers, and
+  only one of them is the number of tasks that started that year.
+
   HOW LONG SOMETHING TOOK. Duration is not a column. Compute it with
   JULIANDAY(TaskGroups.EndDate) - JULIANDAY(TaskGroups.StartDate), which gives days as
   a number, and order by that. Sorting by StartDate answers "which is oldest", which
@@ -255,6 +261,9 @@ SQL: SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups WHERE TaskGroups.Start
 
 Question: How many tasks do I have in total and how many of those are done?
 SQL: SELECT COUNT(DISTINCT TaskGroups.Id) AS Total, COUNT(DISTINCT CASE WHEN s.Title = 'Completed' THEN TaskGroups.Id END) AS Completed FROM TaskGroups LEFT JOIN Tasks t ON t.TaskGroupId = TaskGroups.Id AND (t.IsDeleted = 0 OR t.IsDeleted IS NULL) LEFT JOIN TaskStates s ON s.Id = t.TaskStateId WHERE (TaskGroups.IsDeleted = 0 OR TaskGroups.IsDeleted IS NULL)
+
+Question: How many tasks assigned to me are completed and started in 2021?
+SQL: SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups JOIN Tasks t ON t.TaskGroupId = TaskGroups.Id JOIN TaskStates s ON s.Id = t.TaskStateId WHERE t.AssigneeId = :permitted_user_id AND s.Title = 'Completed' AND TaskGroups.StartDate >= '2021-01-01' AND TaskGroups.StartDate < '2022-01-01' AND (t.IsDeleted = 0 OR t.IsDeleted IS NULL) AND (TaskGroups.IsDeleted = 0 OR TaskGroups.IsDeleted IS NULL)
 
 Question: How many tasks did I finish in 2021?
 SQL: SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups JOIN Tasks t ON t.TaskGroupId = TaskGroups.Id JOIN TaskStates s ON s.Id = t.TaskStateId WHERE t.AssigneeId = :permitted_user_id AND s.Title = 'Completed' AND t.TaskStateDate >= '2021-01-01' AND t.TaskStateDate < '2022-01-01' AND (t.IsDeleted = 0 OR t.IsDeleted IS NULL) AND (TaskGroups.IsDeleted = 0 OR TaskGroups.IsDeleted IS NULL)

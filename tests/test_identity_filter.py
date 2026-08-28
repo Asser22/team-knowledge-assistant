@@ -400,3 +400,47 @@ def test_substitution_happens_after_removal_not_before():
 def test_overdue_names_the_assignee_role_in_both_languages(question):
     """ "عندي كام مهمه متأخره" answered 13,066 where the English phrasing answered 718."""
     assert identity_filter._requested(question, "AssigneeId")
+
+
+# ------------------------------------------- the creator condition, added when missing
+
+# Adding a missing condition covered the assignee only, on the reasoning that the
+# creator column lives on TaskGroups, needs no join, and had not been seen dropped.
+# Then "كام تاسك انا اللي عملتها" came back as 20,962, the whole visible scope, where
+# the answer is 20,147.
+
+CREATOR_QUESTIONS = [
+    "كام تاسك انا اللي عملتها",
+    "كام تاسك أنا اللى أنشأتها؟",
+    "how many tasks i have created",
+    "how many tasks did i create",
+]
+
+
+@pytest.mark.parametrize("question", CREATOR_QUESTIONS)
+def test_a_missing_creator_condition_is_added(question):
+    sql = (
+        "SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups "
+        "WHERE (TaskGroups.IsDeleted = 0 OR TaskGroups.IsDeleted IS NULL)"
+    )
+    rewritten, note = identity_filter.add_requested_identity_filter(sql, question)
+    assert "TaskGroupCreatorId = :permitted_user_id" in rewritten
+    assert note is not None
+
+
+def test_a_creator_condition_already_there_is_not_added_twice():
+    sql = "SELECT COUNT(*) FROM TaskGroups WHERE TaskGroups.TaskGroupCreatorId = :permitted_user_id"
+    assert identity_filter.add_requested_identity_filter(sql, "how many tasks i created") == (
+        sql,
+        None,
+    )
+
+
+@pytest.mark.parametrize(
+    "question",
+    ["how many tasks do I have", "عندي كام تاسك إجمالاً؟", "how many tasks are assigned to me"],
+)
+def test_a_question_naming_no_creator_role_gains_no_creator_condition(question):
+    sql = "SELECT COUNT(*) FROM TaskGroups WHERE TaskGroups.IsDeleted = 0"
+    rewritten, _ = identity_filter.add_requested_identity_filter(sql, question)
+    assert "TaskGroupCreatorId" not in rewritten

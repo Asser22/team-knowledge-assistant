@@ -279,10 +279,24 @@ _OUTER_WHERE = re.compile(r"\bWHERE\b", re.IGNORECASE)
 def add_requested_identity_filter(sql: str, question: str) -> tuple[str, str | None]:
     """Add the assignee condition when the question named that role and it is missing.
 
-    Returns the query and, when it changed, a note for the request log. Only the
-    assignee role is handled: the creator column lives on TaskGroups and needs no join,
-    and the model has not been observed dropping it.
+    Returns the query and, when it changed, a note for the request log. Both roles are
+    handled. The creator was left out on the reasoning that its column lives on
+    TaskGroups, needs no join, and had not been seen dropped; then "كام تاسك انا اللي
+    عملتها" came back as 20,962, the whole visible scope, where the answer is 20,147.
     """
+    if _requested(question, "TaskGroupCreatorId") and not re.search(
+        r"taskgroupcreatorid\s*=\s*:permitted_user_id", sql, re.IGNORECASE
+    ):
+        where = _OUTER_WHERE.search(sql)
+        if where is not None:
+            condition = "TaskGroups.TaskGroupCreatorId = :permitted_user_id"
+            return (
+                f"{sql[: where.end()]} {condition} AND{sql[where.end() :]}",
+                "added the creator condition, which the question asked for and the "
+                "query did not carry: without it the count covers everything the "
+                "person can see, not what they raised",
+            )
+
     if not _requested(question, "AssigneeId"):
         return sql, None
     if re.search(r"assigneeid\s*=\s*:permitted_user_id", sql, re.IGNORECASE):

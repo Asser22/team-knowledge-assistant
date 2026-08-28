@@ -1375,6 +1375,78 @@ Neither was found by reading the change. Both were found by running the tests.
 
 ---
 
+## A twelfth round: closing the three the eleventh left open
+
+### Ratios
+
+"What percentage of my tasks are completed" went to the search path, which reported
+that the records do not contain it. A proportion is two counts divided over the same
+rows, so it belongs with the database.
+
+Two details in the arithmetic matter enough to be written into the schema. The
+multiplier has to be `100.0` rather than `100`, or integer division returns zero for
+every proportion under one per cent. And the result has to be rounded, or a percentage
+arrives carrying thirteen digits of precision that is not there.
+
+All three figures are returned: the wider count, the narrower one, and the ratio.
+Returning the counts and leaving the percentage out makes the reader do the arithmetic;
+returning the percentage alone leaves them nothing to check it against.
+
+### A range that dropped a month
+
+"Between June 2020 and March 2021" ended at the first of March. **539 where the answer
+is 574.** A range named by two periods includes both of them.
+
+### Two structural faults found while fixing those
+
+**A condition inside CASE is not a filter.** It decides which value the expression
+produces. The guard that removes an unrequested state condition took one out of the
+middle of a conditional aggregate, and the query failed with a syntax error near THEN.
+
+**A mention is not a comparison.** The check for whether a join carries meaning matched
+bare column names, so it caught the join keys themselves, `ON s.Id = t.TaskStateId`,
+and the table name in `JOIN TaskStates s`. Every query joining that table looked
+meaningful, nothing was ever widened, and a ratio's denominator silently dropped the 66
+task groups with no undeleted assignment row: the same question phrased two ways
+answered **37.6 and 37.8 per cent**. Widening `Tasks` also has to widen the state lookup
+that hangs off it, because a left join producing a null row loses it again one line
+further down.
+
+### The regression this round caused
+
+The model began writing `TaskGroups.CreatedBy` on one run and `CreatorId` on the next,
+where the column is `TaskGroupCreatorId`. Both queries failed outright and the question
+fell through to prose.
+
+That is the cost of a schema description that has grown with every round. Every rule in
+it was added because the model broke a rule, and the column names are the part it
+started dropping first. Failing loudly is right and it is not enough, so a small fixed
+table of plausible wrong names is corrected before anything else reads the query. A name
+that means nothing here is still left to fail, because a guess would turn a refusal into
+a wrong answer.
+
+### Where the battery stands
+
+The same thirty-five hard questions, re-run:
+
+| | before | after |
+| --- | --- | --- |
+| counts matching hand-written SQL | 19 of 24 | **24 of 24** |
+| questions answered rather than deflected | 28 of 35 | **34 of 35** |
+
+The one still not answered is the average of a column the schema does not describe,
+which is refused on purpose.
+
+Two last faults, both found by that re-run. "How many tasks assigned to me are completed
+and started in 2021" answered 115, the number finished that year, because the period
+was attached to the wrong verb: the year belongs to "started". And the rule that adds a
+missing identity condition covered the assignee only, so "كام تاسك انا اللي عملتها"
+returned the whole visible scope, 20,962, where the answer is 20,147.
+
+**Nothing regressed across the 40 questions, and these are now 44.**
+
+---
+
 ## 12. What this cost, and what it says
 
 Eight faults. Six of them were visible in the output at the time and none was caught,
@@ -1444,3 +1516,6 @@ in a meeting.
 | `src/sql/state_names.py` | new: a state literal is spelled the way the database holds it |
 | `src/sql/relative_dates.py` | a date the database computes is replaced, not only a literal |
 | `src/generate/meta.py` | a question containing an action verb is still a question |
+| `src/sql/column_names.py` | new: a column named plausibly and wrongly is corrected |
+| `src/sql/prune.py` | a condition inside CASE is never removed |
+| `src/sql/unnecessary_join.py` | a mention is not a comparison; the state lookup widens too |

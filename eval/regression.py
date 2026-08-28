@@ -108,6 +108,12 @@ CASES: list[tuple[str, str, object]] = [
     ("A", "what percentage of my tasks are completed", "A_PERCENTAGE"),
     # a range named by two months includes both: this answered 539 where it is 574
     ("A", "how many tasks started between june 2020 and march 2021", 574),
+    # the year belongs to "started", not to "completed": this answered 115, which is
+    # the number finished that year rather than the number that began in it
+    ("A", "how many tasks assigned to me are completed and started in 2021", 119),
+    # the creator condition was never added when missing, only the assignee one, so
+    # this came back as the whole visible scope
+    ("A", "كام تاسك انا اللي عملتها", 20147),
 ]
 
 
