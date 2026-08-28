@@ -103,6 +103,27 @@ Rules that matter for counting:
   Loose possession is different from both: "my tasks" and "how many tasks do I have"
   mean everything the person can see and take no assignee condition.
 
+  A PROPORTION IS TWO COUNTS DIVIDED. "What percentage of my tasks are completed"
+  needs the narrower count over the wider one, both taken from the same rows:
+
+    ROUND(COUNT(DISTINCT CASE WHEN <condition> THEN TaskGroups.Id END) * 100.0
+          / NULLIF(COUNT(DISTINCT TaskGroups.Id), 0), 1)
+
+  The 100.0 rather than 100 matters, because integer division would give 0 for every
+  proportion under one. NULLIF guards against dividing by nothing, which happens when
+  the wider condition matches no rows at all. Round to one decimal place: a percentage
+  carried to thirteen digits reads as precision that is not there.
+
+  Always return all three, named: the wider count, the narrower one, and the
+  percentage. Returning the two counts and leaving the percentage out answers a
+  different question and makes the reader do the arithmetic; returning the percentage
+  alone leaves them nothing to check it against.
+
+  The wider count must cover every task in scope, so join Tasks with LEFT JOIN unless
+  the question itself is about assignment. An inner join drops task groups with no
+  undeleted assignment row, 66 of them for one person, and the same question phrased
+  two ways then answered 37.6 and 37.8 per cent.
+
   TWO COUNTS IN ONE QUESTION. "How many do I have and how many are done" wants two
   numbers from one query. Write them as two aggregates over the same rows, using
   COUNT(DISTINCT CASE WHEN <condition> THEN TaskGroups.Id END) for the narrower one.
@@ -244,6 +265,12 @@ SQL: SELECT TaskGroups.Id, TaskGroups.Title, CAST(JULIANDAY(TaskGroups.EndDate) 
 Question: ايه اكتر تاسك اخد وقت مني؟
 SQL: SELECT TaskGroups.Id, TaskGroups.Title, CAST(JULIANDAY(TaskGroups.EndDate) - JULIANDAY(TaskGroups.StartDate) AS INTEGER) AS Days FROM TaskGroups JOIN Tasks t ON t.TaskGroupId = TaskGroups.Id WHERE t.AssigneeId = :permitted_user_id AND (t.IsDeleted = 0 OR t.IsDeleted IS NULL) AND (TaskGroups.IsDeleted = 0 OR TaskGroups.IsDeleted IS NULL) ORDER BY Days DESC LIMIT 1
 
+Question: What percentage of my tasks are completed?
+SQL: SELECT COUNT(DISTINCT TaskGroups.Id) AS Total, COUNT(DISTINCT CASE WHEN s.Title = 'Completed' THEN TaskGroups.Id END) AS Completed, ROUND(COUNT(DISTINCT CASE WHEN s.Title = 'Completed' THEN TaskGroups.Id END) * 100.0 / NULLIF(COUNT(DISTINCT TaskGroups.Id), 0), 1) AS Percent FROM TaskGroups LEFT JOIN Tasks t ON t.TaskGroupId = TaskGroups.Id AND (t.IsDeleted = 0 OR t.IsDeleted IS NULL) LEFT JOIN TaskStates s ON s.Id = t.TaskStateId WHERE (TaskGroups.IsDeleted = 0 OR TaskGroups.IsDeleted IS NULL)
+
+Question: ايه نسبه التاسكات اللي خلصتها؟
+SQL: SELECT COUNT(DISTINCT TaskGroups.Id) AS Total, COUNT(DISTINCT CASE WHEN s.Title = 'Completed' THEN TaskGroups.Id END) AS Completed, ROUND(COUNT(DISTINCT CASE WHEN s.Title = 'Completed' THEN TaskGroups.Id END) * 100.0 / NULLIF(COUNT(DISTINCT TaskGroups.Id), 0), 1) AS Percent FROM TaskGroups JOIN Tasks t ON t.TaskGroupId = TaskGroups.Id LEFT JOIN TaskStates s ON s.Id = t.TaskStateId WHERE t.AssigneeId = :permitted_user_id AND (t.IsDeleted = 0 OR t.IsDeleted IS NULL) AND (TaskGroups.IsDeleted = 0 OR TaskGroups.IsDeleted IS NULL)
+
 Question: How many tasks are in progress?
 SQL: SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups JOIN Tasks t ON t.TaskGroupId = TaskGroups.Id JOIN TaskStates s ON s.Id = t.TaskStateId WHERE s.Title = 'In Progress' AND (t.IsDeleted = 0 OR t.IsDeleted IS NULL) AND (TaskGroups.IsDeleted = 0 OR TaskGroups.IsDeleted IS NULL)
 
@@ -273,6 +300,9 @@ SQL: SELECT TaskGroups.Id, TaskGroups.Title, s.Title AS State FROM TaskGroups JO
 
 Question: ايه عنوان التاسك رقم 12345؟
 SQL: SELECT TaskGroups.Title FROM TaskGroups WHERE TaskGroups.Id = 12345 AND (TaskGroups.IsDeleted = 0 OR TaskGroups.IsDeleted IS NULL)
+
+Question: How many tasks started between June 2020 and March 2021?
+SQL: SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups WHERE TaskGroups.StartDate >= '2020-06-01' AND TaskGroups.StartDate < '2021-04-01' AND (TaskGroups.IsDeleted = 0 OR TaskGroups.IsDeleted IS NULL)
 
 Question: How many tasks started in March 2025?
 SQL: SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups WHERE TaskGroups.StartDate >= '2025-03-01' AND TaskGroups.StartDate < '2025-04-01' AND (TaskGroups.IsDeleted = 0 OR TaskGroups.IsDeleted IS NULL)

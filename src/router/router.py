@@ -26,7 +26,13 @@ _COUNTING_PATTERNS = [
     re.compile(r"\bhow many\b", re.IGNORECASE),
     re.compile(r"\bhow much\b", re.IGNORECASE),
     re.compile(r"\bhow often\b", re.IGNORECASE),
-    re.compile(r"\b(count|total|number of|average)\b", re.IGNORECASE),
+    re.compile(r"\b(count|total|number of|average|mean|median)\b", re.IGNORECASE),
+    # Ratios. These are arithmetic over the same rows a count reads, so they belong
+    # with the database rather than with a text search, which reported that the
+    # records do not contain the percentage of tasks completed.
+    re.compile(r"\b(percentage|percent|proportion|share|ratio|rate)\b", re.IGNORECASE),
+    re.compile(r"\bwhat\s+(?:fraction|share)\s+of\b", re.IGNORECASE),
+    re.compile(r"نسبه|نسبه|متوسط"),
     # Enumeration, in the shapes people actually write it. This was one pattern,
     # "list my/all/the", which does not match "give me a list of the tasks I have
     # completed". That question reached the search path, which retrieved three

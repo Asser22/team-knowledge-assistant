@@ -41,7 +41,7 @@ _STATE_CONDITION = re.compile(
 
 _NAMES_A_STATE = re.compile(
     # the states themselves
-    r"\b(?:completed|complete|completes|completing"
+    r"\b(?:completed|complete|completes|completing|completion"
     r"|finished|finish|finishes|done|closed|close"
     r"|new|pending|outstanding|unfinished|incomplete|remaining|left"
     # Obligation. "How many tasks do I have to do" names a state without naming a

@@ -38,6 +38,29 @@ def joined_with_or(sql: str, start: int, end: int) -> bool:
     return bool(re.search(r"\bor\s*\(?\s*$", before) or re.match(r"\s*\)?\s*\bor\b", after))
 
 
+# A CASE expression, which holds conditions that are part of the value being computed
+# rather than filters on the rows.
+_CASE = re.compile(r"\bCASE\b", re.IGNORECASE)
+_END = re.compile(r"\bEND\b", re.IGNORECASE)
+
+
+def inside_case(sql: str, position: int) -> bool:
+    """Whether this position sits inside a CASE expression.
+
+    A condition inside CASE is not a filter, it is the test that decides which value
+    the expression produces, and removing it leaves `CASE WHEN THEN`, which does not
+    parse. Asked "what is my completion rate" the model wrote a conditional aggregate,
+    the guard that removes an unrequested state condition took the condition out of the
+    middle of it, and the query failed with a syntax error near THEN.
+
+    Counted rather than matched as a pair, because CASE expressions nest.
+    """
+    depth = 0
+    for token in re.finditer(r"\bCASE\b|\bEND\b", sql[:position], re.IGNORECASE):
+        depth += 1 if token.group(0).upper() == "CASE" else -1
+    return depth > 0
+
+
 def remove_predicates(sql: str, pattern: re.Pattern[str], wanted: str | None = None) -> str:
     """Delete every match of `pattern`, then repair the SQL around the holes.
 
@@ -49,7 +72,7 @@ def remove_predicates(sql: str, pattern: re.Pattern[str], wanted: str | None = N
 
     def replace(match: re.Match[str]) -> str:
         nonlocal matched
-        if joined_with_or(sql, match.start(), match.end()):
+        if joined_with_or(sql, match.start(), match.end()) or inside_case(sql, match.start()):
             return match.group(0)
         matched = True
         return PLACEHOLDER

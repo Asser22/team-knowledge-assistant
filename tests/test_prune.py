@@ -97,3 +97,68 @@ def test_repair_collapses_nesting_of_any_depth():
     assert prune.repair(f"SELECT 1 FROM T WHERE {holes} AND T.IsDeleted = 0") == (
         "SELECT 1 FROM T WHERE T.IsDeleted = 0"
     )
+
+
+# ------------------------------------------- a condition inside CASE is not a filter
+
+# A condition inside CASE decides which value the expression produces. Removing it
+# leaves `CASE WHEN THEN`, which does not parse. Asked "what is my completion rate" the
+# model wrote a conditional aggregate, the guard removing an unrequested state
+# condition took the condition out of the middle of it, and the query failed with a
+# syntax error near THEN.
+
+RATIO = (
+    "SELECT COUNT(DISTINCT g.Id) AS Total, "
+    "COUNT(DISTINCT CASE WHEN s.Title = 'Completed' THEN g.Id END) AS Done "
+    "FROM TaskGroups g JOIN Tasks t ON t.TaskGroupId = g.Id "
+    "JOIN TaskStates s ON s.Id = t.TaskStateId"
+)
+
+
+def test_a_condition_inside_case_is_left_alone(database):
+    from src.sql.state_filter import drop_unrequested_state_filter
+
+    kept, note = drop_unrequested_state_filter(RATIO, "what is my rate")
+    assert "CASE WHEN s.Title = 'Completed' THEN" in kept
+    assert note is None
+
+
+def test_the_query_still_parses_after_the_guards_have_seen_it(tmp_path):
+    """Checked by asking SQLite to parse it, not by counting keywords.
+
+    The failure was a syntax error, so the test that would have caught it has to be
+    one SQLite performs.
+    """
+    import sqlite3
+
+    from src.sql.state_filter import drop_unrequested_state_filter
+
+    connection = sqlite3.connect(tmp_path / "parse.db")
+    connection.executescript(
+        "CREATE TABLE TaskGroups (Id INTEGER);"
+        "CREATE TABLE Tasks (TaskGroupId INTEGER, TaskStateId INTEGER);"
+        "CREATE TABLE TaskStates (Id INTEGER, Title TEXT);"
+    )
+    kept, _ = drop_unrequested_state_filter(RATIO, "what is my rate")
+    connection.execute(f"EXPLAIN {kept}")  # raises if the statement does not parse
+    connection.close()
+
+
+def test_a_condition_in_the_where_clause_is_still_removed():
+    from src.sql.state_filter import drop_unrequested_state_filter
+
+    plain = (
+        "SELECT COUNT(*) FROM TaskGroups g JOIN Tasks t ON t.TaskGroupId = g.Id "
+        "JOIN TaskStates s ON s.Id = t.TaskStateId WHERE s.Title = 'Completed'"
+    )
+    rewritten, note = drop_unrequested_state_filter(plain, "what was my last task")
+    assert "s.Title" not in rewritten
+    assert note is not None
+
+
+def test_nested_case_expressions_are_counted_not_paired():
+    from src.sql.prune import inside_case
+
+    sql = "SELECT CASE WHEN a THEN CASE WHEN b THEN 1 END END, c FROM T WHERE d"
+    assert inside_case(sql, sql.index("b"))
+    assert not inside_case(sql, sql.index("d"))

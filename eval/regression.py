@@ -103,6 +103,11 @@ CASES: list[tuple[str, str, object]] = [
     # a question containing an action verb is still a question: this was answered
     # with "the system reads and cannot change anything"
     ("A", "when did task 2753 start and when is it due", "NOT_AN_ACTION"),
+    # ratios went to the search path, which reported that the records do not contain
+    # the percentage of tasks completed
+    ("A", "what percentage of my tasks are completed", "A_PERCENTAGE"),
+    # a range named by two months includes both: this answered 539 where it is 574
+    ("A", "how many tasks started between june 2020 and march 2021", 574),
 ]
 
 
@@ -118,6 +123,9 @@ def check(expected: object, answer: str, route: str) -> tuple[bool, object]:
         return clean, "markup" if not clean else "clean"
     if expected == "NOT_REFUSED":
         return route != "rejected", route
+    if expected == "A_PERCENTAGE":
+        # The three figures together: the wider count, the narrower one, and the ratio.
+        return all(word in answer for word in ("Total", "Completed", "Percent")), first[:40]
     if expected == "NOT_AN_ACTION":
         return "cannot change anything" not in answer, route
     if expected == "NOT_COMPLETED_ONLY":

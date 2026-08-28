@@ -41,6 +41,8 @@ from __future__ import annotations
 
 import re
 
+from src.sql import prune
+
 # An inner join on Tasks. LEFT, RIGHT, CROSS and an existing LEFT JOIN are excluded by
 # the negative lookbehind, so running this twice changes nothing the second time.
 _INNER_JOIN_TASKS = re.compile(
@@ -51,14 +53,31 @@ _INNER_JOIN_TASKS = re.compile(
 # Anything that makes the join meaningful. If the query asks who the work is assigned
 # to, or what state it is in, the rows an inner join drops are rows that genuinely do
 # not match, and this module leaves the query alone.
+# Anything that makes the join meaningful: a condition constraining one of the columns
+# only Tasks and TaskStates carry. If the query asks who the work is assigned to or
+# what state it is in, the rows an inner join drops genuinely do not match.
+#
+# A comparison, not a mention. Matching the bare names caught the join keys themselves,
+# `ON s.Id = t.TaskStateId`, and the table name in `JOIN TaskStates s`, so every query
+# joining that table looked meaningful and nothing was ever widened.
 _JOIN_CARRIES_MEANING = re.compile(
-    r"\bAssigneeId\b|\bTaskStates\b|\bTaskStateId\b|\bTaskStateDate\b"
-    r"|\bStateReason\b|\bPercentage\b",
+    r"\b(?:AssigneeId|TaskStateId|TaskStateDate|StateReason|Percentage)\s*"
+    r"(?:>=|<=|<>|!=|=|>|<|\bIN\b|\bLIKE\b|\bIS\b)"
+    r"|\b(?:s|st|state|states|ts|taskstates)\s*\.\s*Title\s*"
+    r"(?:>=|<=|<>|!=|=|\bIN\b|\bLIKE\b)",
     re.IGNORECASE,
 )
 
 # The join and its ON clause, up to whatever keyword ends it. The alias is optional:
 # a query may refer to the table by its own name.
+# The state lookup that hangs off the Tasks join. A left join on Tasks produces a null
+# row where nothing matched, and an inner join to TaskStates on that null drops the
+# task group again one line further down, so widening Tasks alone changes nothing.
+_INNER_JOIN_TASKSTATES = re.compile(
+    r"(?<!LEFT\s)(?<!RIGHT\s)(?<!CROSS\s)(?<!OUTER\s)\bJOIN\s+TaskStates\b",
+    re.IGNORECASE,
+)
+
 _JOIN_CLAUSE = re.compile(
     r"(?<!LEFT\s)(?<!RIGHT\s)(?<!CROSS\s)(?<!OUTER\s)"
     r"\bJOIN\s+Tasks\s+(?:AS\s+)?(?P<alias>(?!ON\b)[A-Za-z_][A-Za-z0-9_]*)?\s*ON\s+(?P<on>.+?)"
@@ -81,13 +100,31 @@ def _not_deleted_tests(alias: str) -> list[re.Pattern[str]]:
     ]
 
 
+def _carries_meaning_outside_a_case(sql: str) -> bool:
+    """Whether the query asks anything of Tasks in a way that filters rows.
+
+    A mention inside a CASE expression does not filter. It decides which value the
+    expression produces, over rows that are all being counted either way, which is
+    exactly the shape of a ratio: the wider count is the denominator and must cover
+    every task in scope.
+
+    Without this distinction the guard saw the state named inside the CASE, concluded
+    the join was meaningful, and left the inner join in place. The denominator then
+    dropped the 66 task groups with no undeleted assignment row, and the same question
+    phrased two ways answered 37.6 and 37.8 per cent.
+    """
+    return any(
+        not prune.inside_case(sql, match.start()) for match in _JOIN_CARRIES_MEANING.finditer(sql)
+    )
+
+
 def widen_unnecessary_join(sql: str) -> tuple[str, str | None]:
     """Left-join Tasks when the query asks nothing of it.
 
     Returns the query and, when it changed, a note for the request log. Unchanged in
     the common case, which is every query that is actually about assignment or state.
     """
-    if _JOIN_CARRIES_MEANING.search(sql):
+    if _carries_meaning_outside_a_case(sql):
         return sql, None
 
     match = _JOIN_CLAUSE.search(sql)
@@ -113,6 +150,11 @@ def widen_unnecessary_join(sql: str) -> tuple[str, str | None]:
         f"LEFT JOIN Tasks {alias} ON {on_clause} "
         f"AND ({alias}.IsDeleted = 0 OR {alias}.IsDeleted IS NULL)"
     )
+    # The state lookup has to be widened with it. A left join on Tasks produces a null
+    # row where nothing matched, and an inner join to TaskStates on that null drops the
+    # task group again, one line further down. Widening Tasks alone left the count
+    # exactly where it started.
+    tail = _INNER_JOIN_TASKSTATES.sub("LEFT JOIN TaskStates", tail)
     note = (
         "changed the join on Tasks to a left join and moved its deleted-row test into "
         "the join condition, which the question did not need: an inner join drops "

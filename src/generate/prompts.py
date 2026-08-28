@@ -136,9 +136,17 @@ counted backwards from today:
 Asked for last year against a reference date in August, a rolling window produced
 August to August and returned nothing; the calendar year was meant and had rows in it.
 
+A range named by two periods includes both of them. "Between June 2020 and March
+2021" means from the first of June to the end of March, so the upper bound is the day
+after the last day of March: >= '2020-06-01' AND < '2021-04-01'. Ending it at the
+first of March instead drops a whole month, and the count comes back smaller with
+nothing to say a month was left out.
+
 Never use a year that is not derived from the reference date. Write the resulting
-dates as literals; do not use CURRENT_DATE, which the question's reference date may
-not match.
+dates as literals; do not use CURRENT_DATE or date('now', ...), which read the
+machine's clock rather than the reference date, and whose modifiers fail silently:
+'start of next year' is not one SQLite has, and an expression using it is null, so
+every comparison against it is false and the count is zero.
 
 Database description:
 {schema_description}

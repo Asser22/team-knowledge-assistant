@@ -235,6 +235,7 @@ def drop_unrequested_identity_filter(sql: str, question: str) -> tuple[str, str 
         if (
             _requested(question, column)
             or prune.joined_with_or(sql, match.start(), match.end())
+            or prune.inside_case(sql, match.start())
             or _inside_a_subquery(sql, match.start())
         ):
             return match.group(0)
