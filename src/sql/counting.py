@@ -23,6 +23,7 @@ from src.sql import (
     deleted_rows,
     duplicate_rows,
     identity_filter,
+    malformed,
     out_of_scope,
     relative_dates,
     safety,
@@ -103,7 +104,11 @@ def generate_sql(question: str, today: date | None = None) -> str:
 # be a list rather than seven near identical blocks, and what makes the order visible
 # in one place rather than spread down a function.
 _CORRECTIONS = (
-    # Names first, before anything reads the query. A column named plausibly and
+    # Shape before anything else. A statement that does not parse cannot be read by
+    # any rule below, and the permission scope wrapped around it produces something
+    # even further from valid. See src/sql/malformed.py.
+    lambda sql, question, today, user: malformed.repair(sql),
+    # Names next, before anything reads the query. A column named plausibly and
     # wrongly makes every rule below miss: the guard looking for an assignee condition
     # does not recognise AssignedTo, and the query fails outright when it runs. See
     # src/sql/column_names.py for what the growing schema description cost here.
@@ -171,7 +176,7 @@ def answer_counting_question(
     sql = generated_sql if generated_sql is not None else generate_sql(question, today)
     result = CountingResult(sql_generated=sql)
 
-    # Eleven corrections, in this order, each one a fault the model commits reliably
+    # Twelve corrections, in this order, each one a fault the model commits reliably
     # enough that a prompt cannot be trusted with it. Every one either widens the query
     # or narrows it inside the permission scope, and the scope is added afterwards
     # regardless, so none of them can reach a row the person may not see. A botched

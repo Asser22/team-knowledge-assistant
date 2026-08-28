@@ -114,6 +114,12 @@ CASES: list[tuple[str, str, object]] = [
     # the creator condition was never added when missing, only the assignee one, so
     # this came back as the whole visible scope
     ("A", "كام تاسك انا اللي عملتها", 20147),
+    # the model wrote a condition hanging off FROM with no WHERE anywhere, so the
+    # statement did not parse and the question came back with no number
+    ("A", "عندي كام تاسك إجمالاً؟", 20962),
+    # a collective noun in a sentence where the asker claims the work is not a third
+    # party: this was refused as being about somebody else
+    ("A", "how many tasks did I complete before I joined the company", "NOT_REFUSED"),
 ]
 
 
