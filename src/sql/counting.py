@@ -310,6 +310,18 @@ def answer_counting_question(
         result.refusal_message = impossible_dates.explain(impossible)
         return result
 
+    # A period the query restricts to that nobody named. Removing it is only safe in a
+    # WHERE clause, and the one this exists for sits inside a CASE WHEN, so it is
+    # declined instead: the records then answer, which for "the average number of tasks
+    # per month" is an honest account rather than 0.75. See src/sql/date_filter.py.
+    invented = date_filter.invented_period_in(sql, question)
+    if invented is not None:
+        result.rejected_reason = (
+            f"the query restricts to {invented}, a period the question never named, "
+            f"so the figure would answer a narrower question than the one asked"
+        )
+        return result
+
     missing = counted_thing.unrelated_subject(question, sql)
     if missing is not None:
         # A decline rather than a refusal, so the records are searched instead. The
@@ -519,13 +531,36 @@ def _describe_conditions(sql: str) -> tuple[list[str], list[str]]:
     described: list[str] = []
     leftover: list[str] = []
 
+    # A part of a date pulled out and compared, which the comparison pattern cannot see
+    # because the column sits inside a call rather than beside the operator. "How many
+    # tasks started at midnight" is `strftime('%H:%M', StartDate) = '00:00'`, and it was
+    # invisible: sixteen tasks counted, and a criteria line naming no condition at all.
+    for match in _DATE_PART.finditer(sql):
+        label = _DATE_LABELS.get(match.group("column").lower(), match.group("column").lower())
+        described.append(
+            f"{label} where {_PART_LABELS.get(match.group('part'), 'that part')} "
+            f"is {match.group('value')}"
+        )
+
     for match in _COMPARISON.finditer(sql):
         column = match.group("column").lower()
         operator = " ".join(match.group("operator").split()).lower()
         value = match.group("value").strip()
 
         if operator.startswith("is"):
-            continue  # IS NULL and IS NOT NULL are plumbing on every column here
+            # Plumbing on the deleted-row columns, and the answer to the question on
+            # every other one. "How many of my tasks have no due date" is `EndDate IS
+            # NULL`, and skipping it printed a count with nothing beside it to say what
+            # had been counted.
+            if column in _PLUMBING_COLUMNS:
+                continue
+            # A noun, not the preposition the range vocabulary uses: "due before
+            # 2026-08-29" is a range and "with no due date" is an absence, and the same
+            # word cannot do both.
+            label = _ABSENCE_LABELS.get(column, column)
+            missing = value.strip().upper() == "NULL" and "not" not in operator
+            described.append(f"with no {label}" if missing else f"with a {label}")
+            continue
         if value.lower() == ":permitted_user_id":
             if column == "assigneeid":
                 described.append("assigned to you")
@@ -577,6 +612,36 @@ _DATE_LABELS = {
 }
 
 _NUMBER_LABELS = {"percentage": "progress", "rate": "rating", "weight": "weight"}
+
+# What a column is called when the condition is that it holds nothing.
+_ABSENCE_LABELS = {
+    "startdate": "start date",
+    "enddate": "due date",
+    "taskstatedate": "date of its last state change",
+    "title": "title",
+    "description": "description",
+    "assigneeid": "assignee",
+    "percentage": "progress recorded",
+}
+
+# A date part pulled out with strftime and compared against a literal.
+_DATE_PART = re.compile(
+    r"strftime\s*\(\s*'(?P<part>%[^']*)'\s*,\s*"
+    r"(?:[A-Za-z_][A-Za-z0-9_]*\s*\.\s*)?(?P<column>StartDate|EndDate|TaskStateDate)\s*\)"
+    r"\s*(?:=|==)\s*'(?P<value>[^']*)'",
+    re.IGNORECASE,
+)
+
+_PART_LABELS = {
+    "%Y": "the year",
+    "%m": "the month",
+    "%d": "the day",
+    "%Y-%m": "the month",
+    "%H:%M": "the time",
+    "%H": "the hour",
+    "%W": "the week",
+    "%Y-%W": "the week",
+}
 
 
 def _merge_ranges(described: list[str]) -> list[str]:

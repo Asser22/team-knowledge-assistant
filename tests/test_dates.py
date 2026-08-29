@@ -142,7 +142,7 @@ def test_range_covers_the_whole_final_day():
 # despite the prompt forbidding it. Substituting the reference date for it was already
 # done; substituting it for *every* modifier was still wrong, just wrong by a day
 # rather than by everything. And two forms were not recognised at all.
-class TestComputedDatesWorkOutToWhatTheyMean:
+class TestComputedDatesWorkOutToWhatTheyMeanCase:
     TODAY = date(2026, 8, 29)
 
     def _bound(self, sql: str) -> str:

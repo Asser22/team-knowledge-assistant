@@ -37,6 +37,19 @@ _HOW_DO_YOU_KNOW = re.compile(
     r"|correct|too\s+\w+)\b"
     r"|\b(?:i\s+)?don'?t\s+(?:believe|trust)\s+(?:that|it|this)\b"
     r"|\bare\s+you\s+(?:certain|correct)\b|\bis\s+that\s+(?:right|correct|accurate)\b"
+    # Doubt asked as a possibility rather than an accusation, and the same question
+    # with a figure in it instead of a pronoun. "Could this number be wrong" and "where
+    # does the number 873 come from" both went to the records, which of course do not
+    # contain a statement about whether a number could be wrong, so the answer was that
+    # they do not. These are the questions somebody asks when deciding whether to
+    # believe the system, and they are the ones it can answer best.
+    r"|\b(?:could|might|can)\s+(?:this|that|it|the|your)\s+(?:\w+\s+)?"
+    r"be\s+(?:wrong|incorrect|off|mistaken)\b"
+    r"|\bwhere\s+(?:does|did)\s+the\s+number\s+[\d,]+\s+come\s+from\b"
+    r"|\bhow\s+(?:reliable|accurate|confident)\b"
+    r"|\bhow\s+confident\s+are\s+you\b"
+    r"|\bwhat\s+(?:is|are)\s+the\s+(?:biggest\s+)?(?:weakness|weaknesses|limitations?|"
+    r"caveats?)\b"
     r"|ازاي\s+عرفت|منين\s+جبت|اتاكد\s+ازاي|اثبت",
     re.IGNORECASE | re.UNICODE,
 )

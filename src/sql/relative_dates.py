@@ -112,7 +112,14 @@ _COMPUTED_DATE = re.compile(
 # them is what turns a wrong answer into a right one rather than into a refusal:
 # "due tomorrow" means tomorrow, and substituting today for it is still wrong, just
 # wrong by one day instead of by everything.
-_MODIFIER = re.compile(r"(?P<sign>[+-])\s*(?P<count>\d+)\s*(?P<unit>day|month|year)s?", re.I)
+_MODIFIER = re.compile(
+    # Weeks are here although SQLite has no week modifier, because the model writes
+    # one: "how many tasks did I complete in the last 3 weeks" produced
+    # date('now', '-3 weeks'), which SQLite evaluates to null. Unrecognised, it fell
+    # back to the reference date, so the answer covered from today onwards and was 0.
+    r"(?P<sign>[+-])\s*(?P<count>\d+)\s*(?P<unit>day|week|month|year)s?",
+    re.IGNORECASE,
+)
 _START_OF = re.compile(r"start\s+of\s+(?P<unit>day|month|year)", re.IGNORECASE)
 
 
@@ -210,6 +217,8 @@ def _evaluate(expression: str, today: date) -> date:
         unit = modifier.group("unit").lower()
         if unit == "day":
             resolved += timedelta(days=count)
+        elif unit == "week":
+            resolved += timedelta(weeks=count)
         elif unit == "month":
             resolved = _shift_months(resolved, count)
         else:

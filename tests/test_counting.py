@@ -506,3 +506,39 @@ def test_a_correction_leaves_an_ordinary_query_alone(engine, user_a):
         )
         assert rewritten == good, f"{correction.name} changed a query that was already right"
         assert note is None
+
+
+# Counts printed with a criteria line naming no condition at all. The number was real
+# and there was nothing beside it saying what had been counted, which is the one thing
+# this system asks people to read before believing a figure.
+class TestEveryConditionReachesTheCriteriaLineCase:
+    def test_a_column_holding_nothing_is_described(self):
+        """ "How many of my tasks have no due date" is `EndDate IS NULL`, and IS NULL was
+        skipped as plumbing on every column, which it is only on the deleted-row ones."""
+        described, _ = counting._describe_conditions("WHERE TaskGroups.EndDate IS NULL")
+        assert described == ["with no due date"]
+
+    def test_the_deleted_row_plumbing_is_still_left_out(self):
+        described, _ = counting._describe_conditions(
+            "WHERE (TaskGroups.IsDeleted = 0 OR TaskGroups.IsDeleted IS NULL)"
+        )
+        assert described == []
+
+    def test_a_column_required_to_hold_something_reads_the_other_way(self):
+        described, _ = counting._describe_conditions("WHERE TaskGroups.EndDate IS NOT NULL")
+        assert described == ["with a due date"]
+
+    def test_a_date_part_compared_inside_a_call_is_described(self):
+        """ "How many tasks started at midnight" is `strftime('%H:%M', StartDate) =
+        '00:00'`. The comparison pattern cannot see it, because the column sits inside
+        a call rather than beside the operator: sixteen tasks counted, nothing said."""
+        described, _ = counting._describe_conditions(
+            "WHERE strftime('%H:%M', TaskGroups.StartDate) = '00:00'"
+        )
+        assert described == ["starting where the time is 00:00"]
+
+    def test_a_month_pulled_out_and_compared_is_described(self):
+        described, _ = counting._describe_conditions(
+            "WHERE strftime('%Y-%m', t.TaskStateDate) = '2023-01'"
+        )
+        assert described == ["last changed where the month is 2023-01"]

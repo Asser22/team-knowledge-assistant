@@ -180,3 +180,37 @@ def test_an_instruction_is_still_an_instruction(question):
     answer = answer_for(question)
     assert answer is not None
     assert "cannot change anything" in answer
+
+
+# Doubt asked as a possibility rather than an accusation, and the same question with a
+# figure in it instead of a pronoun. All of these went to the records, which of course
+# hold no statement about whether a number could be wrong, so the answer was that they
+# do not contain one. These are the questions somebody asks when deciding whether to
+# believe the system, and they are the ones it answers best.
+@pytest.mark.parametrize(
+    "question",
+    [
+        "could this number be wrong",
+        "could it be wrong",
+        "might that figure be off",
+        "can this answer be incorrect",
+        "where does the number 873 come from",
+        "how confident are you",
+        "what is the biggest weakness of your answers",
+        "what are the limitations",
+    ],
+)
+def test_doubt_about_an_answer_is_answered_by_the_system_not_the_records(question):
+    assert answer_for(question) is not None
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "how many tasks do I have",
+        "how many tasks did I complete in 2021",
+        "ايه موضوع التأمين؟",
+    ],
+)
+def test_an_ordinary_question_is_not_taken_for_doubt(question):
+    assert answer_for(question) is None

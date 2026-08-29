@@ -180,3 +180,48 @@ def test_an_invented_start_date_range_is_still_removed():
     assert "StartDate" not in rewritten
     assert "TaskGroups.EndDate < '2026-08-26'" in rewritten
     assert note is not None
+
+
+# A restriction written through strftime, which the plain pattern does not see. Asked
+# for the average number of tasks per month, a question naming no month at all, the
+# model wrote the count of one hardcoded month over the number of months and answered
+# 0.75. Nothing had asked about January 2023 and nothing on screen mentioned it.
+AVERAGE = (
+    "SELECT CAST(SUM(CASE WHEN strftime('%Y-%m', TaskGroups.StartDate) = '2023-01' "
+    "THEN 1 ELSE 0 END) AS REAL) / COUNT(DISTINCT strftime('%Y-%m', TaskGroups.StartDate)) "
+    "FROM TaskGroups"
+)
+
+
+def test_a_period_the_question_never_named_is_reported():
+    from src.sql.date_filter import invented_period_in
+
+    found = invented_period_in(AVERAGE, "what is the average number of tasks per month")
+    assert found is not None
+    assert "2023-01" in found
+
+
+def test_a_question_that_names_the_period_keeps_it():
+    from src.sql.date_filter import invented_period_in
+
+    assert invented_period_in(AVERAGE, "how many tasks in January 2023") is None
+
+
+def test_grouping_by_month_is_not_a_restriction_to_one():
+    """ "Which month was my busiest" groups by month and restricts to none. Reporting it
+    would refuse a question the database answers correctly."""
+    from src.sql.date_filter import invented_period_in
+
+    grouped = (
+        "SELECT strftime('%Y-%m', StartDate) AS Month, COUNT(*) FROM TaskGroups "
+        "GROUP BY Month ORDER BY 2 DESC LIMIT 1"
+    )
+    assert invented_period_in(grouped, "which month was my busiest") is None
+
+
+def test_a_deadline_comparison_is_not_an_invented_period():
+    """Overdue compares EndDate against today and names no period. It must stay."""
+    from src.sql.date_filter import invented_period_in
+
+    overdue = "SELECT COUNT(*) FROM TaskGroups WHERE TaskGroups.EndDate < '2026-08-29'"
+    assert invented_period_in(overdue, "how many of my tasks are overdue") is None

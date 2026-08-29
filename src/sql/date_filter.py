@@ -47,10 +47,22 @@ from src.sql import prune
 # "late", "due next week" are all questions about a deadline, and the deadline is the
 # subject of the question rather than a window the model invented around it. The fault
 # this guard exists for has only ever been an invented range over the task's own date.
+_COLUMNS = r"(?:StartDate|TaskStateDate|LastModificationDate|CreationDate)"
+
 _DATE_PREDICATE = re.compile(
-    r"(?:[A-Za-z_][A-Za-z0-9_]*\s*\.\s*)?"
-    r"(?:StartDate|TaskStateDate|LastModificationDate|CreationDate)"
-    r"\s*(?:>=|<=|>|<|=)\s*'[^']*'",
+    r"(?:[A-Za-z_][A-Za-z0-9_]*\s*\.\s*)?" + _COLUMNS + r"\s*(?:>=|<=|>|<|=)\s*'[^']*'",
+    re.IGNORECASE,
+)
+
+# The same restriction written through strftime, which the plain pattern above does not
+# see. Asked for the average number of tasks per month, a question naming no month at
+# all, the model wrote the count of one hardcoded month divided by the number of months
+# and answered 0.75. Nothing had asked about January 2023, and nothing on screen
+# mentioned it.
+_DATE_PART_PREDICATE = re.compile(
+    r"strftime\s*\(\s*'%[^']*'\s*,\s*(?:[A-Za-z_][A-Za-z0-9_]*\s*\.\s*)?"
+    + _COLUMNS
+    + r"\s*\)\s*(?:>=|<=|>|<|=)\s*'[^']*'",
     re.IGNORECASE,
 )
 
@@ -104,10 +116,11 @@ def drop_unrequested_date_filter(sql: str, question: str) -> tuple[str, str | No
     """
     if names_a_period(question):
         return sql, None
-    if not _DATE_PREDICATE.search(sql):
+    if not _DATE_PREDICATE.search(sql) and not _DATE_PART_PREDICATE.search(sql):
         return sql, None
 
     rewritten = prune.remove_predicates(sql, _DATE_PREDICATE)
+    rewritten = prune.remove_predicates(rewritten, _DATE_PART_PREDICATE)
     if rewritten == sql:
         return sql, None
 
@@ -116,3 +129,19 @@ def drop_unrequested_date_filter(sql: str, question: str) -> tuple[str, str | No
         "a narrower question than the one asked"
     )
     return rewritten, note
+
+
+def invented_period_in(sql: str, question: str) -> str | None:
+    """A period the query restricts to that the question never named, if one survived.
+
+    Removing a condition is only safe where it sits in a WHERE clause. The one that
+    prompted this sits inside `CASE WHEN`, where taking it out leaves `CASE WHEN THEN`
+    and nothing to run, so it has to be reported instead of repaired. Reported means
+    the counting path declines and the records answer, which for "what is the average
+    number of tasks per month" is an honest account of what is not recorded rather than
+    0.75.
+    """
+    if names_a_period(question):
+        return None
+    match = _DATE_PART_PREDICATE.search(sql)
+    return " ".join(match.group(0).split()) if match else None
