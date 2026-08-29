@@ -248,7 +248,13 @@ def cited_in(answer: str, citations: list[Citation]) -> list[Citation]:
     keeps the full list, because there the retrieved set genuinely is the best account
     available of what the answer was written from.
     """
-    marked = set(re.findall(r"\[task_db:([^\]]+)\]", answer))
+    # A marker carries the record reference the model was shown, and for anything
+    # other than a task's own description that reference has more in it than the task
+    # number: a reply is "task_db:<task>:reason-<id>". Comparing the whole of that
+    # against the task number matched nothing, so an answer citing three records
+    # listed one, and an answer whose markers were all replies listed none while
+    # displaying the markers. Only the part before the first colon is the task.
+    marked = {reference.split(":")[0] for reference in re.findall(r"\[task_db:([^\]]+)\]", answer)}
     if not marked:
         return citations
     kept = [citation for citation in citations if str(citation.task_id) in marked]

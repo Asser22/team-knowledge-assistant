@@ -24,10 +24,13 @@ from src.sql import (
     date_filter,
     deleted_rows,
     duplicate_rows,
+    durations,
     function_names,
     identity_filter,
+    impossible_dates,
     malformed,
     out_of_scope,
+    overdue,
     relative_dates,
     safety,
     sanity,
@@ -200,6 +203,18 @@ _CORRECTIONS: tuple[Correction, ...] = (
             sql, question, today
         ),
     ),
+    # After the state corrections, so a query that already names a state is left alone,
+    # and after the dates, because it matches a deadline against a written literal.
+    Correction(
+        "overdue means unfinished",
+        lambda sql, question, today, user: overdue.require_unfinished(sql, question),
+    ),
+    # Alongside it, for the same reason: a quantity that is not defined for a row
+    # should not be the answer to a question about that quantity.
+    Correction(
+        "duration needs both dates in order",
+        lambda sql, question, today, user: durations.require_a_real_duration(sql),
+    ),
     # Shape again, once the conditions are settled. An inner join on Tasks the question
     # needs nothing from drops task groups; a listing join repeats them; and a join
     # without its own deleted-row test counts assignments that no longer exist.
@@ -285,10 +300,27 @@ def answer_counting_question(
     # runs on the finished query so a topic the model did filter on counts as an
     # answer, and before the query runs because there is nothing worth learning from a
     # count of the wrong thing. See src/sql/counted_thing.py.
+    # A date that cannot exist, read from the finished query rather than the question,
+    # because a date reaches the query as a literal whatever wording produced it. This
+    # is a refusal rather than a decline: searching the records for 29 February 2023
+    # would spend a minute confirming the same absence by a worse route.
+    impossible = impossible_dates.impossible_date_in(sql)
+    if impossible is not None:
+        result.rejected_reason = f"the question asks about {impossible}, which is not a real date"
+        result.refusal_message = impossible_dates.explain(impossible)
+        return result
+
     missing = counted_thing.unrelated_subject(question, sql)
     if missing is not None:
-        result.rejected_reason = f"the question counts {missing}, which this data does not hold"
-        result.refusal_message = out_of_scope.not_a_thing_here(missing)
+        # A decline rather than a refusal, so the records are searched instead. The
+        # count is certainly wrong, and the answer is not always absent: "how many
+        # posts go on the channel" was answered 29,770, and the records say two per
+        # channel, in a task nobody would find by counting rows. Refusing outright
+        # threw that away along with the wrong number.
+        result.rejected_reason = (
+            f"the question counts {missing}, which is not something this data holds, "
+            f"so the number would be a count of tasks under another name"
+        )
         return result
 
     try:

@@ -23,11 +23,15 @@ EVERYTHING = "SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups WHERE TaskGro
         ("how many cars do I have", "cars"),
         ("how many meetings do I have", "meetings"),
         ("how many hours did I spend", "hours"),
+        ("how many posts go on the channel", "posts"),
+        ("كام بوست مطلوب ينزل على الـ channel؟", "بوست"),
         ("how much money did I spend", "money"),
         ("كام عربيه عندي", "عربيه"),
     ],
 )
-def test_a_subject_this_data_does_not_hold_is_refused(question, subject):
+def test_a_subject_this_data_does_not_hold_is_declined(question, subject):
+    """One word, because that is where the head of a noun phrase sits. Reading further
+    gave "posts go", which is not a subject anybody would recognise read back."""
     assert unrelated_subject(question, EVERYTHING) == subject
 
 
@@ -77,6 +81,22 @@ def test_a_question_that_names_no_subject_is_about_tasks(question):
     ],
 )
 def test_punctuation_stuck_to_the_subject_does_not_hide_it(question):
+    assert unrelated_subject(question, EVERYTHING) is None
+
+
+# Both lists are written in lower case, and the subject was compared to them as typed.
+# "HOW MANY TASKS ARE ASSIGNED TO ME" read "TASKS" as something this data does not
+# hold, so the first question of the demonstration failed whenever it was typed in
+# capitals, and so did anything a phone had capitalised on the way in.
+@pytest.mark.parametrize(
+    "question",
+    [
+        "HOW MANY TASKS ARE ASSIGNED TO ME",
+        "How Many Tasks Do I Have",
+        "How many tasks have I completed?",
+    ],
+)
+def test_capitalisation_does_not_hide_the_subject(question):
     assert unrelated_subject(question, EVERYTHING) is None
 
 

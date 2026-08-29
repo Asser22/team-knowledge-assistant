@@ -136,3 +136,50 @@ def test_range_covers_the_whole_final_day():
     assert result is not None
     assert result.end.hour == 23
     assert result.end.minute == 59
+
+
+# A date the database computes reads the machine's clock, and the model writes one
+# despite the prompt forbidding it. Substituting the reference date for it was already
+# done; substituting it for *every* modifier was still wrong, just wrong by a day
+# rather than by everything. And two forms were not recognised at all.
+class TestComputedDatesWorkOutToWhatTheyMean:
+    TODAY = date(2026, 8, 29)
+
+    def _bound(self, sql: str) -> str:
+        from src.sql.relative_dates import _replace_computed_dates
+
+        rewritten, note = _replace_computed_dates(sql, self.TODAY)
+        assert note is not None
+        return rewritten.split("WHERE ")[1].strip()
+
+    def test_tomorrow_is_tomorrow(self):
+        """Equality was not among the operators matched, so "how many tasks are due
+        tomorrow" kept a comparison against a date the database computed, matched
+        nothing, answered 0, and did not mention a date in its criteria line."""
+        assert (
+            self._bound("SELECT 1 WHERE TaskGroups.EndDate = date('now', '+1 day')")
+            == "TaskGroups.EndDate = '2026-08-30'"
+        )
+
+    def test_a_computed_date_wrapped_in_strftime_is_still_a_computed_date(self):
+        """The form "كام تاسك خلصتها من سنتين" produced."""
+        sql = "SELECT 1 WHERE t.TaskStateDate >= strftime('%Y-%m-%d', date('now', '-2 years'))"
+        assert self._bound(sql) == "t.TaskStateDate >= '2024-08-29'"
+
+    def test_start_of_year_is_the_first_of_january(self):
+        sql = "SELECT 1 WHERE TaskGroups.StartDate >= date('now', 'start of year')"
+        assert self._bound(sql) == "TaskGroups.StartDate >= '2026-01-01'"
+
+    def test_a_month_back_from_a_day_that_month_does_not_have_is_clamped(self):
+        """SQLite rolls the 31st into the next month. Neither is what somebody means,
+        and the clamp keeps the result inside the period that was named."""
+        from src.sql.relative_dates import _shift_months
+
+        assert _shift_months(date(2026, 3, 31), -1) == date(2026, 2, 28)
+        assert _shift_months(date(2024, 3, 31), -1) == date(2024, 2, 29)
+
+    def test_a_date_written_down_is_left_alone(self):
+        from src.sql.relative_dates import _replace_computed_dates
+
+        sql = "SELECT 1 WHERE TaskGroups.StartDate >= '2020-01-01'"
+        assert _replace_computed_dates(sql, self.TODAY) == (sql, None)

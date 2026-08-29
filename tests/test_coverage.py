@@ -234,3 +234,27 @@ def test_a_single_value_is_cleaned_like_every_other_value():
     assert "<p" not in answer
     assert "&#" not in answer
     assert "اى tactics اقوم" in answer
+
+
+# A marker carries the record reference the model was shown, and for anything other
+# than a task's own description that reference holds more than the task number: a reply
+# is "task_db:<task>:reason-<id>". Comparing the whole of it against the task number
+# matched nothing, so an answer citing three records listed one source, and an answer
+# whose markers were all replies displayed its markers above the line "sources: none".
+def test_a_reference_with_more_than_the_task_number_still_finds_its_record():
+    citations = [
+        Citation(task_id="4260", piece_id="p4260", excerpt="a reply"),
+        Citation(task_id="4265", piece_id="p4265", excerpt="a description"),
+        Citation(task_id="4266", piece_id="p4266", excerpt="unrelated"),
+    ]
+    answer = "Two records say so [task_db:4260:reason-229563] and [task_db:4265]."
+    assert [c.task_id for c in cited_in(answer, citations)] == ["4260", "4265"]
+
+
+def test_an_answer_whose_markers_are_all_replies_keeps_its_sources():
+    citations = [
+        Citation(task_id="4260", piece_id="p4260", excerpt="a reply"),
+        Citation(task_id="4266", piece_id="p4266", excerpt="unrelated"),
+    ]
+    answer = "The reply says so [task_db:4260:reason-1]."
+    assert [c.task_id for c in cited_in(answer, citations)] == ["4260"]

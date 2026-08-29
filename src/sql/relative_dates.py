@@ -87,8 +87,16 @@ _PERIODS: tuple[tuple[re.Pattern[str], object], ...] = tuple(
 # 3,637. A zero from a malformed date is indistinguishable from a zero that is true.
 _DATE_BOUND = re.compile(
     r"(?P<column>(?:[A-Za-z_][A-Za-z0-9_]*\s*\.\s*)?(?:StartDate|EndDate|TaskStateDate))"
-    r"\s*(?P<operator>>=|<=|>|<)\s*"
-    r"(?P<value>'[^']*'|date\s*\([^()]*(?:\([^()]*\))?[^()]*\)|datetime\s*\([^()]*\)"
+    # Equality belongs here as much as the inequalities do. Left out, "how many tasks
+    # are due tomorrow" kept its `EndDate = date('now', '+1 day')`, which compares a
+    # column holding a time of day against a date and matches nothing: the answer was
+    # 0, and the condition was not in the criteria line either, so nothing on screen
+    # said a date had been involved at all.
+    r"\s*(?P<operator>>=|<=|<>|!=|>|<|=)\s*"
+    # strftime around a computed date is the same fault wearing a hat, and it was the
+    # form "كام تاسك خلصتها من سنتين" produced.
+    r"(?P<value>'[^']*'|strftime\s*\([^()]*(?:\([^()]*\))?[^()]*\)"
+    r"|date\s*\([^()]*(?:\([^()]*\))?[^()]*\)|datetime\s*\([^()]*\)"
     r"|CURRENT_DATE|CURRENT_TIMESTAMP)",
     re.IGNORECASE,
 )
@@ -96,7 +104,16 @@ _DATE_BOUND = re.compile(
 # Whether the right-hand side is computed by the database rather than written down.
 # These are always wrong here: the reference date a question is asked against is not
 # always the machine's clock, and an invented modifier fails silently.
-_COMPUTED_DATE = re.compile(r"^\s*(?:date\s*\(|datetime\s*\(|CURRENT_)", re.IGNORECASE)
+_COMPUTED_DATE = re.compile(
+    r"^\s*(?:date\s*\(|datetime\s*\(|strftime\s*\(|CURRENT_)", re.IGNORECASE
+)
+
+# The modifiers SQLite understands that these questions actually produce. Evaluating
+# them is what turns a wrong answer into a right one rather than into a refusal:
+# "due tomorrow" means tomorrow, and substituting today for it is still wrong, just
+# wrong by one day instead of by everything.
+_MODIFIER = re.compile(r"(?P<sign>[+-])\s*(?P<count>\d+)\s*(?P<unit>day|month|year)s?", re.I)
+_START_OF = re.compile(r"start\s+of\s+(?P<unit>day|month|year)", re.IGNORECASE)
 
 
 def resolve(question: str, today: date) -> tuple[date, date] | None:
@@ -159,16 +176,62 @@ def _replace_computed_dates(sql: str, today: date) -> tuple[str, str | None]:
     def rewrite(match: re.Match[str]) -> str:
         if not _COMPUTED_DATE.match(match.group("value")):
             return match.group(0)
-        replaced.append(" ".join(match.group("value").split()))
-        return f"{match.group('column')} {match.group('operator')} '{today.isoformat()}'"
+        value = " ".join(match.group("value").split())
+        replaced.append(value)
+        resolved = _evaluate(value, today)
+        return f"{match.group('column')} {match.group('operator')} '{resolved.isoformat()}'"
 
     rewritten = _DATE_BOUND.sub(rewrite, sql)
     if not replaced:
         return sql, None
 
     note = (
-        "replaced " + "; ".join(replaced) + f" with {today.isoformat()}, the date this "
-        "question is being asked against. A date the database computes reads the "
-        "machine's clock, and an invented modifier is null rather than an error"
+        "replaced " + "; ".join(replaced) + " with the date it works out to against "
+        f"{today.isoformat()}, the date this question is being asked against. A date "
+        "the database computes reads the machine's clock, and an invented modifier is "
+        "null rather than an error"
     )
     return rewritten, note
+
+
+def _evaluate(expression: str, today: date) -> date:
+    """What a computed date expression works out to against the reference date.
+
+    Only the modifiers these questions produce are understood. Anything else leaves
+    the reference date itself, which is what this did for every expression before:
+    wrong by a day beats wrong by everything, and a modifier nobody has seen is not
+    worth guessing at.
+    """
+    resolved = today
+    for modifier in _MODIFIER.finditer(expression):
+        count = int(modifier.group("count"))
+        if modifier.group("sign") == "-":
+            count = -count
+        unit = modifier.group("unit").lower()
+        if unit == "day":
+            resolved += timedelta(days=count)
+        elif unit == "month":
+            resolved = _shift_months(resolved, count)
+        else:
+            resolved = _shift_months(resolved, 12 * count)
+    for start in _START_OF.finditer(expression):
+        unit = start.group("unit").lower()
+        if unit == "month":
+            resolved = resolved.replace(day=1)
+        elif unit == "year":
+            resolved = resolved.replace(month=1, day=1)
+    return resolved
+
+
+def _shift_months(value: date, months: int) -> date:
+    """The same day of the month, that many months away, clamped to a real date.
+
+    The 31st of a month shifted onto a month with 30 days is the 30th. SQLite rolls
+    it over into the next month instead, and neither is what somebody means by "two
+    years ago"; the clamp keeps the result inside the period that was named.
+    """
+    total = value.year * 12 + (value.month - 1) + months
+    year, month = divmod(total, 12)
+    month += 1
+    day = min(value.day, calendar.monthrange(year, month)[1])
+    return date(year, month, day)

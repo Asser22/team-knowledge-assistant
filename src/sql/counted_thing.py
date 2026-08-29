@@ -272,7 +272,13 @@ def unrelated_subject(question: str, sql: str) -> str | None:
 
 
 def _subject_of(question: str) -> list[str]:
-    """The words naming what is being counted, taken from directly after the count.
+    """The head noun of what is being counted, taken from directly after the count.
+
+    One word, because that is where the head of a noun phrase sits in both languages
+    and because everything after it is a description of it. Reading further gave
+    "posts go" for "how many posts go on the channel" and the whole of
+    "بوست مطلوب ينزل علي ال channel" for its Arabic equivalent, which is not a subject
+    anybody would recognise being read back to them.
 
     Reading stops at the first word that carries no subject, rather than dropping
     those words wherever they appear. "How many did I complete last year" would
@@ -286,12 +292,17 @@ def _subject_of(question: str) -> list[str]:
     if match is None:
         return []
     subject: list[str] = []
-    for word in match.group("subject").split():
+    for word in match.group("subject").split()[:1]:
         # Punctuation comes off first. Arabic punctuation sits in the same Unicode
         # block as Arabic letters, so "كام تاسك؟" leaves the question mark attached
         # and "تاسك؟" matches nothing: the count this data exists to produce was
         # refused as a count of something it does not hold.
-        word = word.strip(_PUNCTUATION)
+        # Lowercased before either set is consulted. Both lists are written in lower
+        # case, and without this "HOW MANY TASKS ARE ASSIGNED TO ME" read "TASKS" as a
+        # subject this data does not hold: the question that is the first line of the
+        # demonstration failed whenever it was typed in capitals, and so did anything
+        # a phone had capitalised for the person typing it.
+        word = word.strip(_PUNCTUATION).lower()
         if word in _NOT_A_SUBJECT or len(word) < 2:
             break
         subject.append(word)

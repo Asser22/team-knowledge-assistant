@@ -128,21 +128,3 @@ anything about how many you have.
 Check it with GET /health, which reports the database separately.
 
 مش قادر أوصل لقاعدة بيانات التاسكات، فمش هينفع يطلع أي رقم."""
-
-
-def not_a_thing_here(subject: str) -> str:
-    """For a count of something this data does not hold.
-
-    Naming the subject back matters more here than in the other refusals. The person
-    asked about one thing and the system holds another, and a general "that is not in
-    this data" leaves them unsure whether they were understood or whether the question
-    simply failed. Saying the word back settles it in one line.
-    """
-    return (
-        f"There is nothing recorded here about {subject}.\n\n"
-        f"This data is task records: what the work is, when it starts and is due, who "
-        f"it is assigned to, and what state it is in. A count can only be a count of "
-        f"those, so counting {subject} would mean handing you the number of tasks you "
-        f"have and calling it something else.\n\n"
-        f"مفيش حاجة متسجلة هنا عن {subject}. الداتا دي تاسكات بس."
-    )
