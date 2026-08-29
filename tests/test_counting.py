@@ -475,6 +475,9 @@ def test_the_order_the_faults_were_traced_to_is_the_order_here():
     assert order.index("missing keyword") == 0
     # A rule looking for AssigneeId does not recognise AssignedTo.
     assert order.index("column name") < order.index("identity not asked for")
+    # A misspelled function fails the statement the same way a misspelled column does,
+    # so it is repaired alongside it and before anything reads the query.
+    assert order.index("function name") < order.index("identity not asked for")
     # Substituting first turned a literal into the parameter, which removal then
     # stripped: 7,890 instead of 155.
     assert order.index("own identifier") > order.index("identity not asked for")

@@ -23,6 +23,7 @@ from src.sql import (
     date_filter,
     deleted_rows,
     duplicate_rows,
+    function_names,
     identity_filter,
     malformed,
     out_of_scope,
@@ -110,7 +111,7 @@ class Correction(NamedTuple):
     `name` is what the request log calls it. `apply` takes the query, the question,
     the reference date and the asker's identifier, and returns the query with a note
     when it changed anything. Most corrections need two of those four; the uniform
-    shape is what lets them be a list rather than twelve near identical blocks, and
+    shape is what lets them be a list rather than thirteen near identical blocks, and
     what puts the order in one place instead of spread down a function.
     """
 
@@ -118,7 +119,7 @@ class Correction(NamedTuple):
     apply: Callable[[str, str, date, str], tuple[str, str | None]]
 
 
-# Twelve corrections, in this order. Each one is a fault the model commits reliably
+# Thirteen corrections, in this order. Each one is a fault the model commits reliably
 # enough that a prompt cannot be trusted with it, and each is documented in its own
 # module with the question that produced it.
 #
@@ -139,6 +140,14 @@ _CORRECTIONS: tuple[Correction, ...] = (
     Correction(
         "column name",
         lambda sql, question, today, user: column_names.correct_column_names(sql),
+    ),
+    # And the same one level down. A misspelled function fails the statement just as a
+    # misspelled column does, and it fails in a way that reads as missing data: asked
+    # which task took the longest, JULIARY for julianday left the question answered
+    # from prose, saying the records do not record how long a task took.
+    Correction(
+        "function name",
+        lambda sql, question, today, user: function_names.correct_function_names(sql),
     ),
     # Identity, three ways, and the order among them matters. A restriction the
     # question did not ask for is removed first, then one it did ask for is added, then
@@ -238,7 +247,7 @@ def answer_counting_question(
     sql = generated_sql if generated_sql is not None else generate_sql(question, today)
     result = CountingResult(sql_generated=sql)
 
-    # Twelve corrections, in this order, each one a fault the model commits reliably
+    # Thirteen corrections, in this order, each one a fault the model commits reliably
     # enough that a prompt cannot be trusted with it. Every one either widens the query
     # or narrows it inside the permission scope, and the scope is added afterwards
     # regardless, so none of them can reach a row the person may not see. A botched
