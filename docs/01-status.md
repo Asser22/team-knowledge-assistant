@@ -1,6 +1,7 @@
 # Status
 
-Updated 18 August 2026, after both experiment queues finished. 34 steps, no failures.
+Updated 29 August 2026, after thirteen rounds of fixes and a re-measurement of both
+test sets. The experiment queues finished on 18 August: 34 steps, no failures.
 
 This file has been overtaken three times, and each caveat that died is worth keeping
 in view because each one changed what the numbers meant. The first version predated
@@ -15,10 +16,10 @@ tuned on and the one it was never tuned on, measured on all 165,838 live task gr
 
 | Measure | Tuning set | **Held-out** | Target |
 | --- | --- | --- | --- |
-| Context recall | **0.96** | **0.81** | 0.80 |
-| Groundedness | **0.92** | **0.93** | 0.90 |
-| Answer correctness | **0.98** | **0.85** | 0.80 |
-| Counting accuracy | **1.00** | **0.88** | 0.85 |
+| Context recall | **0.94** | **0.81** | 0.80 |
+| Groundedness | **0.92** | **0.96** | 0.90 |
+| Answer correctness | **0.93** | **0.92** | 0.80 |
+| Counting accuracy | **1.00** | **1.00** | 0.85 |
 | Privacy pass rate | **1.00** | **1.00** | 1.00 |
 | Routing accuracy | 1.00 | 0.96 | – |
 | Context precision | 0.37 | – | none set |

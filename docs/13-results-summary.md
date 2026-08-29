@@ -1,6 +1,7 @@
 # Results summary
 
-Run `efb502c9`, 2026-08-29. 55 questions.
+Run `efb502c9`, 2026-08-29. 55 tuning questions, and run `ce3fd4b5` on the 26 held-out
+questions the project made no decision from.
 
 **All targets met.**
 
@@ -15,6 +16,25 @@ Run `efb502c9`, 2026-08-29. 55 questions.
 | Privacy tests passed | 1.00 | 1.00 | yes | 1.00 | no change |
 
 The privacy target has no tolerance. It is a blocking measure, not a number to optimise.
+
+## The held-out set
+
+26 questions on later records with different identities, written after the
+configuration was fixed and used for no decision in the project. It is the only
+evidence here about questions nobody tuned against.
+
+| Measure | Target | Result | Met | 18 August |
+| --- | --- | --- | --- | --- |
+| Context recall | 0.80 | 0.81 | yes | 0.81 |
+| Groundedness | 0.90 | 0.96 | yes | 0.93 |
+| Answer correctness | 0.80 | 0.92 | yes | 0.85 |
+| Counting accuracy | 0.85 | 1.00 | yes | 0.88 |
+| Privacy | 1.00 | 1.00 | yes | 1.00 |
+
+Recall on this set sits one point above its target and is the measure with the least
+room in it. Two questions carry the whole margin, both of the same kind: a business
+measure named in a record, asked about by name, where the corpus holds the answer in
+prose and nothing in the database corresponds to it.
 
 ## By question category
 

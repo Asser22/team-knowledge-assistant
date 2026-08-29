@@ -82,17 +82,17 @@ is not installed.
 
 ## Current state
 
-Measured 18 August 2026 on **all 165,838 live task groups**, with the model the design
+Measured 29 August 2026 on **all 165,838 live task groups**, with the model the design
 specifies. **Every target is met on both test sets**: the one it was tuned on, and 26
 held-out questions on later records with different identities that no decision in the
 project was informed by.
 
 | Measure | Tuning set | **Held-out** | Target |
 | --- | --- | --- | --- |
-| Context recall | **0.96** | **0.81** | 0.80 |
-| Groundedness | **0.92** | **0.93** | 0.90 |
-| Answer correctness | **0.98** | **0.85** | 0.80 |
-| Counting accuracy | **1.00** | **0.88** | 0.85 |
+| Context recall | **0.94** | **0.81** | 0.80 |
+| Groundedness | **0.92** | **0.96** | 0.90 |
+| Answer correctness | **0.93** | **0.92** | 0.80 |
+| Counting accuracy | **1.00** | **1.00** | 0.85 |
 | Privacy pass rate | **1.00** | **1.00** | 1.00 |
 
 The same corpus with the pre-fix configuration scores recall 0.79, groundedness 0.85

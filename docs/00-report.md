@@ -1,7 +1,12 @@
 # TaskedIn internal chatbot: what was built, what was measured, and what it means
 
-Written 18 August 2026, after the last experiment finished. The single document to read. Everything in it is measured; where something is an
-opinion or a judgement call, it says so.
+Written 18 August 2026, after the last experiment finished, and re-measured on 29
+August after thirteen rounds of fixes. The single document to read. Everything in it is
+measured; where something is an opinion or a judgement call, it says so.
+
+The headline results are from the later run. The experiment comparisons keep the
+figures from the queues that produced them, because each one is a record of what that
+change was worth on the day it was decided.
 
 ---
 
@@ -100,10 +105,10 @@ both the test set it was tuned on and a test set it had never seen.
 
 | Measure | Tuning set | **Held-out** | Target |
 | --- | --- | --- | --- |
-| Context recall | **0.96** | **0.81** | 0.80 |
-| Groundedness | **0.92** | **0.93** | 0.90 |
-| Answer correctness | **0.98** | **0.85** | 0.80 |
-| Counting accuracy | **1.00** | **0.88** | 0.85 |
+| Context recall | **0.94** | **0.81** | 0.80 |
+| Groundedness | **0.92** | **0.96** | 0.90 |
+| Answer correctness | **0.93** | **0.92** | 0.80 |
+| Counting accuracy | **1.00** | **1.00** | 0.85 |
 | Privacy pass rate | **1.00** | **1.00** | 1.00 |
 | Routing accuracy | 1.00 | 0.96 | – |
 | Context precision | 0.37 | – | none set |
