@@ -178,12 +178,21 @@ A short list, in order of how much it would hurt to skip:
    correct default.
 2. **Create the read-only database account** and confirm `check_setup` reports it as
    read-only.
-3. **Re-run the privacy tests against the real data.** A filter that works on a small
-   sample must be confirmed on everything (Phase 9 Step 5).
+3. ~~**Re-run the privacy tests against the real data.**~~ **Done.**
+   `python -m eval.privacy_at_scale` takes every identity that appears as a creator or
+   an assignee, 1,491 of them, and compares what the permission scope returns against
+   what the rule says it should. Both directions, because a filter can fail by showing
+   too much or by hiding too much, and only the first is a breach while both are
+   faults. Result: none seeing too much, none seeing too little.
+
+   The rule is written out in that file rather than imported from the code under test,
+   so a change to the scoping cannot quietly change the thing it is measured against.
+   Re-run it after any change to `src/sql/scope.py` or `src/permissions/`.
 4. **Answer the data protection ownership question.**
 5. **Turn on disk encryption** and move credentials out of `.env`.
 6. **Schedule ingestion, back up the index, and alert on `/health`.**
 7. **Decide log retention.**
 
-Items 1 to 3 are blocking. Nothing about the proof of concept's measured accuracy
-changes whether they are done.
+Items 1 and 2 are blocking and both need infrastructure this project does not
+control: an identity provider and a database account. Item 3 is done. Nothing about
+the proof of concept's measured accuracy changes whether the rest are.

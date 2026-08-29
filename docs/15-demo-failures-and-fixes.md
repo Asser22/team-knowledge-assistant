@@ -1447,6 +1447,79 @@ returned the whole visible scope, 20,962, where the answer is 20,147.
 
 ---
 
+## A thirteenth round: the list of what was left
+
+Not faults this time. An inventory of what the twelve rounds had not covered, worked
+through.
+
+### The permission filter, on everything
+
+The operations document listed re-running the privacy tests against the real data as
+blocking, on the grounds that a filter working on a small sample is not the same as one
+working on everything. The tests ran on synthetic fixtures and on the two identities
+used for demonstrations.
+
+`eval/privacy_at_scale.py` takes **every identity that appears as a creator or an
+assignee, 1,491 of them**, and compares what the permission scope returns against what
+the rule says it should.
+
+Both directions are checked, because a filter can fail by showing too much or by hiding
+too much, and only the first is a breach while both are faults. The rule is written out
+in that file rather than imported from the code under test, so a change to the scoping
+cannot quietly change the thing it is being measured against.
+
+**1,491 identities. None seeing too much. None seeing too little.**
+
+That closes the third of the three blocking items. The other two, connecting the real
+login and creating a read-only database account, need infrastructure this project does
+not control.
+
+### Three question types that produced nothing
+
+"Which month was my busiest" and "how many tasks per month" are a grouping and an
+ordering, neither of which a text search can express, so both reported that the records
+do not contain the answer. The busiest month is now returned with its count:
+**2026-03, 1,615 tasks**, matching a query written by hand.
+
+"Am I completing more tasks than last year" is two counts, not a sentence. Both are
+returned, named for the periods they cover, because the figures are the answer and a
+word like "yes" is a summary of them.
+
+### A proportion that made the reader do the arithmetic
+
+Asked what proportion of their tasks were still open, the model returned the two counts
+and no percentage. Both figures were on the page, so the answer was checkable and
+incomplete.
+
+The percentage is computed from the numbers already there, in code, so it can never
+disagree with the counts beside it. **20,962 total, 13,075 open, 62.4 per cent.**
+
+### A column named for something it is not
+
+`Percentage` is documented as progress from 0 to 100. In the data it is a second copy
+of the state: set on 170,090 of 389,307 live rows, of which **166,793 are exactly 100
+and 3,263 are exactly 0**, with thirty-four rows in the whole database holding anything
+in between. An average over it is about 98 and means nothing.
+
+Questions about average progress are declined rather than answered with that number,
+and the schema now says why.
+
+### The correction chain, named
+
+Twelve rewrites run on every generated query, and they were anonymous lambdas taking
+four arguments most of them ignored. They are named now, the request log records which
+one changed a query rather than only what it said about the change, and the order they
+run in is asserted rather than described.
+
+That order is not cosmetic. Three faults have come from one correction running before
+or after another: substituting the asker's own identifier before removing unrequested
+ones turned 155 into 7,890; a misspelled state made the condition invisible to the rule
+judging it; and an invented date range was corrected instead of removed. A test now
+holds each of those relationships, along with the property the whole chain depends on:
+**every correction is a no-op on a query that is already right.**
+
+---
+
 ## 12. What this cost, and what it says
 
 Eight faults. Six of them were visible in the output at the time and none was caught,
@@ -1519,3 +1592,5 @@ in a meeting.
 | `src/sql/column_names.py` | new: a column named plausibly and wrongly is corrected |
 | `src/sql/prune.py` | a condition inside CASE is never removed |
 | `src/sql/unnecessary_join.py` | a mention is not a comparison; the state lookup widens too |
+| `eval/privacy_at_scale.py` | new: the permission filter against all 1,491 identities |
+| `src/sql/counting.py` | the corrections are named, and their order is asserted |

@@ -308,6 +308,20 @@ The expected counts are written down rather than recomputed, deliberately. If on
 changes because the data changed, this should fail and be looked at rather than
 quietly agreeing with itself.
 
+### The permission filter, against every identity
+
+```bash
+python -m eval.privacy_at_scale
+python -m eval.privacy_at_scale --sample 200
+```
+
+Every identity appearing as a creator or an assignee, compared against what the rule
+says each should see. Both directions are reported: a filter can fail by showing too
+much or by hiding too much, and only the first is a breach while both are faults.
+
+The full run is 1,491 identities and takes about 90 seconds. The sample is for a quick
+check after a change, not a replacement for the full run before a release.
+
 ### Consistency
 
 ```bash
