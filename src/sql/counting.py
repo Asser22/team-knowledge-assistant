@@ -304,7 +304,9 @@ def answer_counting_question(
     # because a date reaches the query as a literal whatever wording produced it. This
     # is a refusal rather than a decline: searching the records for 29 February 2023
     # would spend a minute confirming the same absence by a worse route.
-    impossible = impossible_dates.impossible_date_in(sql)
+    impossible = impossible_dates.impossible_date_in_question(question) or (
+        impossible_dates.impossible_date_in(sql)
+    )
     if impossible is not None:
         result.rejected_reason = f"the question asks about {impossible}, which is not a real date"
         result.refusal_message = impossible_dates.explain(impossible)

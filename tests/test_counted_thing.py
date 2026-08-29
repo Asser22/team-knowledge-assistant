@@ -106,3 +106,34 @@ def test_a_topic_the_query_actually_filtered_on_stands_for_itself():
     filtered = "SELECT COUNT(*) FROM TaskGroups WHERE TaskGroups.Description LIKE '%invoices%'"
     assert unrelated_subject("how many invoices are there", filtered) is None
     assert unrelated_subject("how many invoices are there", EVERYTHING) == "invoices"
+
+
+# A month that does not exist does not exist whichever query gets written for it. The
+# check on the query alone was not enough: asked about month 13 on one run the model
+# wrote `strftime('%m', TaskStateDate) = '13'` and it was caught, and on the next it
+# wrote no month condition at all and the answer was 155, the count of everything
+# completed. Whether the condition reaches the SQL is up to the model; whether the
+# month exists is not.
+@pytest.mark.parametrize(
+    ("question", "subject"),
+    [
+        ("how many tasks did I complete in month 13", "month 13"),
+        ("how many tasks in month 0", "month 0"),
+        ("كام تاسك في الشهر 15", "month 15"),
+        ("how many tasks on day 45 of the year", "day 45"),
+    ],
+)
+def test_an_impossible_month_named_in_the_question_is_caught(question, subject):
+    from src.sql.impossible_dates import impossible_date_in_question
+
+    assert impossible_date_in_question(question) == subject
+
+
+@pytest.mark.parametrize(
+    "question",
+    ["how many tasks in month 12", "how many tasks in month 1", "how many tasks do I have"],
+)
+def test_a_month_that_exists_is_left_alone(question):
+    from src.sql.impossible_dates import impossible_date_in_question
+
+    assert impossible_date_in_question(question) is None
