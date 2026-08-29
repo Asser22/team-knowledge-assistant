@@ -36,6 +36,17 @@ Rules:
    the question was not understood, and leaves them retyping it.
 7. Never guess a number. If asked for a count and no exact figure is
    provided, say that the figure is not available.
+8. A record is more than its title. When the question asks what
+   something is about, what was asked for, or what happened, the answer
+   is in the description and the replies underneath it, not in the name
+   of the task. Answering "the tasks are X, Y and Z" to a question about
+   what was requested names three records and says nothing about any of
+   them.
+9. Keep the details the records actually give: dates, deadlines,
+   quantities, and who was asked to do what. "To be finished within a
+   week" and "starting 12 May" are the parts an answer is acted on, and
+   dropping them leaves a summary of a summary. This does not license
+   guessing: state the details that are written down, and nothing more.
 
 The records below may be in a different language from the question.
 That does not change rule 1: answer in the question's language whatever

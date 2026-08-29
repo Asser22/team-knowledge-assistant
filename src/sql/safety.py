@@ -62,6 +62,18 @@ _FORBIDDEN_KEYWORDS = [
 
 _COMMENT_PATTERN = re.compile(r"(--[^\n]*|/\*.*?\*/)", re.DOTALL)
 
+# An identity column tested against the parameter this system fills with the asker's
+# own number. The comparison cannot disclose anybody: either the row belongs to the
+# person asking or it does not, and the output is whatever the surrounding expression
+# counts. Removed before the projection is inspected, so that the check that follows
+# sees only identities whose values would actually be shown.
+_COMPARED_TO_THE_ASKER = re.compile(
+    r"(?:[A-Za-z_][A-Za-z0-9_]*\s*\.\s*)?"
+    r"(?:AssigneeId|TaskGroupCreatorId|CreatorId|AuthorId|DeleterUserId|UserId)"
+    r"\s*(?:=|==)\s*:permitted_user_id",
+    re.IGNORECASE,
+)
+
 # A model told not to write user filtering sometimes writes it anyway, leaving a
 # placeholder where the identity would go: "WHERE TaskGroupCreatorId = [user_id]".
 # Two real counting questions failed this way. The database rejected them, which is
@@ -237,8 +249,15 @@ def _reject_selecting_identities(sql: str) -> None:
     projection = _projection_of(sql)
     if projection is None:
         return
+    # An identity compared against the asker's own parameter is not an identity being
+    # returned. "What proportion of my tasks did I create" is
+    # SUM(CASE WHEN TaskGroupCreatorId = :permitted_user_id THEN 1 ELSE 0 END) over a
+    # count, whose output is a proportion and whose only mention of a person is the
+    # person asking. Refusing it said this system answers only about your own work, to
+    # somebody asking about nothing else.
+    inspected = _COMPARED_TO_THE_ASKER.sub(" ", projection)
     for column in _IDENTITY_COLUMNS:
-        if re.search(rf"(?<![A-Za-z_]){column}(?![A-Za-z_])", projection, re.IGNORECASE):
+        if re.search(rf"(?<![A-Za-z_]){column}(?![A-Za-z_])", inspected, re.IGNORECASE):
             raise AnotherPersonError(
                 f"the query returns {column}, which identifies a person, and this "
                 "system answers only about the work of whoever is asking"

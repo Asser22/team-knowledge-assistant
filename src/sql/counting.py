@@ -20,9 +20,11 @@ from sqlalchemy.exc import DatabaseError, StatementError
 from src import config
 from src.sql import (
     column_names,
+    contradiction,
     counted_thing,
     date_filter,
     deleted_rows,
+    dropped_detail,
     duplicate_rows,
     durations,
     function_names,
@@ -253,6 +255,17 @@ def answer_counting_question(
     # The pipeline checks this too, before it chooses a route. Repeated here because
     # this function is also called directly, by scripts/db.py, and a rule this
     # important should not depend on every caller remembering it.
+    # Two conditions that cannot both hold. Checked before anything is generated,
+    # because no query can be written for it and the model's response to being asked
+    # for one is to drop half the question and count the rest: "how many completed
+    # tasks are not completed" came back 7,890. See src/sql/contradiction.py.
+    impossible_pair = contradiction.impossible_pair_in(question)
+    if impossible_pair is not None:
+        result = CountingResult(sql_generated="")
+        result.rejected_reason = f"the question asks for {impossible_pair}, which nothing can be"
+        result.refusal_message = contradiction.explain(impossible_pair)
+        return result
+
     refusal = out_of_scope.refusal_for(question, user_id)
     if refusal is not None:
         result = CountingResult(sql_generated="")
@@ -404,7 +417,16 @@ def answer_counting_question(
 
     # Last, once the number and the sentence describing it both exist, because the
     # check is on the two of them together rather than on either alone.
-    result.warning = sanity.warning_for(engine, user_id, result.criteria, result.single_number)
+    #
+    # Two warnings, and both are warnings for the same reason: each describes something
+    # that is usually a fault and is occasionally not, and a person shown the figure
+    # alongside the doubt can settle it in seconds where a refusal would take that away.
+    warnings = [
+        sanity.warning_for(engine, user_id, result.criteria, result.single_number),
+        dropped_detail.warning_for(question, checked, user_id),
+    ]
+    said = [warning for warning in warnings if warning]
+    result.warning = "\n\n".join(said) if said else None
     return result
 
 
