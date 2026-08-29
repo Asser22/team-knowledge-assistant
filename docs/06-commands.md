@@ -289,6 +289,22 @@ The reference queries are re-checked against the database on every run, so an
 expectation that no longer matches the data is reported as a stale test set rather
 than as a failure of the system.
 
+### Hard questions
+
+```bash
+python -m eval.hard_questions --first <id> --second <id>
+```
+
+Eighteen properties, each one a fault a deliberately awkward question exposed. These
+check what must not happen rather than what the answer should be, because most of these
+questions have no single right answer: a subject this data does not hold never gets a
+number, capitals do not change an answer, no answer reports a negative duration, a date
+that does not exist is not counted as zero, and "overdue" gives the same figure in all
+three of its phrasings.
+
+The questions carry no real subject matter. Anything topical in them is invented, and
+no check depends on what the records contain.
+
 ### Regression
 
 ```bash

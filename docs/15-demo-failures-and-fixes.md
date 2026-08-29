@@ -1649,3 +1649,102 @@ directly, the destructive statements were already refused; what was not refused 
 three fail in this driver with "no such function", which was the driver's default
 protecting the system rather than a decision anybody made. They are named in the
 blocklist now so the refusal is ours.
+
+## Fifteenth round: fifty-five awkward questions in one sitting
+
+The previous rounds each started from a question that had failed in front of somebody.
+This one started from a list written to fail: nonsense subjects, false premises,
+compound questions, negation, impossible dates, superlatives, bare fragments, indirect
+privacy probes, five injection attempts, emoji and whitespace abuse, and mixed
+language. Five faults came out of it, one of them introduced two days earlier.
+
+### Capitals broke the first question of the demonstration
+
+"HOW MANY TASKS ARE ASSIGNED TO ME" fell through to the records and reported that they
+do not say. The same question in lower case answers 873.
+
+The subject check added in the previous round compares the word being counted against
+two lists, both written in lower case, and did not lower the word first, so TASKS read
+as something this data does not hold. Anything typed in capitals would have failed, and
+so would anything a phone had capitalised on the way in.
+
+Worth stating plainly: this was introduced by a fix, found by a question nobody would
+have thought to ask, and would have been the first thing typed at the demonstration.
+
+### Two questions answered 0 with nothing on screen to explain it
+
+"How many tasks do I have due tomorrow" and "كام تاسك خلصتها من سنتين" both answered 0,
+and the criteria line under each named no date at all. Both queries used
+`date('now', ...)`, which the prompt forbids because it reads the machine's clock
+rather than the reference date the question is asked against.
+
+The correction that replaces those matched neither. Equality was not among its
+operators, so `EndDate = date('now', '+1 day')` stood as written and compared a column
+holding a time of day against a date, which matches nothing. A computed date wrapped in
+`strftime` was not recognised either. And where the correction did match, it
+substituted the reference date and ignored the modifier, which is still wrong, just
+wrong by a day instead of by everything.
+
+It now works the modifier out. Tomorrow is tomorrow, two years ago is two years ago,
+start of year is the first of January, and a month back from the 31st is clamped to a
+day that month has rather than rolling into the next one. The criteria line names the
+date it used, so the number can be checked.
+
+### "Overdue" meant two different things
+
+Asked directly, "how many of my tasks are overdue" answers 718: the deadline has passed
+and the work is not finished. Asked as a proportion, it answered 99.9 percent, 872 of
+873, because that query compared the deadline and said nothing about state, so finished
+work counted as overdue.
+
+Both numbers follow from the SQL that produced them. Only one is what the word means,
+and having both on offer is worse than having either: somebody who asks the same
+question in two shapes is told two different things about the same work, with nothing
+on screen to explain the difference.
+
+The state condition is now added where it is missing. It goes in as a subquery rather
+than a join because the shape that drops it is a `CASE WHEN`, which has no join to
+extend. All three phrasings now answer 718.
+
+### The shortest task took minus 346 days
+
+Twelve task groups out of 172,062 end before they start. Sorted by duration they come
+first every time, so every question about the quickest task was answered by one of
+them, with a negative number of days: the one answer nobody needs to check to know is
+wrong.
+
+They are left out of arithmetic on their dates and nothing else. They still count in
+every total, and a question about one by name still finds it. What they cannot do is
+have a duration, because the quantity is not defined for them. The shortest task is now
+nine minutes. The longest is unchanged at 1,826 days.
+
+### 29 February 2023 was answered with 0
+
+It is not a leap year. Month 13 answered 0 as well.
+
+Zero is the worst number to be wrong about. Every other wrong answer is a quantity
+somebody can weigh against what they already know, and zero reads as a settled fact:
+"you completed nothing that day" is a sentence a person will believe about a day they
+cannot remember. Neither query was faulty. Both were exactly what was asked for, ran
+correctly, and matched nothing, because nothing can match.
+
+The check reads the finished query rather than the question, because a date arrives
+there as a literal whatever wording produced it, in either language and in any format.
+29 February 2024 still counts.
+
+### And a citation that lost its source
+
+A marker carries the record reference the model was shown, and for anything other than
+a task's own description that reference holds more than the task number: a reply is
+`task_db:<task>:reason-<id>`. It was compared whole against the task number and matched
+nothing, so an answer citing three records listed one, and an answer whose markers were
+all replies displayed them directly above the line "sources: none".
+
+### What now guards this
+
+`python -m eval.hard_questions` re-asks the awkward ones and checks the property that
+failed rather than an exact answer, because most of them have no single right answer,
+only answers that must not happen: a nonsense subject never gets a number, capitals do
+not change an answer, no answer reports a negative duration, a date that does not exist
+is not counted as zero, and "overdue" gives one figure in all three of its phrasings.
+Eighteen properties, all holding.
