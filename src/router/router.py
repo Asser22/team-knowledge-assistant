@@ -30,7 +30,13 @@ _COUNTING_PATTERNS = [
     # Ratios. These are arithmetic over the same rows a count reads, so they belong
     # with the database rather than with a text search, which reported that the
     # records do not contain the percentage of tasks completed.
-    re.compile(r"\b(percentage|percent|proportion|share|ratio|rate)\b", re.IGNORECASE),
+    re.compile(r"\b(percentage|percent|proportion|ratio)\b", re.IGNORECASE),
+    # "Rate" and "share" are ordinary nouns before they are arithmetic. "What is the
+    # client satisfaction rate based on" and "what is the target turnover rate for this
+    # year" are questions about what a record says, and matching the bare word sent both
+    # to the database, which has no such column and returned nothing at all. They ask
+    # for arithmetic only when they say the rate of what.
+    re.compile(r"\b(rate|share)\s+of\b", re.IGNORECASE),
     re.compile(r"\bwhat\s+(?:fraction|share)\s+of\b", re.IGNORECASE),
     # A maximum over a grouping, and a comparison between two periods. Both are
     # arithmetic over the rows a count reads, and both went to a text search that

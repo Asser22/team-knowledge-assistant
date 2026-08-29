@@ -259,6 +259,35 @@ def test_an_enumeration_without_a_topic_still_reaches_the_database(question):
     assert router.route(question, use_model=False) in ("counting", "both")
 
 
+# "Rate" and "share" are ordinary nouns before they are arithmetic. Matching the bare
+# word sent "what is the client satisfaction rate based on" to the database, which has
+# no such column, and the question that had been answered from the records returned
+# nothing at all.
+@pytest.mark.parametrize(
+    "question",
+    [
+        "What is the client satisfaction rate based on?",
+        "What is the target turnover rate for this year?",
+    ],
+)
+def test_a_rate_that_names_a_business_measure_is_searched(question):
+    assert router.route(question, use_model=False) == "search"
+
+
+# And the arithmetic those words do introduce still reaches the database.
+@pytest.mark.parametrize(
+    "question",
+    [
+        "what percentage of my tasks are completed",
+        "what proportion of my tasks are still open",
+        "what is the completion rate of my tasks",
+        "what share of my tasks are overdue",
+    ],
+)
+def test_a_ratio_over_the_rows_a_count_reads_still_counts(question):
+    assert router.route(question, use_model=False) in ("counting", "both")
+
+
 # A question that asks for a number is owed a number, topic or no topic.
 @pytest.mark.parametrize("question", ["how many tasks about training", "كام تاسك عن الشحن؟"])
 def test_a_count_with_a_topic_is_still_counted(question):

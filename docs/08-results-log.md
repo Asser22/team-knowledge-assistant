@@ -586,3 +586,35 @@ These notes become the most valuable part of the final report.
 | 2026-08-12 | Relevance scores from the cross-encoder are around 0.08, not the 0.8 that reads naturally. A recency weight of 0.1 added to a raw score of 0.08 does not nudge the ranking, it replaces it. The tests had used convenient scores near 0.8 and so passed while the behaviour was wrong. Any weight combined with a model's score must be relative to the observed spread, and any test of it must use the magnitudes the model actually produces. |
 | 2026-08-16 | `ollama list` listed `gemma3:12b`, and it was unusable. `ollama show` said "model not found" and every call returned `does not support generate`: a manifest left stale by an older Ollama. Listing a model and being able to call it are different facts, and only the first was ever checked. The probe treats an erroring model as "too slow" and moves on, so the night would have silently run on `gemma3:4b`, the exact caveat the move to the mini was meant to remove, and the Phase 8 comparison, ten hours in, would have refused to start. Preflight now asks every required model to answer a prompt. Same lesson as the re-ranker: a component nobody called is not a working component. |
 | 2026-08-16 | The virtual environment was copied from the laptop with the project folder. It records the absolute path of the interpreter that built it, so on the mini every entry point under `.venv/bin` failed with "no such file or directory", which reads as a broken project rather than a broken symlink. Copying a project is not moving it; `.venv` has to be rebuilt. |
+| 2026-08-29 | Recall fell from 0.955 to 0.785 on an unchanged configuration and the retrieval had not moved: 49 of 55 questions returned byte for byte the same pieces, and the pieces holding the answer were among them. Recall was being computed from the tasks the answer cited. A prompt rule told the model to stop padding refusals with unrelated record numbers, several answers cited less, and a search measure fell because the answers got shorter. A metric named for one half of the system and fed from the other reads as a regression in the half that never changed. |
+
+## Run `efb502c9`, 2026-08-29
+
+The first full run since the eighteenth, after thirteen rounds of fixes. All five
+targets met.
+
+| Measure | Target | 18 August | Now |
+| --- | --- | --- | --- |
+| Context recall | 0.80 | 0.955 | 0.94 |
+| Groundedness | 0.90 | 0.920 | 0.92 |
+| Answer correctness | 0.80 | 0.982 | 0.93 |
+| Counting accuracy | 0.85 | 1.00 | 1.00 |
+| Privacy | 1.00 | 1.00 | 1.00 |
+| Routing | - | 1.00 | 0.96 |
+
+Both runs used the same configuration, sixty candidates shortlisted and three pieces
+kept, so the two columns compare. Correctness is lower than in August and the reason is
+visible in the per question scores: six answers are partially rather than fully
+correct, and none is wrong. The pattern in all six is the same. The search finds the
+record that answers the question and the answer names the task instead of saying what
+the task says, so a question about what happened in a month comes back as a list of
+titles where the expected answer is the content of one of them. That is the next thing
+worth working on, and it is a prompt question rather than a retrieval one: recall on
+those same questions is 1.00.
+
+Three faults were found by comparing this run against the matching August one rather
+than by reading answers, which is the argument for keeping old runs in full:
+enumeration questions that named a topic had been routed to the database, which cannot
+search prose; a question about the company email was refused as a question about a
+colleague; and a question about pay was answered with the message about permission
+rather than the one about absence.
