@@ -118,7 +118,15 @@ def main() -> int:
         return 1
 
     if args.question:
-        ask_one(" ".join(args.question), user, qdrant, engine, today, args.collection)
+        # Wrapped for the same reason the loop below is. This is the smoke test the
+        # runbook says to run before a demonstration, and a stack trace at that moment
+        # reads as a broken system rather than as one question that did not work.
+        try:
+            ask_one(" ".join(args.question), user, qdrant, engine, today, args.collection)
+        except Exception as exc:
+            print(f"\nthat question failed: {exc}")
+            if args.once:
+                return 1
         if args.once:
             return 0
 

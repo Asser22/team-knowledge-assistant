@@ -177,7 +177,12 @@ A short list, in order of how much it would hurt to skip:
    on a real deployment; without it the API refuses every request, which is the
    correct default.
 2. **Create the read-only database account** and confirm `check_setup` reports it as
-   read-only.
+   read-only. Partly closed already: the connection is now opened read-only by the
+   driver, so on SQLite a write is refused by the database rather than only by our own
+   blocklist. That is the second line of defence, not the first. The account is still
+   the thing that matters on SQL Server, where read-only is a grant rather than a
+   connection flag, and where the credentials should not hold write permission in the
+   first place. See `src/sql/connect.py`.
 3. ~~**Re-run the privacy tests against the real data.**~~ **Done.**
    `python -m eval.privacy_at_scale` takes every identity that appears as a creator or
    an assignee, 1,491 of them, and compares what the permission scope returns against
