@@ -10,7 +10,7 @@ from datetime import datetime
 
 from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException
 from pydantic import BaseModel
-from sqlalchemy import create_engine, text
+from sqlalchemy import text
 from sqlalchemy.engine import Engine
 
 from src import pipeline
@@ -18,6 +18,7 @@ from src.api import conversations
 from src.api.auth import current_user_id
 from src.models import AskRequest, AskResponse
 from src.search import collection
+from src.sql import connect
 
 app = FastAPI(title="TaskedIn Internal Chatbot", version="0.1.0")
 
@@ -27,6 +28,10 @@ _engine: Engine | None = None
 def get_engine() -> Engine | None:
     """Read-only connection to the task database, used by the counting path.
 
+    Read-only is enforced by the driver rather than only by the safety check, so a
+    query that got past every rule in `safety` still cannot change anything. See
+    src/sql/connect.py.
+
     Returns None when no connection is configured, which makes the counting path
     unavailable rather than making the whole service fail.
     """
@@ -35,7 +40,7 @@ def get_engine() -> Engine | None:
         url = os.environ.get("TASKEDIN_DB_URL")
         if not url:
             return None
-        _engine = create_engine(url, pool_pre_ping=True)
+        _engine = connect.read_only_engine(url, pool_pre_ping=True)
     return _engine
 
 

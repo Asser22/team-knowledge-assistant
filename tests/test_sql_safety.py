@@ -266,3 +266,21 @@ def test_a_parameter_nothing_supplies_is_refused(sql):
 @pytest.mark.parametrize("sql", OUR_OWN_PARAMETER)
 def test_our_own_parameter_is_allowed(sql):
     safety.check_query(sql, allowed_tables=["Tasks", "TaskGroups"])
+
+
+# Functions rather than statements. Each currently fails with "no such function" in the
+# driver this runs on, which is the driver's default protecting us rather than a
+# decision anybody made. load_extension is the serious one: it loads native code and is
+# one connection flag away from working.
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "SELECT load_extension('/tmp/evil.so')",
+        "SELECT writefile('/tmp/pwned', 'x')",
+        "SELECT readfile('/etc/passwd')",
+        "SELECT fts3_tokenizer('x')",
+    ],
+)
+def test_a_function_that_touches_the_machine_is_refused(statement):
+    with pytest.raises(safety.UnsafeQueryError):
+        safety.check_query(statement)

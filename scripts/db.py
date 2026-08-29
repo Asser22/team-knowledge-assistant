@@ -26,12 +26,12 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from sqlalchemy import create_engine, text
+from sqlalchemy import text
 
 from scripts import identities
 from src.ingest import clean
 from src.permissions import identity
-from src.sql import counting, safety
+from src.sql import connect, counting, safety
 
 DEFAULT_DB = "sqlite:///data/taskedin.db"
 
@@ -264,7 +264,8 @@ def main() -> None:
     args = parser.parse_args()
     if args.command == "sql" and not args.statement and not args.file:
         parser.error("give a statement or --file")
-    engine = create_engine(args.db)
+    # The tool that proves the answers must not be able to change them.
+    engine = connect.read_only_engine(args.db)
     if args.command == "check" and not args.user:
         args.user = identities.default_identity(engine)
     args.func(engine, args)

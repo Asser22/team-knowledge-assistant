@@ -48,6 +48,16 @@ _FORBIDDEN_KEYWORDS = [
     "detach",
     "pragma",
     "into",
+    # Functions rather than statements. None of these exists in the driver this runs
+    # on, so each currently fails with "no such function", which is the driver's
+    # default protecting us rather than a decision anybody made. load_extension is the
+    # serious one: it loads native code, and it is one connection flag away from
+    # working. Named here so the refusal is ours and stays true if the driver changes.
+    "load_extension",
+    "writefile",
+    "readfile",
+    "edit",
+    "fts3_tokenizer",
 ]
 
 _COMMENT_PATTERN = re.compile(r"(--[^\n]*|/\*.*?\*/)", re.DOTALL)

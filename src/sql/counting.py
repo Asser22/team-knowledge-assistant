@@ -20,6 +20,7 @@ from sqlalchemy.exc import DatabaseError, StatementError
 from src import config
 from src.sql import (
     column_names,
+    counted_thing,
     date_filter,
     deleted_rows,
     duplicate_rows,
@@ -278,6 +279,16 @@ def answer_counting_question(
             "the model did not produce a query for this question, which usually means "
             "the database holds nothing that could answer it"
         )
+        return result
+
+    # The subject of the question, against the query that is about to answer it. This
+    # runs on the finished query so a topic the model did filter on counts as an
+    # answer, and before the query runs because there is nothing worth learning from a
+    # count of the wrong thing. See src/sql/counted_thing.py.
+    missing = counted_thing.unrelated_subject(question, sql)
+    if missing is not None:
+        result.rejected_reason = f"the question counts {missing}, which this data does not hold"
+        result.refusal_message = out_of_scope.not_a_thing_here(missing)
         return result
 
     try:
