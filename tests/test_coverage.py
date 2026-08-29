@@ -171,13 +171,13 @@ def test_full_coverage_still_cites():
 
 def test_only_the_records_the_answer_marks_are_cited():
     citations = [
-        Citation(task_id="2753", piece_id="p2753", excerpt="insurance"),
-        Citation(task_id="108672", piece_id="p108672", excerpt="unrelated"),
-        Citation(task_id="97324", piece_id="p97324", excerpt="also unrelated"),
+        Citation(task_id="4260", piece_id="p4260", excerpt="the subject"),
+        Citation(task_id="4265", piece_id="p4265", excerpt="unrelated"),
+        Citation(task_id="4266", piece_id="p4266", excerpt="also unrelated"),
     ]
-    answer = "موضوع التأمين هو إنهاء الموضوع خلال ٥ ايام عمل [task_db:2753]."
+    answer = "الموضوع هو إنهاء الموضوع خلال ٥ ايام عمل [task_db:4260]."
     kept = cited_in(answer, citations)
-    assert [c.task_id for c in kept] == ["2753"]
+    assert [c.task_id for c in kept] == ["4260"]
 
 
 def test_an_answer_marking_several_records_keeps_them_all():
@@ -208,10 +208,10 @@ def test_a_long_block_of_markers_is_stripped():
     "sources: none"."""
     answer = (
         "The records do not contain information about pay. "
-        "[task_db:2946660:reason-3897816, task_db:2946641:reason-3897663, "
-        "task_db:2946660:reason-3897823, task_db:2946660:reason-3897877, "
-        "task_db:2946641:reason-3897724, task_db:2946641:reason-3897670, "
-        "task_db:2946660:reason-3897831]"
+        "[task_db:4280:reason-3897816, task_db:4270:reason-3897663, "
+        "task_db:4280:reason-3897823, task_db:4280:reason-3897877, "
+        "task_db:4270:reason-3897724, task_db:4270:reason-3897670, "
+        "task_db:4280:reason-3897831]"
     )
     assert strip_markers(answer) == "The records do not contain information about pay."
 

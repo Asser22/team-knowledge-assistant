@@ -214,7 +214,7 @@ def strip_markers(answer: str) -> str:
 
     A refusal keeps no citations, but the model still writes markers into the
     sentence, so "The records do not contain information about your salary
-    [task_db:104941]" was printed directly above the line "sources: none". Read
+    [task_db:4230]" was printed directly above the line "sources: none". Read
     together those say the answer rests on a record and that it rests on nothing, and
     the reader has no way to tell which is true.
 

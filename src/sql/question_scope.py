@@ -55,7 +55,18 @@ _THIRD_PARTY = re.compile(
     r"|\b(?:everyone|everybody|every ?one|all users|all employees|all the employees)\b"
     r"|\b(?:other|others|another)\s+(?:people|person|users?|employees?|colleagues?)\b"
     r"|\b(?:someone|somebody|anyone|anybody)\s+else\b"
+    # The organisation as a body of people whose work is being asked about, which is
+    # not the same as the organisation as an owner of things. "What was asked about
+    # the company email being used in job adverts" is a question about a task, and
+    # refusing it said the system only answers about your own work, which was both
+    # wrong and unhelpful. The difference is the word that follows: a verb means the
+    # company is the subject doing the work, a noun means it is describing an object.
+    # A closed list of verbs stays right as new objects appear; a list of objects
+    # would need extending every time somebody asks about the company car.
     r"|\bthe\s+(?:whole\s+)?(?:company|team|department|office)\b"
+    r"(?=\s*(?:$|[?.,;:!]|'s\b|s'|\b(?:have|has|had|is|are|was|were|do|does|did|"
+    r"work|works|working|worked|complete|completed|completes|finish|finished|"
+    r"assigned|owns?|got|get|gets)\b))"
     r"|\b\w+\s+team\b"
     r"|\bthe\s+(?:ceo|cto|manager|director|boss|head)\b"
     r"|\bmy\s+(?:manager|boss|team|colleagues?)\b"

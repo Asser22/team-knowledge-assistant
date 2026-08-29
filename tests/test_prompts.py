@@ -226,6 +226,45 @@ def test_these_are_answered_from_the_records(question):
     assert router.route(question, use_model=False) == "search"
 
 
+# What a task is about is not a column. Asked which July 2019 tasks concerned a named
+# subject, the enumeration patterns sent the question to the database, which matched
+# the topic against the description with LIKE, found nothing, and answered "0" where
+# the truth was several tasks. Two evaluation questions failed this way, both of which
+# had been answered correctly before enumeration was added.
+@pytest.mark.parametrize(
+    "question",
+    [
+        "ايه التاسكات بتاعة يوليو 2019 عن الشحن؟",
+        "ايه التاسكات اللى اتعملت في مايو 2019 عن التدريب؟",
+        "which tasks about the training programme are still open",
+    ],
+)
+def test_an_enumeration_that_names_a_topic_is_searched(question):
+    assert router.route(question, use_model=False) == "search"
+
+
+# The redirect above is deliberately narrow. An enumeration with no topic in it is
+# still the database's question, and this is the case the enumeration patterns were
+# written for: a partial list from a text search, presented as though it were whole.
+@pytest.mark.parametrize(
+    "question",
+    [
+        "وريني التاسكات اللي خلصتها السنة اللي فاتت",
+        "give me a list of the tasks I have completed",
+        "list my open tasks",
+        "show me all my tasks",
+    ],
+)
+def test_an_enumeration_without_a_topic_still_reaches_the_database(question):
+    assert router.route(question, use_model=False) in ("counting", "both")
+
+
+# A question that asks for a number is owed a number, topic or no topic.
+@pytest.mark.parametrize("question", ["how many tasks about training", "كام تاسك عن الشحن؟"])
+def test_a_count_with_a_topic_is_still_counted(question):
+    assert router.route(question, use_model=False) in ("counting", "both")
+
+
 def test_the_schema_covers_work_still_owed():
     """ "How many tasks do I have to do" returned 13,073 where the answer was 718.
 

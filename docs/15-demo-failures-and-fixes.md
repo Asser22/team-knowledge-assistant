@@ -662,7 +662,7 @@ belong has caught a real fault. Neither was possible before.
 ### Two smaller things that made the system look broken
 
 A refusal was printed as "The records do not contain information about your salary.
-[task_db:104941]" directly above the line "sources: none". Those say the answer rests
+[task_db:4230]" directly above the line "sources: none". Those say the answer rests
 on a record and that it rests on nothing. Markers are now stripped from any answer that
 cites nothing.
 

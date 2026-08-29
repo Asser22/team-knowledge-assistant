@@ -190,7 +190,7 @@ Side by side on the same question, *what does the Bentley matter need*:
 
 | | |
 | --- | --- |
-| **gemma3:12b** | "موضوع البينتلى تم إنجازه خلال ٣ ايام [task_db:2799]": one sentence, in the question's language, cited |
+| **gemma3:12b** | "موضوع البينتلى تم إنجازه خلال ٣ ايام [task_db:4210]": one sentence, in the question's language, cited |
 | Fanar-1-9B | Two sentences of English quoting Arabic fragments, then "what specifically was needed is not explicitly mentioned", groundedness 0.40 |
 
 **One caveat, stated because it is the strongest argument against this evidence.** The
@@ -536,10 +536,10 @@ question worth asking is whether it can be dropped for the compute it costs, and
 Found by the judge check on 17 August, on q026. It is worth separating from
 "the model got it wrong", because the fix is different.
 
-Asked "what is the last update on the mismon landing page?", where the records contain
+Asked "what is the last update on the client landing page?", where the records contain
 a task *asking* for that update and not the update itself, the system answered:
 
-> The last update for the mismon landing page was completed on 2019-07-10 [task_db:3308]
+> The last update for the client landing page was completed on 2019-07-10 [task_db:4220]
 
 That date is real. It is the **task's completion date**, presented as though it were
 the update the question asked about. Nothing was invented, the citation is genuine, and

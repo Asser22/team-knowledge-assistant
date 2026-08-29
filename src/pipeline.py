@@ -36,6 +36,7 @@ class Answer:
     coverage: str = "none"
     conversation_id: str = ""
     retrieved_piece_ids: list[str] = field(default_factory=list)
+    retrieved_task_ids: list[str] = field(default_factory=list)
     log: RequestLog | None = None
 
 
@@ -431,6 +432,10 @@ def _combine(question, counting_output, search_output, result: Answer):
     """Merge the two paths' results into one answer."""
     search_pieces = search_output.pieces if search_output else []
     result.retrieved_piece_ids = [p.piece_id for p in search_pieces]
+    # The tasks the search found. Kept separate from the tasks the answer cites:
+    # an answer that mentions fewer of them is a terser answer, not a worse search,
+    # and measuring recall against citations confuses the two.
+    result.retrieved_task_ids = list(dict.fromkeys(p.task_id for p in search_pieces))
 
     counting_text = None
     if counting_output is not None and counting_output.succeeded:

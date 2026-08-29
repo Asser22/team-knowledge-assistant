@@ -206,6 +206,7 @@ class PerQuestionResult(BaseModel):
     grounded: float
     correct: float
     retrieved_piece_ids: list[str] = Field(default_factory=list)
+    retrieved_task_ids: list[str] = Field(default_factory=list)
     answer: str = ""
 
 

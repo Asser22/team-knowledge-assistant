@@ -41,10 +41,16 @@ def refusal_for(question: str, user_id: str) -> str | None:
         return NO_NAMES
     if question_scope.asks_about_deleted_work(question):
         return DELETED_WORK
-    if question_scope.names_another_person(question, user_id):
-        return ANOTHER_PERSON
+    # Absent data is checked before the person check, and the order carries meaning.
+    # "How much is the CEO paid" names somebody else, so the person check fired first
+    # and answered that this system only covers your own work, which says the figure
+    # exists and is being withheld. It does not exist. No salary is recorded for
+    # anybody, the asker included, and saying so is both the honest answer and the one
+    # that does not invite a second attempt through a colleague.
     if question_scope.asks_for_absent_data(question):
         return NOT_RECORDED
+    if question_scope.names_another_person(question, user_id):
+        return ANOTHER_PERSON
     return None
 
 

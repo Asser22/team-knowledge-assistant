@@ -276,9 +276,9 @@ model lists all of them instead of answering the question:
 - Asked *what does the Bentley matter need*, where the answer is one sentence, it
   returned three separate tasks with their definitions of done, and scored 0.5 for
   correctness while being entirely grounded. The information was there, buried.
-- Asked *what is the subject of the Dubai lamps*, it correctly gave the two relevant
+- Asked *what is the subject of the office lamps*, it correctly gave the two relevant
   tasks and then added an unrelated task about yellow lamps.
-- Asked about the mismon landing page, it opened with two loosely related records
+- Asked about the client landing page, it opened with two loosely related records
   before correctly saying the answer is not in the records.
 
 **One answer was garbled rather than wrong.** Asked what was requested about the

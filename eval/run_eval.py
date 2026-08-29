@@ -145,7 +145,10 @@ def evaluate_entry(
     )
 
     retrieved_pieces = result.retrieved_piece_ids
-    retrieved_tasks = [c.task_id for c in result.citations]
+    # What the search found, not what the answer chose to cite. Recall is a search
+    # measure; scoring it from citations makes a concise answer look like a failed
+    # search, which is how a run with byte-identical retrieval read 0.16 lower.
+    retrieved_tasks = result.retrieved_task_ids
 
     scores: dict[str, float] = {}
 
@@ -217,6 +220,7 @@ def evaluate_entry(
         grounded=scores.get("groundedness", 0.0),
         correct=scores.get("answer_correctness", 0.0),
         retrieved_piece_ids=retrieved_pieces,
+        retrieved_task_ids=retrieved_tasks,
         answer=result.answer,
     )
     return per_question, scores

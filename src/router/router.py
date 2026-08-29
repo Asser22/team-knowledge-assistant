@@ -54,12 +54,19 @@ _COUNTING_PATTERNS = [
         r"|اكتر\s*(?:شهر|سنه)"
     ),
     re.compile(r"نسبه|نسبه|متوسط"),
-    # Enumeration, in the shapes people actually write it. This was one pattern,
-    # "list my/all/the", which does not match "give me a list of the tasks I have
-    # completed". That question reached the search path, which retrieved three
-    # passages and answered "the completed tasks are تست, test, and hello" to somebody
-    # with 237 of them. A partial list presented as a whole one is worse than a
-    # refusal, and there is nothing in the answer to suggest it is partial.
+    re.compile(r"كام\b"),
+    re.compile(r"\bعدد\b"),
+    re.compile(r"\bاجمالي|اجمالي\b"),
+    re.compile(r"\bمتوسط\b"),
+]
+
+# Enumeration, in the shapes people actually write it. This was one pattern,
+# "list my/all/the", which does not match "give me a list of the tasks I have
+# completed". That question reached the search path, which retrieved three passages
+# and answered "the completed tasks are تست, test, and hello" to somebody with 237 of
+# them. A partial list presented as a whole one is worse than a refusal, and there is
+# nothing in the answer to suggest it is partial.
+_ENUMERATION_PATTERNS = [
     re.compile(r"\blist\b", re.IGNORECASE),
     re.compile(r"\b(show|give|tell)\s+(me|us)\b", re.IGNORECASE),
     re.compile(r"\bwhich\s+tasks\b", re.IGNORECASE),
@@ -69,12 +76,24 @@ _COUNTING_PATTERNS = [
     # are in a hurry, and it went to a text search that cannot answer it.
     re.compile(r"^\s*(?:my\s+)?tasks?\b[^?]{0,40}\?*\s*$", re.IGNORECASE),
     re.compile(r"\ball\s+(?:my|the|of\s+my)\s+tasks\b", re.IGNORECASE),
-    re.compile(r"اعرض|اعرض|وريني|هاتلي|قوللي|قول لي"),
-    re.compile(r"\bايه\s+التاسكات|\bايه\s+التاسكات|\bالتاسكات\s+اللي|\bالتاسكات\s+اللي"),
-    re.compile(r"كام\b"),
-    re.compile(r"\bعدد\b"),
-    re.compile(r"\bاجمالي|اجمالي\b"),
-    re.compile(r"\bمتوسط\b"),
+    re.compile(r"اعرض|وريني|هاتلي|قوللي|قول لي"),
+    re.compile(r"\bايه\s+التاسكات|\bالتاسكات\s+اللي"),
+]
+
+# What a task is about is not a column. The database holds when a task was made, what
+# state it is in, who owns it and how many there are; the subject matter lives in the
+# prose. So an enumeration that names a topic is a search question in an
+# enumeration's clothes, and answering it from the database means matching the topic
+# word against the description with LIKE. Asked which July 2019 tasks concerned a
+# named client, that match found nothing and the answer was a confident "0" where the
+# truth was several tasks.
+#
+# This redirects enumeration only. "How many tasks about X" still counts, because a
+# question that asks for a number is owed a number.
+_TOPIC_PATTERNS = [
+    re.compile(r"\b(?:about|regarding|concerning|to\s+do\s+with)\s+\w", re.IGNORECASE),
+    re.compile(r"\bعن\s+\S"),
+    re.compile(r"بخصوص|بشان|بشأن|في\s*موضوع|خاصه\s*ب"),
 ]
 
 # Questions whose answer is a field in the database rather than a sentence in a
@@ -154,6 +173,13 @@ def route(question: str, use_model: bool = True) -> Route:
     counting_signal = any(p.search(normalised) for p in _COUNTING_PATTERNS)
     explanation_signal = any(p.search(normalised) for p in _EXPLANATION_PATTERNS)
     field_signal = any(p.search(normalised) for p in _FIELD_LOOKUP_PATTERNS)
+    enumeration_signal = any(p.search(normalised) for p in _ENUMERATION_PATTERNS)
+    topic_signal = any(p.search(normalised) for p in _TOPIC_PATTERNS)
+
+    # An enumeration that names a topic belongs to search, unless the question also
+    # asks for a number, in which case the number is what was asked for.
+    if enumeration_signal and not (topic_signal and not counting_signal):
+        counting_signal = True
 
     if counting_signal and explanation_signal:
         return "both"

@@ -37,8 +37,8 @@ straightforward cases has not been shown to agree on hard ones.
 Worth recording, because on 16 August the failures ran the other way: the judge
 scoring wrong answers as correct.
 
-- **q026**, "what is the last update on the mismon landing page?" The records do not
-  contain the answer. The system replied "The last update for the mismon landing page
+- **q026**, "what is the last update on the client landing page?" The records do not
+  contain the answer. The system replied "The last update for the client landing page
   was completed on 2019-07-10", which is the **task's completion date presented as
   though it were the update**. The judge scored it 0. That is a distinct failure from
   inventing content: reading a record's metadata as an answer to a question the record

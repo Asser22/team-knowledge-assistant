@@ -207,3 +207,20 @@ def test_the_diagnostic_pattern_the_troubleshooting_guide_relies_on():
     assert search_worked == 1.0
     # The same final answer being wrong means different things in the two cases, which
     # is exactly why the plan insists on measuring both.
+
+
+# Recall is a measure of the search, so it has to be computed from what the search
+# found. It was computed from the tasks the answer cited instead, and the two are not
+# the same number: an answer that mentions one of the three records it was given is a
+# concise answer, not a failed search. A run whose retrieval was byte for byte
+# identical to the run before it scored 0.16 lower on recall for that reason alone,
+# and the drop read as a regression in retrieval that had never happened.
+def test_recall_is_measured_from_what_the_search_found_not_from_what_was_cited():
+    from src.pipeline import Answer
+
+    result = Answer(answer="the task was completed")
+    result.retrieved_task_ids = ["101", "102", "103"]
+    result.citations = []  # a terse answer that cited nothing
+
+    assert context_recall_by_task(result.retrieved_task_ids, ["102"]) == 1.0
+    assert context_recall_by_task([c.task_id for c in result.citations], ["102"]) == 0.0

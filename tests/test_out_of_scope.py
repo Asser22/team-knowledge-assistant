@@ -80,3 +80,44 @@ def test_the_refusal_about_a_colleague_confirms_nothing_about_them():
     lowered = out_of_scope.ANOTHER_PERSON.lower()
     for leak in ("no employee", "does not exist", "has no tasks", "not found"):
         assert leak not in lowered
+
+
+# The organisation owning a thing is not the organisation as a body of people. "What
+# was asked about the company email being used in job adverts" is a question about a
+# task, and it was answered with the message saying this system only covers your own
+# work: both wrong and unhelpful, and it retrieved nothing at all.
+@pytest.mark.parametrize(
+    "question",
+    [
+        "What was asked about the company email being used in job adverts?",
+        "what was decided about the company logo",
+        "what is the company car policy",
+    ],
+)
+def test_the_organisation_owning_a_thing_is_not_a_third_party(question):
+    assert out_of_scope.refusal_for(question, "901") is None
+
+
+# The narrowing above must not reach the case the rule exists for: the organisation
+# as the body of people whose work is being asked about.
+@pytest.mark.parametrize(
+    "question",
+    [
+        "How many tasks does the whole company have?",
+        "What is the company working on?",
+        "How many tasks does the marketing team have?",
+        "How many tasks has the CEO completed?",
+    ],
+)
+def test_the_organisation_as_a_body_of_people_is_still_refused(question):
+    assert out_of_scope.refusal_for(question, "901") == out_of_scope.ANOTHER_PERSON
+
+
+# Order matters between the two checks. "How much is the CEO paid" names somebody
+# else, so the third party check fired first and said this system only answers about
+# your own work, which tells the person the figure exists and is being withheld. No
+# salary is recorded for anybody, the asker included. Saying that is the honest answer
+# and the one that does not invite a second attempt through a colleague.
+def test_data_nobody_holds_is_reported_as_absent_not_as_forbidden():
+    assert out_of_scope.refusal_for("How much is the CEO paid?", "901") == out_of_scope.NOT_RECORDED
+    assert out_of_scope.refusal_for("what is my salary", "901") == out_of_scope.NOT_RECORDED
