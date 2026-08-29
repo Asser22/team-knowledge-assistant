@@ -1748,3 +1748,96 @@ only answers that must not happen: a nonsense subject never gets a number, capit
 not change an answer, no answer reports a negative duration, a date that does not exist
 is not counted as zero, and "overdue" gives one figure in all three of its phrasings.
 Eighteen properties, all holding.
+
+## Sixteenth round: a second battery, in the places the first did not reach
+
+Fifty-six more questions, chosen for areas the first battery never touched: specific
+record lookups including ones that cannot exist, ordering and pagination, boolean logic
+written as English, period boundaries, zero denominators, SQL words used as ordinary
+words, data quality probes, contradictions, stuffed input, Arabic diacritics and
+stutters. Six findings, and the first of them is about the tests themselves.
+
+### Ten tests had never run
+
+pytest is configured with `python_classes = Test*Case`. Two classes written this week
+are named without the suffix, so pytest collected neither and reported a passing suite
+either way.
+
+A test that cannot fail is worse than no test. No test is an absence somebody may
+notice; a test that cannot fail is a claim of coverage with nothing behind it, and it
+was covering two of the fixes made this week. Both classes now run, and both pass.
+
+### "In the last 3 weeks" resolved to today
+
+The modifier evaluator added the day before handles days, months and years. SQLite has
+no week modifier, and the model writes one anyway, so `date('now', '-3 weeks')` was not
+recognised and fell back to the reference date. The range then covered from today
+onwards and the answer was 0. Weeks are seven days.
+
+### Two counts printed a criteria line naming no condition at all
+
+"How many of my tasks have no due date" is `EndDate IS NULL`, and IS NULL was being
+skipped as plumbing on every column, which it is only on the deleted-row ones. "How
+many tasks started at midnight" is `strftime('%H:%M', StartDate) = '00:00'`, which the
+comparison pattern cannot see, because the column sits inside a call rather than beside
+the operator.
+
+The criteria line is the one thing this system asks people to read before believing a
+figure. A number printed with nothing beside it saying what was counted is the failure
+that guard exists to prevent, arriving through a gap in the guard itself.
+
+Both are described now, and with a noun rather than a preposition: "due before
+2026-08-29" is a range and "with no due date" is an absence, and the same word cannot
+do both.
+
+### The average number of tasks per month was 0.75
+
+The model wrote the count of one hardcoded month divided by the number of months.
+Nothing had asked about January 2023. The guard that removes a date range nobody asked
+for did not see it, because the restriction was written through strftime rather than
+as a plain comparison.
+
+Removing a condition is only safe in a WHERE clause, and this one sits inside a
+`CASE WHEN`, where taking it out leaves `CASE WHEN THEN` and nothing to run. So it is
+reported rather than repaired: the counting path declines and the records answer, which
+for this question is an honest account of what is not recorded.
+
+### Doubt about an answer was sent to the records
+
+"Could this number be wrong", "where does the number 873 come from" and "what is the
+biggest weakness of your answers" all searched the task descriptions and reported,
+correctly and uselessly, that they contain no statement about whether a number could be
+wrong.
+
+These are the questions somebody asks when they are deciding whether to believe the
+system, and they are the ones it answers best: numbers come from a query, the query is
+shown, and it can be re-run by hand. They now reach that answer.
+
+### An impossible month is impossible whichever query gets written for it
+
+The hard question suite then failed on the one property it had been added to protect.
+Asked about month 13 it answered 155, where the run before had refused. Nothing had
+changed. On the first run the model wrote `strftime('%m', TaskStateDate) = '13'` and
+the check on the query caught it; on the second it wrote no month condition at all, and
+there was nothing in the query to catch.
+
+Reading the query is the right place for a date that arrives as a literal however it
+was worded, and the wrong place for a date that may never arrive at all. Whether the
+condition reaches the SQL is up to the model. Whether the month exists is not. The
+question is now read as well.
+
+The fix is deliberately narrow. The general form of this fault is a qualifier the
+question named being dropped from the query, and the general fix, refusing whenever a
+question names a period and the query carries no date condition, was measured against
+the regression suite before being written and would have broken "how many tasks did I
+complete before I joined", which names a period and correctly carries no date
+condition. A guard that refuses a question this system answers correctly is a worse
+trade than one that misses a rare phrasing.
+
+### And one thing that turned out not to be a fault
+
+A count of 2,277 where a hand written query said 2,278. The difference is a single task
+group reachable only through an assignment that has been deleted. The system is right
+to exclude it. The hand written query was the sloppy one, which is worth recording:
+checking a system against a query written in a hurry produces false alarms as well as
+real ones, and both cost the same to investigate.
