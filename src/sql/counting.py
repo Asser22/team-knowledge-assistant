@@ -8,9 +8,10 @@ the model.
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date
-from typing import Any
+from typing import Any, NamedTuple
 
 from sqlalchemy import text
 from sqlalchemy.engine import Engine
@@ -103,46 +104,107 @@ def generate_sql(question: str, today: date | None = None) -> str:
 # the query with a note when it changed anything. The uniform shape is what lets them
 # be a list rather than seven near identical blocks, and what makes the order visible
 # in one place rather than spread down a function.
-_CORRECTIONS = (
-    # Shape before anything else. A statement that does not parse cannot be read by
-    # any rule below, and the permission scope wrapped around it produces something
-    # even further from valid. See src/sql/malformed.py.
-    lambda sql, question, today, user: malformed.repair(sql),
-    # Names next, before anything reads the query. A column named plausibly and
-    # wrongly makes every rule below miss: the guard looking for an assignee condition
-    # does not recognise AssignedTo, and the query fails outright when it runs. See
-    # src/sql/column_names.py for what the growing schema description cost here.
-    lambda sql, question, today, user: column_names.correct_column_names(sql),
-    # Identity, three ways, and the order among them matters.
-    #
-    # A restriction the question did not ask for is removed first, then one it did ask
-    # for is added, then the asker's own number written out is turned back into the
-    # parameter. That last step is deliberately last. Running it first turned
-    # "how many tasks user <id> has completed", asked by <id>, into a query holding the
-    # bind parameter, which the removal step then stripped because the phrase does not
-    # read as naming a role: the answer became 7,890 rather than 155. Left until after
-    # the removal, the literal is invisible to it and survives.
-    lambda sql, question, today, user: identity_filter.drop_unrequested_identity_filter(
-        sql, question
+class Correction(NamedTuple):
+    """One rewrite applied to the model's query before it runs.
+
+    `name` is what the request log calls it. `apply` takes the query, the question,
+    the reference date and the asker's identifier, and returns the query with a note
+    when it changed anything. Most corrections need two of those four; the uniform
+    shape is what lets them be a list rather than twelve near identical blocks, and
+    what puts the order in one place instead of spread down a function.
+    """
+
+    name: str
+    apply: Callable[[str, str, date, str], tuple[str, str | None]]
+
+
+# Twelve corrections, in this order. Each one is a fault the model commits reliably
+# enough that a prompt cannot be trusted with it, and each is documented in its own
+# module with the question that produced it.
+#
+# Every one either widens the query or narrows it inside the permission scope, and the
+# scope is added afterwards regardless, so none can reach a row the person may not
+# see. A botched rewrite produces malformed SQL, which the safety check rejects.
+#
+# The order is not arbitrary and the notes below say why. Shape comes first because a
+# statement that does not parse cannot be read by anything after it; names next
+# because a rule looking for AssigneeId does not recognise AssignedTo; then the
+# conditions; then shape again, once the conditions are settled.
+_CORRECTIONS: tuple[Correction, ...] = (
+    # A statement that does not parse cannot be read by any rule below, and the
+    # permission scope wrapped around it produces something further from valid still.
+    Correction("missing keyword", lambda sql, question, today, user: malformed.repair(sql)),
+    # A column named plausibly and wrongly makes every rule below miss, and the query
+    # fails outright when it runs. See what the growing schema description cost here.
+    Correction(
+        "column name",
+        lambda sql, question, today, user: column_names.correct_column_names(sql),
     ),
-    lambda sql, question, today, user: identity_filter.add_requested_identity_filter(sql, question),
-    lambda sql, question, today, user: identity_filter.substitute_own_identifier(sql, user),
-    # State. First the spelling, because SQLite compares strings case sensitively and
+    # Identity, three ways, and the order among them matters. A restriction the
+    # question did not ask for is removed first, then one it did ask for is added, then
+    # the asker's own number written out is turned back into the parameter.
+    #
+    # That last step is deliberately last. Running it first turned "how many tasks user
+    # <id> has completed", asked by <id>, into a query holding the bind parameter,
+    # which the removal step then stripped because the phrase does not read as naming a
+    # role: the answer became 7,890 rather than 155.
+    Correction(
+        "identity not asked for",
+        lambda sql, question, today, user: identity_filter.drop_unrequested_identity_filter(
+            sql, question
+        ),
+    ),
+    Correction(
+        "identity missing",
+        lambda sql, question, today, user: identity_filter.add_requested_identity_filter(
+            sql, question
+        ),
+    ),
+    Correction(
+        "own identifier",
+        lambda sql, question, today, user: identity_filter.substitute_own_identifier(sql, user),
+    ),
+    # State: the spelling first, because SQLite compares strings case sensitively and
     # 'Waiting for Approve' matches nothing at all, then whether the condition was
     # asked for. A question naming no state that comes back restricted to one answers
     # something narrower: "what was my last task" became "my last completed task".
-    lambda sql, question, today, user: state_names.correct_state_names(sql),
-    lambda sql, question, today, user: state_filter.drop_unrequested_state_filter(sql, question),
-    # Time. Remove a range nobody asked for before correcting one that was asked for,
+    Correction(
+        "state spelling",
+        lambda sql, question, today, user: state_names.correct_state_names(sql),
+    ),
+    Correction(
+        "state not asked for",
+        lambda sql, question, today, user: state_filter.drop_unrequested_state_filter(
+            sql, question
+        ),
+    ),
+    # Time: remove a range nobody asked for before correcting one that was asked for,
     # so the correction is never applied to a range that should not exist.
-    lambda sql, question, today, user: date_filter.drop_unrequested_date_filter(sql, question),
-    lambda sql, question, today, user: relative_dates.correct_relative_range(sql, question, today),
-    # Shape, once the conditions are settled. An inner join on Tasks that the question
+    Correction(
+        "date range not asked for",
+        lambda sql, question, today, user: date_filter.drop_unrequested_date_filter(sql, question),
+    ),
+    Correction(
+        "relative period",
+        lambda sql, question, today, user: relative_dates.correct_relative_range(
+            sql, question, today
+        ),
+    ),
+    # Shape again, once the conditions are settled. An inner join on Tasks the question
     # needs nothing from drops task groups; a listing join repeats them; and a join
     # without its own deleted-row test counts assignments that no longer exist.
-    lambda sql, question, today, user: unnecessary_join.widen_unnecessary_join(sql),
-    lambda sql, question, today, user: duplicate_rows.deduplicate_rows(sql),
-    lambda sql, question, today, user: deleted_rows.exclude_deleted_task_rows(sql),
+    Correction(
+        "unnecessary join",
+        lambda sql, question, today, user: unnecessary_join.widen_unnecessary_join(sql),
+    ),
+    Correction(
+        "duplicate rows",
+        lambda sql, question, today, user: duplicate_rows.deduplicate_rows(sql),
+    ),
+    Correction(
+        "deleted rows",
+        lambda sql, question, today, user: deleted_rows.exclude_deleted_task_rows(sql),
+    ),
 )
 
 
@@ -188,10 +250,10 @@ def answer_counting_question(
     # removing an invented range before correcting a real one, so the correction is not
     # applied to a range that should not be there at all. Shape comes last, once the
     # conditions are final.
-    for correct in _CORRECTIONS:
-        sql, note = correct(sql, question, today or date.today(), user_id)
+    for correction in _CORRECTIONS:
+        sql, note = correction.apply(sql, question, today or date.today(), user_id)
         if note:
-            result.notes.append(note)
+            result.notes.append(f"{correction.name}: {note}")
 
     # The model sometimes answers in prose instead of writing a query, usually when
     # the question is about something the schema does not hold: "what is my salary"

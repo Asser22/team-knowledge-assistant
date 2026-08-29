@@ -445,3 +445,61 @@ def test_the_statement_itself_is_not_altered():
     """Only what sits in front of it comes off."""
     statement = "SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups WHERE IsDeleted = 0"
     assert counting._trim_leading_noise(f"ibas {statement}") == statement
+
+
+# ------------------------------------------------- the corrections, as a contract
+
+# Twelve rewrites run on every generated query, and the order among them matters:
+# three separate faults have come from one running before or after another. These
+# assert the properties the chain relies on rather than re-testing each correction,
+# which its own module does.
+
+
+def test_every_correction_is_named_for_the_log():
+    """A rewritten query nobody can attribute is worse than one nobody rewrote."""
+    for correction in counting._CORRECTIONS:
+        assert correction.name
+        assert correction.name == correction.name.lower(), "names read as prose in the log"
+
+
+def test_the_names_are_distinct():
+    names = [correction.name for correction in counting._CORRECTIONS]
+    assert len(names) == len(set(names))
+
+
+def test_the_order_the_faults_were_traced_to_is_the_order_here():
+    """Each pair below is one that produced a wrong answer when reversed."""
+    order = [correction.name for correction in counting._CORRECTIONS]
+
+    # A statement that does not parse cannot be read by anything after it.
+    assert order.index("missing keyword") == 0
+    # A rule looking for AssigneeId does not recognise AssignedTo.
+    assert order.index("column name") < order.index("identity not asked for")
+    # Substituting first turned a literal into the parameter, which removal then
+    # stripped: 7,890 instead of 155.
+    assert order.index("own identifier") > order.index("identity not asked for")
+    # A misspelled state matches nothing, so spelling is settled before the condition
+    # is judged.
+    assert order.index("state spelling") < order.index("state not asked for")
+    # An invented range is removed before a real one is corrected, so the correction
+    # is never applied to a range that should not be there.
+    assert order.index("date range not asked for") < order.index("relative period")
+    # Shape last, once the conditions are final.
+    assert order.index("unnecessary join") > order.index("state not asked for")
+
+
+def test_a_correction_leaves_an_ordinary_query_alone(engine, user_a):
+    """Every one of them must be a no-op on a query that is already right."""
+    good = (
+        "SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups "
+        "WHERE TaskGroups.TaskGroupCreatorId = :permitted_user_id "
+        "AND (TaskGroups.IsDeleted = 0 OR TaskGroups.IsDeleted IS NULL)"
+    )
+    from datetime import date as _date
+
+    for correction in counting._CORRECTIONS:
+        rewritten, note = correction.apply(
+            good, "how many tasks i created", _date(2026, 8, 28), user_a
+        )
+        assert rewritten == good, f"{correction.name} changed a query that was already right"
+        assert note is None
