@@ -32,6 +32,27 @@ _COUNTING_PATTERNS = [
     # records do not contain the percentage of tasks completed.
     re.compile(r"\b(percentage|percent|proportion|share|ratio|rate)\b", re.IGNORECASE),
     re.compile(r"\bwhat\s+(?:fraction|share)\s+of\b", re.IGNORECASE),
+    # A maximum over a grouping, and a comparison between two periods. Both are
+    # arithmetic over the rows a count reads, and both went to a text search that
+    # cannot express grouping or ordering at all.
+    re.compile(
+        r"\b(?:which|what)\s+(?:month|year|week|quarter|day)\b.{0,30}"
+        r"\b(?:busiest|most|fewest|least|best|worst|highest|lowest)\b",
+        re.IGNORECASE,
+    ),
+    re.compile(r"\b(?:busiest|quietest)\s+(?:month|year|week|quarter|day)\b", re.IGNORECASE),
+    re.compile(
+        r"\b(?:more|fewer|less|better|worse)\b.{0,40}\bthan\s+(?:last|this|previous)\s+"
+        r"(?:year|month|week|quarter)\b",
+        re.IGNORECASE,
+    ),
+    re.compile(r"\bper\s+(?:month|year|week|quarter)\b", re.IGNORECASE),
+    # The same in Arabic: which month, which year, the busiest one.
+    re.compile(
+        r"(?:انهي|اي|ايه)\s*(?:شهر|سنه|اسبوع)"
+        r"|(?:شهر|سنه)\s*(?:كان\s*)?(?:الاكتر|اكتر|الاعلي)"
+        r"|اكتر\s*(?:شهر|سنه)"
+    ),
     re.compile(r"نسبه|نسبه|متوسط"),
     # Enumeration, in the shapes people actually write it. This was one pattern,
     # "list my/all/the", which does not match "give me a list of the tasks I have

@@ -373,6 +373,7 @@ def format_counting_answer(
     # asked to be named. Announcing "1 record(s) found" above it buries the answer
     # under a count of itself.
     if len(rows) == 1:
+        rows = [_with_proportion(rows[0], question)]
         fields = "\n".join(f"{k}: {_readable(v)}" for k, v in rows[0].items())
         return f"{fields}\n\nFrom: {criteria}"
 
@@ -415,6 +416,44 @@ def _examples_block(examples: list[dict] | None, number: object) -> str:
         else "The tasks counted:"
     )
     return "\n\n" + heading + "\n" + "\n".join(lines)
+
+
+# A question asking for a share of something, however it is worded.
+_ASKS_A_PROPORTION = re.compile(
+    r"\b(?:percentage|percent|proportion|share|ratio|rate|fraction)\b|نسبه|نسبة",
+    re.IGNORECASE | re.UNICODE,
+)
+
+
+def _with_proportion(row: dict, question: str) -> dict:
+    """Work out the percentage when the question asked for one and the row has two counts.
+
+    Asked what proportion of their tasks were still open, the model returned the two
+    counts and no percentage. Both figures were there, so the answer was checkable and
+    incomplete: the reader had been handed the arithmetic to do themselves.
+
+    Computed here rather than asked for again, because dividing two numbers already on
+    the page is not worth a second call to a model, and doing it in code means the
+    percentage and the counts can never disagree.
+    """
+    if not _ASKS_A_PROPORTION.search(question):
+        return row
+    if any("percent" in key.lower() or "ratio" in key.lower() for key in row):
+        return row
+
+    numbers = [(key, value) for key, value in row.items() if isinstance(value, int | float)]
+    if len(numbers) != 2:
+        return row
+
+    # The larger of the two is the whole; a share is never bigger than what it is a
+    # share of. Naming which is which by column name would depend on wording the model
+    # chose.
+    (_, first), (_, second) = numbers
+    whole, part = (first, second) if first >= second else (second, first)
+    if not whole:
+        return row
+
+    return {**row, "Percent": round(part * 100.0 / whole, 1)}
 
 
 def _readable(value: object) -> str:

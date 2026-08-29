@@ -39,7 +39,13 @@ three rows here. This table does not hold the title or description.
   TaskStateDate datetime  When the state last changed. USE THIS for when work was
                           finished, together with a state of 'Completed'.
   StateReason   text      Why it moved to that state.
-  Percentage    real      Progress, 0 to 100.
+  Percentage    real      Nominally progress from 0 to 100, and in practice a second
+                          copy of the state. It is set on 170,090 of 389,307 live
+                          rows, and of those 166,793 are exactly 100 and 3,263 are
+                          exactly 0: thirty-four rows in the whole database hold
+                          anything in between. An average over it is about 98 and
+                          means nothing. Do not use it to answer a question about
+                          progress; use the state.
   StartDate     datetime  A copy of the task group's start date. Do not use it: it
                           matches TaskGroups.StartDate on all but 6 of 402,644 rows,
                           so it is never the column you want and reading it from here
@@ -102,6 +108,16 @@ Rules that matter for counting:
 
   Loose possession is different from both: "my tasks" and "how many tasks do I have"
   mean everything the person can see and take no assignee condition.
+
+  WHICH PERIOD WAS BUSIEST. Group by the period and order by the count. Use
+  strftime('%Y', TaskGroups.StartDate) for a year and strftime('%Y-%m', ...) for a
+  month, return the period beside its count so the answer can be read, and put a LIMIT
+  on it when the question asks for one period rather than all of them.
+
+  COMPARING TWO PERIODS. "Did I complete more this year than last" is two counts, not
+  a sentence. Return both, named for the periods they cover, and let the reader see
+  which is larger. Do not return a word like "yes" on its own: the two figures are the
+  answer and the word is a summary of them.
 
   A PROPORTION IS TWO COUNTS DIVIDED. "What percentage of my tasks are completed"
   needs the narrower count over the wider one, both taken from the same rows:
@@ -274,6 +290,15 @@ SQL: SELECT TaskGroups.Id, TaskGroups.Title, CAST(JULIANDAY(TaskGroups.EndDate) 
 Question: ايه اكتر تاسك اخد وقت مني؟
 SQL: SELECT TaskGroups.Id, TaskGroups.Title, CAST(JULIANDAY(TaskGroups.EndDate) - JULIANDAY(TaskGroups.StartDate) AS INTEGER) AS Days FROM TaskGroups JOIN Tasks t ON t.TaskGroupId = TaskGroups.Id WHERE t.AssigneeId = :permitted_user_id AND (t.IsDeleted = 0 OR t.IsDeleted IS NULL) AND (TaskGroups.IsDeleted = 0 OR TaskGroups.IsDeleted IS NULL) ORDER BY Days DESC LIMIT 1
 
+Question: Which month was my busiest?
+SQL: SELECT strftime('%Y-%m', TaskGroups.StartDate) AS Month, COUNT(DISTINCT TaskGroups.Id) AS Tasks FROM TaskGroups WHERE (TaskGroups.IsDeleted = 0 OR TaskGroups.IsDeleted IS NULL) GROUP BY Month ORDER BY Tasks DESC LIMIT 1
+
+Question: How many tasks did I complete each year?
+SQL: SELECT strftime('%Y', t.TaskStateDate) AS Year, COUNT(DISTINCT TaskGroups.Id) AS Completed FROM TaskGroups JOIN Tasks t ON t.TaskGroupId = TaskGroups.Id JOIN TaskStates s ON s.Id = t.TaskStateId WHERE t.AssigneeId = :permitted_user_id AND s.Title = 'Completed' AND (t.IsDeleted = 0 OR t.IsDeleted IS NULL) AND (TaskGroups.IsDeleted = 0 OR TaskGroups.IsDeleted IS NULL) GROUP BY Year ORDER BY Year
+
+Question: Am I completing more tasks than last year?
+SQL: SELECT COUNT(DISTINCT CASE WHEN t.TaskStateDate >= '{this_year}' THEN TaskGroups.Id END) AS ThisYear, COUNT(DISTINCT CASE WHEN t.TaskStateDate >= '{last_year}' AND t.TaskStateDate < '{this_year}' THEN TaskGroups.Id END) AS LastYear FROM TaskGroups JOIN Tasks t ON t.TaskGroupId = TaskGroups.Id JOIN TaskStates s ON s.Id = t.TaskStateId WHERE t.AssigneeId = :permitted_user_id AND s.Title = 'Completed' AND (t.IsDeleted = 0 OR t.IsDeleted IS NULL) AND (TaskGroups.IsDeleted = 0 OR TaskGroups.IsDeleted IS NULL)
+
 Question: What percentage of my tasks are completed?
 SQL: SELECT COUNT(DISTINCT TaskGroups.Id) AS Total, COUNT(DISTINCT CASE WHEN s.Title = 'Completed' THEN TaskGroups.Id END) AS Completed, ROUND(COUNT(DISTINCT CASE WHEN s.Title = 'Completed' THEN TaskGroups.Id END) * 100.0 / NULLIF(COUNT(DISTINCT TaskGroups.Id), 0), 1) AS Percent FROM TaskGroups LEFT JOIN Tasks t ON t.TaskGroupId = TaskGroups.Id AND (t.IsDeleted = 0 OR t.IsDeleted IS NULL) LEFT JOIN TaskStates s ON s.Id = t.TaskStateId WHERE (TaskGroups.IsDeleted = 0 OR TaskGroups.IsDeleted IS NULL)
 
@@ -332,4 +357,9 @@ def worked_examples(today: date | None = None) -> str:
     deadline condition altogether and answered "how many of my tasks are overdue" with
     the count of everything unfinished: 13,075 where the answer is 718.
     """
-    return WORKED_EXAMPLES.replace("{today}", (today or date.today()).isoformat())
+    reference = today or date.today()
+    return (
+        WORKED_EXAMPLES.replace("{today}", reference.isoformat())
+        .replace("{this_year}", f"{reference.year}-01-01")
+        .replace("{last_year}", f"{reference.year - 1}-01-01")
+    )
