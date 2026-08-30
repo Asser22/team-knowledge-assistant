@@ -235,6 +235,82 @@ _CORRECTIONS: tuple[Correction, ...] = (
 )
 
 
+def _declined_after_writing_a_query(result: CountingResult, question: str, sql: str) -> bool:
+    """Whether to stop, having read the query the model wrote.
+
+    Each of these needs the finished query as well as the question, which is why
+    they run here rather than beside the checks that read the question alone. The
+    first refuses, because searching the records for a date that does not exist
+    would spend a minute confirming the same absence. The other two decline, so the
+    records answer instead: a count of the wrong thing is worthless, and the right
+    answer is sometimes in the prose.
+    """
+    # A date that cannot exist, read from the finished query rather than the question,
+    # because a date reaches the query as a literal whatever wording produced it. This
+    # is a refusal rather than a decline: searching the records for 29 February 2023
+    # would spend a minute confirming the same absence by a worse route.
+    impossible = impossible_dates.impossible_date_in_question(question) or (
+        impossible_dates.impossible_date_in(sql)
+    )
+    if impossible is not None:
+        result.rejected_reason = f"the question asks about {impossible}, which is not a real date"
+        result.refusal_message = impossible_dates.explain(impossible)
+        return True
+
+    # A period the query restricts to that nobody named. Removing it is only safe in a
+    # WHERE clause, and the one this exists for sits inside a CASE WHEN, so it is
+    # declined instead: the records then answer, which for "the average number of tasks
+    # per month" is an honest account rather than 0.75. See src/sql/date_filter.py.
+    invented = date_filter.invented_period_in(sql, question)
+    if invented is not None:
+        result.rejected_reason = (
+            f"the query restricts to {invented}, a period the question never named, "
+            f"so the figure would answer a narrower question than the one asked"
+        )
+        return True
+
+    missing = counted_thing.unrelated_subject(question, sql)
+    if missing is not None:
+        # A decline rather than a refusal, so the records are searched instead. The
+        # count is certainly wrong, and the answer is not always absent: "how many
+        # posts go on the channel" was answered 29,770, and the records say two per
+        # channel, in a task nobody would find by counting rows. Refusing outright
+        # threw that away along with the wrong number.
+        result.rejected_reason = (
+            f"the question counts {missing}, which is not something this data holds, "
+            f"so the number would be a count of tasks under another name"
+        )
+        return True
+
+    return False
+
+
+def _refused_before_writing_a_query(question: str, user_id: str) -> CountingResult | None:
+    """What to answer without generating anything, or None to go on and write a query.
+
+    Both checks read the question rather than the query, and both exist because the
+    model's response to a question it cannot express is to answer a different one. Asked
+    for something that cannot be true it drops half the question and counts the rest;
+    asked about a colleague it drops the colleague and counts the asker. Neither is
+    visible in the SQL, which looks perfectly ordinary in both cases.
+    """
+    impossible_pair = contradiction.impossible_pair_in(question)
+    if impossible_pair is not None:
+        result = CountingResult(sql_generated="")
+        result.rejected_reason = f"the question asks for {impossible_pair}, which nothing can be"
+        result.refusal_message = contradiction.explain(impossible_pair)
+        return result
+
+    refusal = out_of_scope.refusal_for(question, user_id)
+    if refusal is not None:
+        result = CountingResult(sql_generated="")
+        result.rejected_reason = "the question is outside what this system answers"
+        result.refusal_message = refusal
+        return result
+
+    return None
+
+
 def answer_counting_question(
     engine: Engine,
     question: str,
@@ -255,23 +331,9 @@ def answer_counting_question(
     # The pipeline checks this too, before it chooses a route. Repeated here because
     # this function is also called directly, by scripts/db.py, and a rule this
     # important should not depend on every caller remembering it.
-    # Two conditions that cannot both hold. Checked before anything is generated,
-    # because no query can be written for it and the model's response to being asked
-    # for one is to drop half the question and count the rest: "how many completed
-    # tasks are not completed" came back 7,890. See src/sql/contradiction.py.
-    impossible_pair = contradiction.impossible_pair_in(question)
-    if impossible_pair is not None:
-        result = CountingResult(sql_generated="")
-        result.rejected_reason = f"the question asks for {impossible_pair}, which nothing can be"
-        result.refusal_message = contradiction.explain(impossible_pair)
-        return result
-
-    refusal = out_of_scope.refusal_for(question, user_id)
+    refusal = _refused_before_writing_a_query(question, user_id)
     if refusal is not None:
-        result = CountingResult(sql_generated="")
-        result.rejected_reason = "the question is outside what this system answers"
-        result.refusal_message = refusal
-        return result
+        return refusal
 
     sql = generated_sql if generated_sql is not None else generate_sql(question, today)
     result = CountingResult(sql_generated=sql)
@@ -313,41 +375,7 @@ def answer_counting_question(
     # runs on the finished query so a topic the model did filter on counts as an
     # answer, and before the query runs because there is nothing worth learning from a
     # count of the wrong thing. See src/sql/counted_thing.py.
-    # A date that cannot exist, read from the finished query rather than the question,
-    # because a date reaches the query as a literal whatever wording produced it. This
-    # is a refusal rather than a decline: searching the records for 29 February 2023
-    # would spend a minute confirming the same absence by a worse route.
-    impossible = impossible_dates.impossible_date_in_question(question) or (
-        impossible_dates.impossible_date_in(sql)
-    )
-    if impossible is not None:
-        result.rejected_reason = f"the question asks about {impossible}, which is not a real date"
-        result.refusal_message = impossible_dates.explain(impossible)
-        return result
-
-    # A period the query restricts to that nobody named. Removing it is only safe in a
-    # WHERE clause, and the one this exists for sits inside a CASE WHEN, so it is
-    # declined instead: the records then answer, which for "the average number of tasks
-    # per month" is an honest account rather than 0.75. See src/sql/date_filter.py.
-    invented = date_filter.invented_period_in(sql, question)
-    if invented is not None:
-        result.rejected_reason = (
-            f"the query restricts to {invented}, a period the question never named, "
-            f"so the figure would answer a narrower question than the one asked"
-        )
-        return result
-
-    missing = counted_thing.unrelated_subject(question, sql)
-    if missing is not None:
-        # A decline rather than a refusal, so the records are searched instead. The
-        # count is certainly wrong, and the answer is not always absent: "how many
-        # posts go on the channel" was answered 29,770, and the records say two per
-        # channel, in a task nobody would find by counting rows. Refusing outright
-        # threw that away along with the wrong number.
-        result.rejected_reason = (
-            f"the question counts {missing}, which is not something this data holds, "
-            f"so the number would be a count of tasks under another name"
-        )
+    if _declined_after_writing_a_query(result, question, sql):
         return result
 
     try:
