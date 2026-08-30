@@ -27,7 +27,7 @@ from __future__ import annotations
 import re
 
 from src.router import question_text
-from src.sql import prune
+from src.sql import prune, vocabulary
 
 # A comparison between the state table's title and a literal, in any of the forms the
 # model writes. TaskGroups.Title is deliberately excluded: that is the task's name, and
@@ -58,7 +58,16 @@ _NAMES_A_STATE = re.compile(
     r"|overdue|late|due|missed"
     r"|status|state|states)\b"
     # and in Arabic
-    r"|خلص|خلصت|خلصتها|مكتمل|مكتمله|منتهي|منتهيه"
+    # Arabic has many verbs for finishing and the list only had two of them. Asked
+    # "كام مهمه انا انجزت", the model wrote the right query, with the assignee and the
+    # completed state in it, and this guard did not recognise انجزت, decided the state
+    # had not been asked for, and stripped it: 2,665 where the answer is 1,731. A
+    # correct query broken by our own correction is worse than anything the model does,
+    # because nothing downstream can tell it happened.
+    # The finishing verbs come from src/sql/vocabulary.py, because identity_filter
+    # needs the same ones and the two lists drifted apart once already.
+    rf"|{vocabulary.arabic_completion_alternatives()}"
+    r"|مكتمل|مكتمله|منتهي|منتهيه"
     r"|مفتوح|مفتوحه|جديد|جديده|شغال|شغاله|لسه|باقي|متبقي"
     r"|ملغي|ملغيه|مرفوض|مرفوضه|متاخر|متاخره|منتظر"
     r"|حاله|حالة|الحاله|الحالة",

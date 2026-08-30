@@ -52,6 +52,14 @@ _ALIASES = {
     "closeddate": "TaskStateDate",
     "statedate": "TaskStateDate",
     "statuschangedate": "TaskStateDate",
+    # when the task was raised. Asked for the name of the last task they created, the
+    # model wrote ORDER BY TaskGroups.CreatedAt, the query failed with "no such
+    # column", and a question the database answers in one line came back as "the
+    # records do not contain the name of the last task you have created".
+    "createdat": "CreationDate",
+    "createddate": "CreationDate",
+    "createdon": "CreationDate",
+    "datecreated": "CreationDate",
     # the task's own dates
     "duedate": "EndDate",
     "deadline": "EndDate",

@@ -137,3 +137,52 @@ def test_a_month_that_exists_is_left_alone(question):
     from src.sql.impossible_dates import impossible_date_in_question
 
     assert impossible_date_in_question(question) is None
+
+
+# A breakdown by state reads as a division of the whole, and it is not one. Asked for
+# the count of every status, the answer was Completed 2,272, In Progress 7, New 19,
+# Rejected 46, to somebody who can see 2,277 task groups. Those add to 2,344. Nothing
+# there is wrong: a task group holds many tasks and they need not share a state, so a
+# group with one finished task and one new one belongs honestly in both rows. What is
+# wrong is that four numbers under a heading look like parts of one thing.
+def test_a_breakdown_whose_parts_exceed_the_whole_says_so(tmp_path):
+    import sqlite3
+
+    from sqlalchemy import create_engine
+
+    from src.sql import sanity
+
+    path = tmp_path / "scope.db"
+    connection = sqlite3.connect(path)
+    connection.execute(
+        "CREATE TABLE TaskGroups (Id INTEGER, TaskGroupCreatorId INTEGER, IsDeleted INTEGER)"
+    )
+    connection.execute(
+        "CREATE TABLE Tasks (TaskGroupId INTEGER, AssigneeId INTEGER, IsDeleted INTEGER)"
+    )
+    for group in range(1, 11):
+        connection.execute("INSERT INTO TaskGroups VALUES (?, 901, 0)", (group,))
+    connection.commit()
+
+    engine = create_engine(f"sqlite:///{path}")
+    overlapping = [{"Status": "Completed", "n": 8}, {"Status": "New", "n": 7}]
+    note = sanity.overlap_note(engine, "901", "", overlapping)
+    assert note is not None and "15" in note and "10" in note
+
+    assert sanity.overlap_note(engine, "901", "", [{"Status": "Completed", "n": 4}]) is None
+    adds_up = [{"Status": "Completed", "n": 4}, {"Status": "New", "n": 3}]
+    assert sanity.overlap_note(engine, "901", "", adds_up) is None
+
+
+# The vocabulary that decides whether a state was asked for will be incomplete again.
+# This asks the question the list cannot: the person named a state, and nothing in the
+# query restricts by one, whoever dropped it.
+def test_a_state_named_but_never_filtered_on_is_reported():
+    from src.sql.dropped_detail import state_not_used
+
+    assert state_not_used("كام مهمه انا انجزت", "SELECT COUNT(*) FROM TaskGroups")
+    assert not state_not_used(
+        "كام مهمه انا انجزت",
+        "SELECT COUNT(*) FROM TaskGroups JOIN TaskStates s WHERE s.Title = 'Completed'",
+    )
+    assert not state_not_used("عندي كام تاسك", "SELECT COUNT(*) FROM TaskGroups")

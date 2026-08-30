@@ -423,6 +423,7 @@ def answer_counting_question(
     # alongside the doubt can settle it in seconds where a refusal would take that away.
     warnings = [
         sanity.warning_for(engine, user_id, result.criteria, result.single_number),
+        sanity.overlap_note(engine, user_id, result.criteria, result.rows),
         dropped_detail.warning_for(question, checked, user_id),
     ]
     said = [warning for warning in warnings if warning]

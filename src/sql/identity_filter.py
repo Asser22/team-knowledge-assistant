@@ -56,7 +56,7 @@ from __future__ import annotations
 import re
 
 from src.router import spelling
-from src.sql import prune
+from src.sql import prune, vocabulary
 
 # The two columns that carry an identity. These are the only things this module will
 # consider removing, and both are compared against our own bind parameter, so a
@@ -132,7 +132,9 @@ _ASSIGNEE_PATTERN = re.compile(
     r"|متاخر[^؟]{0,16}(?:عليا|ليا)"
     r"|عليا[^؟]{0,16}متاخر"
     r"|عليا|مطلوب\s+مني|لازم\s+اعمل"
-    r"|خلصت|انهيت|انهيت|قفلت|سلمت",
+    # The verbs themselves come from src/sql/vocabulary.py, because state_filter needs
+    # the same ones and the two lists drifted apart once already.
+    rf"|{vocabulary.arabic_completion_alternatives()}",
     re.IGNORECASE | re.UNICODE,
 )
 

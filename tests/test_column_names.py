@@ -88,3 +88,15 @@ def test_the_corrected_query_runs_where_the_original_could_not(tmp_path):
     corrected, _ = correct_column_names(broken)
     assert connection.execute(corrected).fetchone()[0] == 1
     connection.close()
+
+
+def test_a_creation_date_the_model_invents_is_mapped():
+    """Asked for the name of the last task they created, the model wrote ORDER BY
+    TaskGroups.CreatedAt, the query failed with "no such column", and a question the
+    database answers in one line came back as "the records do not contain the name of
+    the last task you have created"."""
+    sql = "SELECT Title FROM TaskGroups WHERE CreatedBy = :u ORDER BY TaskGroups.CreatedAt DESC"
+    corrected, note = correct_column_names(sql)
+    assert "CreationDate" in corrected
+    assert "CreatedAt" not in corrected
+    assert note is not None

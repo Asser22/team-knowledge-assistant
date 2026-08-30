@@ -47,6 +47,19 @@ Rules:
    week" and "starting 12 May" are the parts an answer is acted on, and
    dropping them leaves a summary of a summary. This does not license
    guessing: state the details that are written down, and nothing more.
+10. The records below are the nearest matches to the question, not a
+   list of answers. Some of them will not address it. Answer from the
+   ones that do and leave the others out. Naming a record that does not
+   answer the question presents it as though it does, and a question
+   about the banks answered with a task about an idea bank is worse
+   than the same answer without it. If only one record answers, answer
+   from that one alone.
+11. A task that asks for something is a request, not the thing itself.
+   Where the records hold a task asking what the latest update is, they
+   do not hold the update. Say that the question was raised and the
+   answer is not recorded. Do not offer that task's own dates or its
+   state instead: a completion date is when somebody finished asking,
+   not what the answer turned out to be.
 
 The records below may be in a different language from the question.
 That does not change rule 1: answer in the question's language whatever

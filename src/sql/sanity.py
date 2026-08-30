@@ -115,3 +115,50 @@ def warning_for(engine: Engine, user_id: str, criteria: str, count: float | None
         "only remove tasks, never add them, so one of the two is wrong. Do not rely on "
         "it: check it with python -m scripts.db check."
     )
+
+
+def overlap_note(engine: Engine, user_id: str, criteria: str, rows: list) -> str | None:
+    """A note for a breakdown whose parts add up to more than the whole.
+
+    Asked for the count of every status, the answer came back as Completed 2,272,
+    In Progress 7, New 19, Rejected 46, for somebody who can see 2,277 task groups.
+    Those add to 2,344. Nothing there is wrong: a task group holds many tasks and they
+    need not share a state, so a group with one finished task and one new one belongs
+    honestly in both rows.
+
+    What is wrong is that it reads as a division of the whole. Four numbers under a
+    heading look like parts of one thing, and a person who adds them and gets more than
+    their own total has been misled by the shape of the answer rather than by any
+    figure in it.
+
+    So the figures stay and the shape is explained. Saying it only when the sum
+    actually exceeds the scope keeps it off the ordinary breakdowns where the parts do
+    add up, which are most of them.
+    """
+    if len(rows) < 2:
+        return None
+
+    counts = []
+    for row in rows:
+        numbers = [
+            v for v in row.values() if isinstance(v, (int, float)) and not isinstance(v, bool)
+        ]
+        if len(numbers) != 1:
+            return None  # not a plain breakdown of one figure per row
+        counts.append(numbers[0])
+
+    total = sum(counts)
+    try:
+        visible = _figure(str(engine.url), _FIGURES["everything you can see"], user_id)
+    except Exception:
+        return None
+    if not visible or total <= visible:
+        return None
+
+    return (
+        f"These add up to {int(total):,}, which is more than the {visible:,} task groups "
+        f"you can see. That is not an error in any of them: a task group holds several "
+        f"tasks and they need not share a state, so a group with one finished task and "
+        f"one still open is counted in both rows. Read them as overlapping groups, not "
+        f"as parts of a whole."
+    )

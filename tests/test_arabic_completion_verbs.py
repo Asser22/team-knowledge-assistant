@@ -1,0 +1,61 @@
+"""Arabic has many verbs for finishing, and two guards must recognise all of them.
+
+Asked "كام مهمه انا انجزت", the model produced exactly the right query, with the
+assignee and the completed state in it. Two separate guards then removed one condition
+each, because انجزت appeared in neither of their word lists: 2,665 where the answer is
+1,731. Extending one list moved it to 1,989, which is a different wrong number, and is
+why the verbs now live in one place.
+
+A correct query broken by our own correction is worse than anything the model does,
+because nothing downstream can tell it happened.
+"""
+
+from __future__ import annotations
+
+import pytest
+
+from src.sql import identity_filter, vocabulary
+from src.sql.state_filter import names_a_state
+
+# Every phrasing here means "how many did I finish" and must give one number.
+FINISHED_IT_MYSELF = [
+    "كام مهمه انا انجزت",
+    "كام تاسك نفذت",
+    "أنا خلصت كام تاسك؟",
+    "كام تاسك انهيت",
+    "كام مهمه سلمت",
+    "how many tasks i have completed",
+]
+
+
+@pytest.mark.parametrize("question", FINISHED_IT_MYSELF)
+def test_the_state_guard_sees_a_state(question):
+    """Otherwise the completed condition is stripped as unasked for."""
+    assert names_a_state(question)
+
+
+@pytest.mark.parametrize("question", FINISHED_IT_MYSELF)
+def test_the_identity_guard_sees_the_person(question):
+    """Otherwise the assignee condition is stripped and the count covers work the
+    person created for somebody else to do."""
+    assert identity_filter._requested(question, "AssigneeId")
+
+
+@pytest.mark.parametrize(
+    "question",
+    ["عندي كام تاسك", "عندي كام تاسك إجمالاً؟", "how many tasks do I have"],
+)
+def test_a_question_naming_neither_is_left_alone(question):
+    """A bare total names no state and no role, and both guards must stay silent or
+    the total stops being a total."""
+    assert not names_a_state(question)
+    assert not identity_filter._requested(question, "AssigneeId")
+
+
+def test_both_guards_read_the_same_list():
+    """The two lists drifted apart once. This fails if either stops using the shared
+    one, which is the only way they can drift again."""
+    for verb in vocabulary.ARABIC_COMPLETION_VERBS:
+        question = f"كام تاسك {verb}"
+        assert names_a_state(question), verb
+        assert identity_filter._requested(question, "AssigneeId"), verb

@@ -64,8 +64,40 @@ def numbers_not_used(question: str, sql: str, user_id: str) -> list[str]:
     return missing
 
 
+# Whether the query restricts by state at all. Deliberately broad: this decides
+# whether to say nothing, and saying nothing is the quiet outcome.
+_FILTERS_BY_STATE = re.compile(
+    r"TaskStates|TaskStateId|\bTitle\s*(?:=|<>|!=|\bIN\b|\bNOT\s+IN\b)", re.IGNORECASE
+)
+
+
+def state_not_used(question: str, sql: str) -> bool:
+    """Whether the question names a state and the query filters on none.
+
+    The question that prompted this is "كام مهمه انا انجزت". The model wrote the right
+    query, with the assignee and the completed state in it. A guard here did not
+    recognise انجزت as a word for finishing, decided the state had not been asked for,
+    and removed it: 2,665 where the answer is 1,731.
+
+    The vocabulary was extended, and it will be incomplete again. Arabic has more verbs
+    for finishing than any list will hold, so this asks the question the list cannot:
+    the person named a state, and nothing in the query restricts by one, whoever
+    dropped it.
+    """
+    from src.sql.state_filter import names_a_state
+
+    return names_a_state(question) and not _FILTERS_BY_STATE.search(sql)
+
+
 def warning_for(question: str, sql: str, user_id: str) -> str | None:
-    """What to say when the question carries a number the query does not."""
+    """What to say when the question carries something the query does not."""
+    if state_not_used(question, sql):
+        return (
+            "Note: the question names a state, and the query that produced this number "
+            "does not restrict by one, so this figure covers every state rather than "
+            "the one asked about."
+        )
+
     missing = numbers_not_used(question, sql, user_id)
     if not missing:
         return None
