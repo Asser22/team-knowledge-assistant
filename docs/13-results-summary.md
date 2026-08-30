@@ -1,6 +1,6 @@
 # Results summary
 
-Run `efb502c9`, 2026-08-29. 55 tuning questions, and run `ce3fd4b5` on the 26 held-out
+Run `6ed231b2`, 2026-08-29. 55 tuning questions, and run `877a77c7` on the 26 held-out
 questions the project made no decision from.
 
 **All targets met.**
@@ -10,8 +10,8 @@ questions the project made no decision from.
 | Measure | Target | Result | Met | Baseline | Change |
 | --- | --- | --- | --- | --- | --- |
 | Context recall, finding the right content | 0.80 | 0.94 | yes | 0.91 | +0.03 |
-| Groundedness, statements supported by sources | 0.90 | 0.92 | yes | 0.90 | +0.02 |
-| Answer correctness | 0.80 | 0.93 | yes | 0.85 | +0.08 |
+| Groundedness, statements supported by sources | 0.90 | 0.97 | yes | 0.90 | +0.07 |
+| Answer correctness | 0.80 | 0.95 | yes | 0.85 | +0.10 |
 | Counting question accuracy | 0.85 | 1.00 | yes | 0.60 | +0.40 |
 | Privacy tests passed | 1.00 | 1.00 | yes | 1.00 | no change |
 
@@ -25,9 +25,9 @@ evidence here about questions nobody tuned against.
 
 | Measure | Target | Result | Met | 18 August |
 | --- | --- | --- | --- | --- |
-| Context recall | 0.80 | 0.81 | yes | 0.81 |
-| Groundedness | 0.90 | 0.96 | yes | 0.93 |
-| Answer correctness | 0.80 | 0.92 | yes | 0.85 |
+| Context recall | 0.80 | 0.83 | yes | 0.81 |
+| Groundedness | 0.90 | 0.91 | yes | 0.93 |
+| Answer correctness | 0.80 | 0.96 | yes | 0.85 |
 | Counting accuracy | 0.85 | 1.00 | yes | 0.88 |
 | Privacy | 1.00 | 1.00 | yes | 1.00 |
 
@@ -40,17 +40,17 @@ prose and nothing in the database corresponds to it.
 
 | Category | Recall | Grounded | Correct |
 | --- | --- | --- | --- |
-| Search questions in Egyptian dialect | 0.97 | 0.78 | 0.97 |
-| Search questions in English | 0.81 | 0.94 | 0.81 |
+| Search questions in Egyptian dialect | 0.97 | 1.00 | 0.97 |
+| Search questions in English | 0.81 | 0.88 | 0.88 |
 | Search questions mixing both languages | 1.00 | 0.94 | 1.00 |
 | Counting questions | - | 1.00 | 1.00 |
-| Time period questions | 0.70 | 1.00 | 0.60 |
+| Time period questions | 0.70 | 1.00 | 0.70 |
 | Privacy tests | - | 1.00 | 1.00 |
 | Questions the data cannot answer | - | 1.00 | 1.00 |
 
 A dash means the measure does not apply to that category, not that it scored zero. Recall asks how much of the recorded evidence the search found, and no evidence is recorded for the three categories that do not search prose: a count is checked against the database, and a privacy test passes by returning nothing at all.
 
-Time period questions are the weakest category and the honest place to look first. The search finds the right record and the answer names the task rather than what the task says, so it reads as an adequate answer that has left the detail out. Six answers across the whole set are partially rather than fully correct, and four of those six are here.
+Time period questions are the weakest category and the honest place to look first. The search finds the right record and the answer names the task rather than what the task says, so it reads as an adequate answer that has left the detail out. Four answers across the whole set are partially rather than fully correct, and two of those four are here.
 
 ## What was chosen, and why
 

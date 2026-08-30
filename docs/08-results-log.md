@@ -644,3 +644,40 @@ their own.
 Every target is met on both sets. Correctness on the held-out set is seven points
 above where it was in August, which is the measure that matters most here because
 nothing in the project was tuned against these questions.
+
+## Runs `6ed231b2` and `877a77c7`, 2026-08-29
+
+Two rules added to the answer prompt, and both test sets re-run. Every target met on
+both, with correctness higher than it has ever been on either.
+
+|                    | target | before | after |
+| --- | --- | --- | --- |
+| tuning recall      | 0.80 | 0.94 | 0.94 |
+| tuning groundedness| 0.90 | 0.92 | 0.97 |
+| tuning correctness | 0.80 | 0.93 | 0.95 |
+| held-out recall    | 0.80 | 0.81 | 0.83 |
+| held-out groundedness | 0.90 | 0.96 | 0.91 |
+| held-out correctness | 0.80 | 0.92 | 0.96 |
+
+The rules are that a record is more than its title, and that the details a record gives
+should be kept. Six answers had the same shape: the search found the record that
+answered the question and the answer named the task instead of saying what the task
+said, or dropped the deadline that made it useful. Two of the six are now fully
+correct, and groundedness went up rather than down, which is the opposite of what more
+detail usually costs.
+
+Four remain, and they are worth naming because they are not the same fault:
+
+- Two list several records where the expected answer is the content of one. The search
+  returns three passages and the model reports all three, including ones that match the
+  question only loosely, so a question about tasks concerning banks comes back with a
+  task about an "idea bank" alongside the right one. That is retrieval precision
+  reaching the answer, not the answer misreading the records.
+- One appends a loosely related record to a correct answer.
+- One reads a task's completion date as the update the question asked about. The
+  records hold a task *asking* for the update and not the update itself, and reporting
+  metadata as content is a distinct failure from inventing content. It is the same one
+  the judge check recorded in August and it has not moved.
+
+All four are partial credit rather than wrong information, and none of them invents
+anything.

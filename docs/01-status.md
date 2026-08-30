@@ -16,9 +16,9 @@ tuned on and the one it was never tuned on, measured on all 165,838 live task gr
 
 | Measure | Tuning set | **Held-out** | Target |
 | --- | --- | --- | --- |
-| Context recall | **0.94** | **0.81** | 0.80 |
-| Groundedness | **0.92** | **0.96** | 0.90 |
-| Answer correctness | **0.93** | **0.92** | 0.80 |
+| Context recall | **0.94** | **0.83** | 0.80 |
+| Groundedness | **0.97** | **0.91** | 0.90 |
+| Answer correctness | **0.95** | **0.96** | 0.80 |
 | Counting accuracy | **1.00** | **1.00** | 0.85 |
 | Privacy pass rate | **1.00** | **1.00** | 1.00 |
 | Routing accuracy | 1.00 | 0.96 | – |
