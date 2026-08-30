@@ -14,10 +14,25 @@ import ollama
 
 from src import config
 
+# How long to wait for an answer before giving up. Generous on purpose. A counting
+# question takes about forty seconds here, almost all of it the model writing one
+# statement, and under any load at all that stretches: asking questions while an
+# evaluation was running against the same model produced "timed out" on questions that
+# answer correctly in isolation. The default is short enough to reach on a busy
+# machine, and a question that takes three minutes and answers is better than one that
+# fails at ninety seconds, because a person can wait and cannot un-see a failure.
+#
+# This is not a licence to be slow. It is the ceiling before the request is abandoned,
+# not a target, and the timings in the results were all measured well inside it.
+_PATIENCE_SECONDS = 300
+
 
 @lru_cache(maxsize=1)
 def _client() -> ollama.Client:
-    return ollama.Client(host=os.environ.get("OLLAMA_HOST", "http://localhost:11434"))
+    return ollama.Client(
+        host=os.environ.get("OLLAMA_HOST", "http://localhost:11434"),
+        timeout=_PATIENCE_SECONDS,
+    )
 
 
 # Ollama loads a model on demand and gives up if it takes too long. On a machine

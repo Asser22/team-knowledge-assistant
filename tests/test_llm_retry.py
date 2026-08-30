@@ -150,3 +150,17 @@ def test_these_failures_are_retried(message):
 def test_a_failure_about_content_is_not_retried(message):
     """Retrying these wastes two more attempts and ends in the same place."""
     assert not llm._is_transient(RuntimeError(message))
+
+
+def test_the_client_waits_long_enough_for_a_loaded_machine():
+    """A counting question takes about forty seconds here, almost all of it the model
+    writing one statement, and under load that stretches. Asking questions while an
+    evaluation ran against the same model produced "timed out" on questions that
+    answer correctly in isolation. The default patience is short enough to reach on a
+    busy machine; a question that takes three minutes and answers is better than one
+    that fails at ninety seconds."""
+    from src.generate import llm
+
+    assert llm._PATIENCE_SECONDS >= 180
+    client = llm._client()
+    assert client is not None
