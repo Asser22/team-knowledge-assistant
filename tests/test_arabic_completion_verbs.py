@@ -43,7 +43,15 @@ def test_the_identity_guard_sees_the_person(question):
 
 @pytest.mark.parametrize(
     "question",
-    ["عندي كام تاسك", "عندي كام تاسك إجمالاً؟", "how many tasks do I have"],
+    [
+        "عندي كام تاسك",
+        "عندي كام تاسك إجمالاً؟",
+        "how many tasks do I have",
+        # Made, not finished. This was in the first draft of the shared list and took
+        # "how many tasks I created" from 20,147 to 13, because both guards acted on it
+        # and both act by removing a condition.
+        "كام تاسك انا اللي عملتها",
+    ],
 )
 def test_a_question_naming_neither_is_left_alone(question):
     """A bare total names no state and no role, and both guards must stay silent or

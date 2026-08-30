@@ -11,6 +11,12 @@ the model produced exactly the right query and both guards took a condition out 
 because انجزت was in neither list: 2,665 where the answer is 1,731. Extending one list
 moved the answer to 1,989, which is a different wrong number and the reason this file
 exists.
+
+Only verbs that can mean nothing but finishing are here, and the first draft was wrong
+about that. عملت and عملتها mean made or did, and "كام تاسك انا اللي عملتها" is a
+question about tasks the person created: reading it as completion took 20,147 down to
+13. A verb that also means something else belongs in neither guard, because both of
+them act on it by removing a condition, and a wrong removal is silent.
 """
 
 from __future__ import annotations
@@ -29,17 +35,12 @@ ARABIC_COMPLETION_VERBS = (
     "انجزتها",
     "أنجز",
     "أنجزت",
-    "نفذ",
     "نفذت",
     "اتممت",
     "أتممت",
-    "تمت",
     "قفلت",
     "اقفلت",
     "سلمت",
-    "سلم",
-    "عملت",
-    "عملتها",
 )
 
 

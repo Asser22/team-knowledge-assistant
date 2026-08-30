@@ -55,6 +55,13 @@ EQUIVALENT = {
         "how many tasks did I complete",
         "أنا خلصت كام تاسك؟",
         "أنا خلصت كام تاسك لحد دلوقتي",
+        # Other verbs for finishing. Only خلصت was written down, so only خلصت was
+        # recognised, and "كام مهمه انا انجزت" answered 2,665 where the English
+        # phrasing answered 1,731. The same question in two languages must not give
+        # two answers, and neither must the same question in one.
+        "كام مهمه انا انجزت",
+        "كام تاسك نفذت",
+        "كام تاسك انهيت",
     ],
     "created": [
         "how many tasks i have created",
