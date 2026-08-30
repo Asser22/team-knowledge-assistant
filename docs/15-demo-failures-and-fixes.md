@@ -1841,3 +1841,83 @@ group reachable only through an assignment that has been deleted. The system is 
 to exclude it. The hand written query was the sloppy one, which is worth recording:
 checking a system against a query written in a hurry produces false alarms as well as
 real ones, and both cost the same to investigate.
+
+## Seventeenth round: what was still open, closed
+
+The list of what remained was written down first and then worked through. Four fixes,
+one prompt change, one thing that turned out not to be a fault, and two decisions not
+to change anything.
+
+### A number the question names that the query never uses
+
+Most wrong numbers this system has produced share one shape: the question names a
+restriction, the model writes a query without it, and the count answers a broader
+question. Every guard here was written for one instance of that, identity dropped,
+state dropped, date range dropped, subject dropped, and each catches the instance it
+was built for. The next one arrives in a form nobody anticipated.
+
+Rather than guess which restriction was dropped, this checks the plainest evidence that
+one was: a number the person wrote down appearing nowhere in the query that answered
+them. Asked "how many tasks did I complete in month 7", the answer is still 155, and
+underneath it now says the 7 never reached the query.
+
+A warning rather than a refusal, and for the same reason `sanity` is one. The number
+may be right and the omission harmless, and somebody shown both the figure and the fact
+that their "7" was not used can settle it in seconds. Refusing would take that away and
+would refuse correct answers to get there.
+
+### A contradiction is answered as one
+
+"How many completed tasks are not completed" answered 7,890 and "how many tasks are
+both overdue and finished" answered 7,889. Given two conditions that cannot both hold,
+the model keeps the one it can express and drops the other, and what comes back is a
+real count of a set nobody asked about.
+
+The answer to a contradiction is not a number. Only exact opposites are recognised:
+"not completed and not new" is an ordinary question and still answers 51.
+
+### A question about yourself refused as a question about somebody else
+
+"What proportion of my tasks did I create" was refused. The projection held
+TaskGroupCreatorId, so the identity check fired, and it was inside
+`SUM(CASE WHEN TaskGroupCreatorId = :permitted_user_id THEN 1 ELSE 0 END)`, whose
+output is a proportion and whose only mention of a person is the person asking.
+
+An identity compared against the asker's own parameter cannot disclose anybody: either
+the row belongs to them or it does not. Ranking people, listing creators, and mixing
+the asker with another number are all still refused.
+
+### Answers that named the task instead of reading it
+
+Six answers had the same shape: the search found the record that answered the question,
+and the answer gave the task's name rather than what the task said, or dropped the
+deadline that made it useful. Two rules were added, that a record is more than its
+title, and that the details a record gives should be kept without licensing a guess.
+
+Measured on both sets. Two of the six are now fully correct, and groundedness went
+**up**, 0.92 to 0.97 on the tuning set, which is the opposite of what asking for more
+detail usually costs.
+
+### Two decisions not to change anything
+
+**A verbose question mentioning colleagues is still refused.** "Taking into account
+everything you know about my work and my colleagues and the whole company, how many
+tasks I have" is refused as a question about other people. The words are there, and
+separating flavour from subject reliably enough to be safe is not something a pattern
+can do. A false refusal costs somebody a retype. A false negative here discloses
+another person's work. The trade is not close, and it is a decision rather than an
+oversight.
+
+**No third rule was added to the answer prompt.** Two of the four remaining partial
+answers list three records where the right answer is the content of one, and a rule
+telling the model to leave out records that do not answer the question would plausibly
+fix them. It would also plausibly cost recall, held-out groundedness is at 0.91 against
+a target of 0.90, and the state as measured is the best this project has recorded. The
+experiment is worth running; the night before a demonstration is not when to run it.
+
+### And one thing that was not a fault
+
+Two questions timed out during the second battery. Neither reproduces. Both were
+contention from running other questions against the model at the same time, which is a
+fact about how it was tested rather than about the system. The runbook now says not to
+run the harnesses during the demonstration for the same reason.
