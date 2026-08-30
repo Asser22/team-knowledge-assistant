@@ -681,3 +681,48 @@ Four remain, and they are worth naming because they are not the same fault:
 
 All four are partial credit rather than wrong information, and none of them invents
 anything.
+
+## Runs `bb3612e1` and `73b0c0a8`, 2026-08-30, and a suite of 107 questions
+
+Two rules were added to the answer prompt and measured in three configurations, on both
+test sets, rather than assumed.
+
+|                          | recall | grounded | correct | imperfect |
+| --- | --- | --- | --- | --- |
+| rules 8 and 9 only       | 0.94 | 0.97 | 0.95 | four |
+| plus rules 10 and 11     | 0.94 | 0.94 | 0.98 | two |
+| plus rule 11 only        | 0.88 | 0.91 | 0.97 | three |
+
+The middle row ships. Two answers went from wrong to right: one that listed three tasks
+about banks including a task about an idea bank, and one that answered "what was the
+update" with the date the task asking for that update was closed.
+
+The third row exists because the rules had to be separated to know which did the work.
+Its lower recall is not attributable to the rule. Recall is measured from what the
+search found, the rule only affects how an answer is written, and three questions in
+that run left the search path entirely: routing came out at 0.91 against 0.96 in the
+other two, which is run-to-run variance in a model call, and it drags recall and
+groundedness with it.
+
+The cost, on the held-out set, is one question. Asked where expiry dates are recorded,
+the model now commits to a single record and committed to the wrong one, where before
+it offered several and the right one was among them. Held-out groundedness rose from
+0.91 to 0.95 in the same run. An answer that discards the right record is worse in
+character than one that includes an extra, and the numbers still came out ahead.
+
+### A suite of 107 questions, graded without a model
+
+Separately from the two test sets, 107 questions were asked of the running system as
+four employees with very different shapes of work. Each tests something different and is
+labelled with what. Sixty-four are checked automatically and none of the checks involves
+a language model: 27 counts are compared against queries written by hand from the
+schema, and the rest are rules about what must or must not appear. The remaining 43 have
+no single right answer and are recorded verbatim to be read.
+
+All 64 checks hold and all 27 counts match. Median answer 40 seconds, slowest 154.
+
+One thing it caught was in the test set rather than the system. "How many of my tasks
+are new" answers 13,030 and "how many new tasks are assigned to me" answers 717, and the
+hand written query had encoded the second reading for the first question. The system
+draws the distinction correctly and the test set did not. Both questions are now in the
+suite, next to each other, because the difference is worth showing.
