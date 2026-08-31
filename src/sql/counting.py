@@ -625,19 +625,28 @@ def _describe_conditions(sql: str) -> tuple[list[str], list[str]]:
         if _is_column_reference(value):
             continue  # a join condition, not a filter
 
-        phrase = _phrase(column, operator, value)
+        phrase = _phrase(column, operator, value, match.group("table"))
         (described if phrase else leftover).append(phrase or _verbatim(match))
 
     return _merge_ranges(_deduplicated(described)), _deduplicated(leftover)
 
 
-def _phrase(column: str, operator: str, value: str) -> str | None:
+def _phrase(column: str, operator: str, value: str, table: str | None = None) -> str | None:
     """A readable phrase for one condition, or None when there is no good one."""
     literal = value.strip("'")
 
     if column == "title" and not literal.isdigit():
-        # TaskStates.Title holds the state. TaskGroups.Title holds the task's name,
-        # and a query filtering on that reads the same way.
+        # Two different columns are called Title, and calling both of them a state was
+        # wrong in a way that looked like an answer. Asked which month a broadcast
+        # happened in, the query matched TaskGroups.Title against the topic, found
+        # nothing, and the criteria line said "tasks with state broadcast بتاع نون",
+        # naming a state nothing has and no reader could question.
+        if (table or "").lower() in ("taskgroups", "g", "tg"):
+            if operator == "=":
+                return f"named exactly {literal}"
+            if operator in ("<>", "!="):
+                return f"not named {literal}"
+            return None
         if operator == "=":
             return f"with state {literal}"
         if operator in ("<>", "!="):

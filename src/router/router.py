@@ -53,9 +53,15 @@ _COUNTING_PATTERNS = [
         re.IGNORECASE,
     ),
     re.compile(r"\bper\s+(?:month|year|week|quarter)\b", re.IGNORECASE),
-    # The same in Arabic: which month, which year, the busiest one.
+    # The same in Arabic, and it must carry a superlative exactly as the English one
+    # does. Without that requirement "اي شهر" matched any question asking which month
+    # something happened in, and "الـ broadcast بتاع نون كان في اي شهر" went to the
+    # database, which wrote an exact title match on a topic and found nothing. Asking
+    # which month a named thing happened in is a question about that thing; asking
+    # which month was the busiest is arithmetic over every month.
     re.compile(
-        r"(?:انهي|اي|ايه)\s*(?:شهر|سنه|اسبوع)"
+        r"(?:انهي|اي|ايه)\s*(?:شهر|سنه|اسبوع)\s*(?:\w+\s*){0,3}"
+        r"(?:الاكتر|اكتر|الاعلي|الاقل|اقل|احسن|اسوا)"
         r"|(?:شهر|سنه)\s*(?:كان\s*)?(?:الاكتر|اكتر|الاعلي)"
         r"|اكتر\s*(?:شهر|سنه)"
     ),

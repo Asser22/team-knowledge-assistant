@@ -366,3 +366,24 @@ def test_the_worked_examples_show_each_of_them(question, must_contain):
     assert question in examples
     block = examples.split(question)[1].split("Question:")[0]
     assert must_contain in block
+
+
+# Asking which month a named thing happened in is a question about that thing. Asking
+# which month was the busiest is arithmetic over every month. The English pattern
+# required a superlative and the Arabic one did not, so "الـ broadcast بتاع نون كان في
+# اي شهر" went to the database, which wrote an exact title match on a topic and found
+# nothing.
+@pytest.mark.parametrize(
+    "question",
+    ["الـ broadcast بتاع نون كان في اي شهر؟", "التاسك ده كان في اي سنه؟"],
+)
+def test_which_month_something_happened_is_searched(question):
+    assert router.route(question, use_model=False) == "search"
+
+
+@pytest.mark.parametrize(
+    "question",
+    ["اي شهر كان الاكتر شغل؟", "اكتر شهر عملت فيه تاسكات", "which month was my busiest"],
+)
+def test_which_month_was_the_busiest_still_counts(question):
+    assert router.route(question, use_model=False) in ("counting", "both")

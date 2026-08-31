@@ -542,3 +542,24 @@ class TestEveryConditionReachesTheCriteriaLineCase:
             "WHERE strftime('%Y-%m', t.TaskStateDate) = '2023-01'"
         )
         assert described == ["last changed where the month is 2023-01"]
+
+
+# Two different columns are called Title. TaskStates.Title holds the state,
+# TaskGroups.Title holds the task's name, and describing both as a state was wrong in
+# a way that looked like an answer: asked which month a broadcast happened in, the
+# query matched the topic against the task name, found nothing, and the criteria line
+# read "tasks with state broadcast بتاع نون", naming a state nothing has.
+class TestATitleIsNotAStateCase:
+    def test_a_task_name_is_described_as_a_name(self):
+        described, _ = counting._describe_conditions("WHERE TaskGroups.Title = 'a topic'")
+        assert described == ["named exactly a topic"]
+
+    def test_a_state_is_still_described_as_a_state(self):
+        described, _ = counting._describe_conditions("WHERE s.Title = 'Completed'")
+        assert described == ["with state Completed"]
+
+    def test_an_unqualified_title_is_read_as_a_state(self):
+        """The states table is the one queries usually mean, and every worked example
+        writes it as s.Title, so an unqualified Title is far more likely to be one."""
+        described, _ = counting._describe_conditions("WHERE Title = 'Completed'")
+        assert described == ["with state Completed"]
