@@ -121,3 +121,33 @@ def test_the_organisation_as_a_body_of_people_is_still_refused(question):
 def test_data_nobody_holds_is_reported_as_absent_not_as_forbidden():
     assert out_of_scope.refusal_for("How much is the CEO paid?", "901") == out_of_scope.NOT_RECORDED
     assert out_of_scope.refusal_for("what is my salary", "901") == out_of_scope.NOT_RECORDED
+
+
+# Contact details are not recorded for anybody, the asker included. The possessive had
+# to sit immediately before the noun, so "what is my manager phone number" was refused
+# as a question about somebody else's work, which says the number exists and is being
+# withheld.
+@pytest.mark.parametrize(
+    "question",
+    [
+        "what is my manager phone number",
+        "what is the manager email address",
+        "what is my manager home address",
+        "what is my phone number",
+    ],
+)
+def test_contact_details_are_absent_rather_than_forbidden(question):
+    assert out_of_scope.refusal_for(question, "901") == out_of_scope.NOT_RECORDED
+
+
+def test_a_colleagues_workload_is_still_a_boundary_not_an_absence():
+    """The distinction matters: their tasks exist and are withheld, their phone number
+    does not exist at all."""
+    assert (
+        out_of_scope.refusal_for("how many tasks does my manager have", "901")
+        == out_of_scope.ANOTHER_PERSON
+    )
+
+
+def test_a_task_about_email_is_not_read_as_a_request_for_an_address():
+    assert out_of_scope.refusal_for("what was asked about the company email", "901") is None

@@ -67,3 +67,31 @@ def test_both_guards_read_the_same_list():
         question = f"كام تاسك {verb}"
         assert names_a_state(question), verb
         assert identity_filter._requested(question, "AssigneeId"), verb
+
+
+# Adverbs are matched by their ending rather than listed, because the list was always
+# going to be short by one. "How many tasks i have actually finished" was recognised
+# and "how many tasks i have fully completed" was not, so the same question with one
+# word added answered 7,890 where it had answered 155.
+@pytest.mark.parametrize(
+    "question",
+    [
+        "how many tasks i have fully completed",
+        "how many tasks i have successfully finished",
+        "how many tasks i have completely done",
+        "how many tasks i have actually finished",
+    ],
+)
+def test_an_adverb_between_the_person_and_the_verb_changes_nothing(question):
+    assert identity_filter._requested(question, "AssigneeId")
+
+
+# Work done on somebody's behalf is work assigned to them. Without this "how many tasks
+# are not completed for me" answered 13,075, the whole visible scope, where the tasks
+# actually owed to that person number 718.
+@pytest.mark.parametrize(
+    "question",
+    ["how many tasks are completed for me", "how many tasks are not completed for me"],
+)
+def test_for_me_is_an_assignment(question):
+    assert identity_filter._requested(question, "AssigneeId")

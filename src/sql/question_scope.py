@@ -157,6 +157,16 @@ _ABSENT_SUBJECT = re.compile(
     r"|phone|mobile|telephone|home address|email address|password)\b"
     r"|\bhow\s+much\s+(?:\w+\s+){0,3}(?:paid|earn|earns|make|makes|salary|pay)\b"
     r"|\bwhat\s+(?:am|are)\s+(?:i|we)\s+paid\b"
+    # Contact details, whoever they belong to. The possessive had to sit immediately
+    # before the noun, so "what is my manager phone number" was refused as a question
+    # about somebody else's work, which says the number exists and is being withheld.
+    # None of these is recorded for anybody, the asker included, and that is a better
+    # answer than a boundary. "Email" on its own is deliberately absent: it appears in
+    # task descriptions, and "what was asked about the company email" is a real
+    # question about a real task.
+    r"|\b(?:phone|mobile|telephone|cell)\s+numbers?\b"
+    r"|\bhome\s+address(?:es)?\b"
+    r"|\bemail\s+address(?:es)?\b"
     r"|مرتبي|مرتبى|راتبي|راتبى|مكافاتي|رقم تليفوني|عنواني",
     re.IGNORECASE | re.UNICODE,
 )

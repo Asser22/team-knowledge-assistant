@@ -87,8 +87,15 @@ _IDENTITY_PREDICATE = re.compile(
 # scope, which is what a person means by "my tasks": everything they can see, not only
 # what was formally assigned to them.
 
-# Auxiliaries and adverbs that may sit between the subject and the verb.
-_FILLER = r"(?:\s+(?:have|has|had|already|just|personally|myself|only|ever|still|yet|actually|really|now))*"
+# Auxiliaries and adverbs that may sit between the subject and the verb. Adverbs are
+# matched by their ending rather than listed, because the list was always going to be
+# short by one: "how many tasks i have actually finished" was recognised and "how many
+# tasks i have fully completed" was not, so the same question with one word added
+# answered 7,890 where it had answered 155.
+_FILLER = (
+    r"(?:\s+(?:have|has|had|already|just|personally|myself|only|ever|still|yet|now"
+    r"|[A-Za-z]+ly))*"
+)
 _SUBJECT = rf"\b(?:i|we){_FILLER}\s+"
 
 _CREATOR_PATTERN = re.compile(
@@ -113,6 +120,11 @@ _ASSIGNEE_PATTERN = re.compile(
     rf"|{_SUBJECT}(?:completed|complete|finished|finish|closed|close|delivered|deliver"
     r"|done|did|worked\s+on|handled|solved)\b"
     r"|\bdid\s+(?:i|we)\s+(?:complete|finish|close|deliver|do|handle|solve)\b"
+    # Work done on somebody's behalf is work assigned to them. "How many tasks are
+    # completed for me" and "how many tasks are not completed for me" both read as the
+    # whole visible scope without this, so the second answered 13,075 where the tasks
+    # actually owed to that person number 718.
+    r"|\bfor\s+(?:me|us)\b"
     # Obligation. "How many tasks I have to do" is work assigned to the person, not
     # everything they can see: it returned 13,073 where the answer was 718.
     rf"|{_SUBJECT}(?:to\s+do|need\s+to|must)\b"
