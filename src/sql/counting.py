@@ -33,11 +33,13 @@ from src.sql import (
     malformed,
     out_of_scope,
     overdue,
+    reach_taskgroups,
     relative_dates,
     safety,
     sanity,
     schema_description,
     scope,
+    scope_restated,
     state_filter,
     state_names,
     timeout,
@@ -146,6 +148,18 @@ _CORRECTIONS: tuple[Correction, ...] = (
     Correction(
         "column name",
         lambda sql, question, today, user: column_names.correct_column_names(sql),
+    ),
+    # Before every guard that reads the identity conditions, because a query restating
+    # the permission scope mentions TaskGroups twice and cannot be scoped at all.
+    Correction(
+        "scope restated",
+        lambda sql, question, today, user: scope_restated.drop_restated_scope(sql),
+    ),
+    # And a query that never mentions TaskGroups at all, which cannot be scoped and
+    # would otherwise be refused with nothing useful to fall back on.
+    Correction(
+        "reach the permission table",
+        lambda sql, question, today, user: reach_taskgroups.reach_the_permission_table(sql),
     ),
     # And the same one level down. A misspelled function fails the statement just as a
     # misspelled column does, and it fails in a way that reads as missing data: asked

@@ -42,7 +42,8 @@ _ALIASES = {
     "assigneduserid": "AssigneeId",
     "assigneeuserid": "AssigneeId",
     "assignee": "AssigneeId",
-    # which state
+    # which state. "StateId" is the one the model reaches for when it writes the join
+    # itself rather than copying a worked example, and the query then fails outright.
     "stateid": "TaskStateId",
     "statusid": "TaskStateId",
     "taskstatusid": "TaskStateId",

@@ -286,6 +286,14 @@ def add_requested_identity_filter(sql: str, question: str) -> tuple[str, str | N
     TaskGroups, needs no join, and had not been seen dropped; then "كام تاسك انا اللي
     عملتها" came back as 20,962, the whole visible scope, where the answer is 20,147.
     """
+    # A question naming both roles is asking for everything the person can see, which
+    # is the permission scope itself. Adding either half narrows it to that half: asked
+    # for "the count of all my tasks, this includes assigned to me and created by me",
+    # the creator condition was added and the answer became the number of tasks that
+    # person had raised, which for somebody who raises none is nought.
+    if _requested(question, "AssigneeId") and _requested(question, "TaskGroupCreatorId"):
+        return sql, None
+
     if _requested(question, "TaskGroupCreatorId") and not re.search(
         r"taskgroupcreatorid\s*=\s*:permitted_user_id", sql, re.IGNORECASE
     ):

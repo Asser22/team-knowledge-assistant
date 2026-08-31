@@ -40,11 +40,57 @@ _AND_INSTEAD_OF_WHERE = re.compile(
 _HAS_WHERE = re.compile(r"\bWHERE\b", re.IGNORECASE)
 
 
+# A condition written after the ordering and the row limit, where nothing may follow.
+# Asked for the title and description of the last task they worked on, the model wrote
+# "... ORDER BY t.TaskStateDate DESC LIMIT 1 AND (TaskGroups.IsDeleted = 0 OR
+# TaskGroups.IsDeleted IS NULL)", which does not parse. The condition is a real one and
+# belongs in the WHERE clause; only its position is wrong.
+_TRAILING_CONDITION = re.compile(
+    # Not anchored to the end of the statement: the model writes more than one of
+    # these in a row, and requiring the condition to be last matched none of them.
+    r"(?P<tail>\b(?:ORDER\s+BY|GROUP\s+BY|LIMIT)\b[^()]*?)"
+    r"\s+AND\s+(?P<condition>\([^()]*(?:\([^()]*\))?[^()]*\))",
+    re.IGNORECASE,
+)
+
+
+def _move_trailing_condition(sql: str) -> tuple[str, str | None]:
+    """Move conditions written after ORDER BY or LIMIT back into the WHERE clause.
+
+    Repeated, because the model writes more than one: the query that prompted this had
+    both the task group's deleted test and the assignment's, one after the other, and
+    moving only the last left the statement as broken as it started.
+    """
+    rewritten, moved = sql, 0
+    while moved < 5:
+        match = _TRAILING_CONDITION.search(rewritten)
+        where = _HAS_WHERE.search(rewritten)
+        if match is None or where is None:
+            break
+        condition = match.group("condition")
+        without = rewritten[: match.start()] + match.group("tail") + rewritten[match.end() :]
+        rewritten = f"{without[: where.end()]} {condition} AND{without[where.end() :]}"
+        moved += 1
+
+    if not moved:
+        return sql, None
+    note = (
+        "moved a condition written after the row limit into the WHERE clause, where it "
+        "belongs: as written the statement did not parse, and the condition itself was "
+        "the right one"
+    )
+    return rewritten, note
+
+
 def repair(sql: str) -> tuple[str, str | None]:
     """Put back a keyword the model dropped, when the shape leaves no doubt which.
 
     Returns the query and, when it changed, a note for the request log.
     """
+    moved, note = _move_trailing_condition(sql)
+    if note is not None:
+        return moved, note
+
     if _HAS_WHERE.search(sql):
         return sql, None
 
