@@ -258,3 +258,18 @@ def test_an_answer_whose_markers_are_all_replies_keeps_its_sources():
     ]
     answer = "The reply says so [task_db:4260:reason-1]."
     assert [c.task_id for c in cited_in(answer, citations)] == ["4260"]
+
+
+# The database has two columns named Title, one holding a task's name and one holding a
+# state. A breakdown of work by state came back headed "Title: Completed, TaskCount:
+# 622", which reads as a task called Completed.
+def test_a_state_in_a_breakdown_is_not_labelled_as_a_title():
+    from src.generate.answer import _column_label
+
+    assert _column_label("Title", {"Title": "Completed", "TaskCount": 622}) == "State"
+
+
+def test_a_task_name_is_still_labelled_a_title():
+    from src.generate.answer import _column_label
+
+    assert _column_label("Title", {"Id": 14117, "Title": "a task", "Description": "x"}) == "Title"

@@ -380,10 +380,15 @@ def format_counting_answer(
     # under a count of itself.
     if len(rows) == 1:
         rows = [_with_proportion(rows[0], question)]
-        fields = "\n".join(f"{k}: {_readable(v)}" for k, v in rows[0].items())
+        fields = "\n".join(
+            f"{_column_label(k, rows[0])}: {_readable(v)}" for k, v in rows[0].items()
+        )
         return f"{fields}\n\nFrom: {criteria}"
 
-    lines = [", ".join(f"{k}: {_readable(v)}" for k, v in row.items()) for row in rows[:50]]
+    lines = [
+        ", ".join(f"{_column_label(k, row)}: {_readable(v)}" for k, v in row.items())
+        for row in rows[:50]
+    ]
     more = f"\n(and {len(rows) - 50} more)" if len(rows) > 50 else ""
 
     # A list that filled the row limit is a page, not a total. "1,000 records found"
@@ -460,6 +465,40 @@ def _with_proportion(row: dict, question: str) -> dict:
         return row
 
     return {**row, "Percent": round(part * 100.0 / whole, 1)}
+
+
+# What a column is called when it is shown to somebody. The database has two columns
+# named Title, one holding a task's name and one holding a state, and a breakdown of
+# work by state came back headed "Title: Completed, TaskCount: 622", which reads as a
+# task called Completed. The name a query happens to select by is not the name a person
+# should be shown.
+_COLUMN_LABELS = {
+    "title": "State",
+    "taskcount": "Tasks",
+    "statecount": "Tasks",
+    "cnt": "Tasks",
+    "taskgroupcreatorid": "Created by",
+    "assigneeid": "Assigned to",
+    "taskstatedate": "Last changed",
+    "startdate": "Starts",
+    "enddate": "Due",
+}
+
+
+def _column_label(name: str, row: dict) -> str:
+    """A readable heading for a column, or the column's own name when it is already one.
+
+    "Title" is only relabelled when the row also carries a count, which is what a
+    breakdown by state looks like. Asked for the title of one task the heading still
+    says Title, because there it really is one.
+    """
+    if name.lower() != "title":
+        return name
+    counts = any(
+        isinstance(value, int) and not isinstance(value, bool) and key.lower() != "id"
+        for key, value in row.items()
+    )
+    return "State" if counts else name
 
 
 def _readable(value: object) -> str:

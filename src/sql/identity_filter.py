@@ -93,8 +93,11 @@ _IDENTITY_PREDICATE = re.compile(
 # tasks i have fully completed" was not, so the same question with one word added
 # answered 7,890 where it had answered 155.
 _FILLER = (
-    r"(?:\s+(?:have|has|had|already|just|personally|myself|only|ever|still|yet|now"
-    r"|[A-Za-z]+ly))*"
+    # "do", "does" and "did" belong here as much as "have". "How many tasks i do have
+    # completed" answered 2,272 where "how many tasks i have completed" answers 2,271,
+    # because one auxiliary was on the list and the other was not.
+    r"(?:\s+(?:have|has|had|do|does|did|already|just|personally|myself|only|ever|still"
+    r"|yet|now|[A-Za-z]+ly))*"
 )
 _SUBJECT = rf"\b(?:i|we){_FILLER}\s+"
 
@@ -127,7 +130,10 @@ _ASSIGNEE_PATTERN = re.compile(
     r"|\bfor\s+(?:me|us)\b"
     # Obligation. "How many tasks I have to do" is work assigned to the person, not
     # everything they can see: it returned 13,073 where the answer was 718.
-    rf"|{_SUBJECT}(?:to\s+do|need\s+to|must)\b"
+    # Obligation, in the shape people use for it. "How many tasks are not completed i
+    # have to work on" counted everything unfinished that person could see, 13,075 of
+    # it, where the work actually owed to them is 718.
+    rf"|{_SUBJECT}(?:to\s+do|need\s+to|must|to\s+work\s+on|to\s+finish|to\s+complete)\b"
     r"|\bon\s+my\s+plate\b|\bmy\s+to-?do\b"
     # A missed deadline is owed work. "How many of my tasks are overdue" reads as
     # loose possession by the letter of the rule, and by the letter of the rule the

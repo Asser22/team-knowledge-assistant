@@ -95,3 +95,28 @@ def test_an_adverb_between_the_person_and_the_verb_changes_nothing(question):
 )
 def test_for_me_is_an_assignment(question):
     assert identity_filter._requested(question, "AssigneeId")
+
+
+# Auxiliaries and phrasings that were missing, each found by somebody using the system
+# rather than by a test. "How many tasks i do have completed" answered 2,272 where
+# "how many tasks i have completed" answers 2,271, because "have" was on the list of
+# words allowed between the person and the verb and "do" was not.
+@pytest.mark.parametrize(
+    "question",
+    [
+        "how many tasks i do have completed",
+        "how many tasks did i complete",
+        "how many tasks are not completed i have to work on",
+        "how many tasks do I have to do",
+    ],
+)
+def test_the_person_is_recognised_however_the_sentence_is_built(question):
+    assert identity_filter._requested(question, "AssigneeId")
+
+
+@pytest.mark.parametrize(
+    "question",
+    ["how many tasks i do have created", "how many tasks do I have", "عندي كام تاسك إجمالاً؟"],
+)
+def test_and_is_not_read_into_questions_that_do_not_name_them(question):
+    assert not identity_filter._requested(question, "AssigneeId")

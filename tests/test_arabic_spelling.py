@@ -102,3 +102,17 @@ def test_the_definite_article_does_not_hide_a_task_number():
     definite article, which is most of them.
     """
     assert router.route("ايه عنوان التاسك رقم 2753", use_model=False) == "counting"
+
+
+def test_a_transposed_me_is_corrected_before_it_becomes_a_privacy_refusal():
+    """ "How many tasks are assigned to em" was refused as a question about somebody
+    else: the model read "em" as a name, wrote an identity into the query, and the
+    safety check stopped it correctly. The person had asked about themselves."""
+    from src.router import spelling
+
+    assert spelling.normalise_for_routing("how many tasks are assigned to em") == (
+        "how many tasks are assigned to me"
+    )
+    assert spelling.normalise_for_routing("how many tasks are open for em") == (
+        "how many tasks are open for me"
+    )

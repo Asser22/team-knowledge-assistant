@@ -84,6 +84,24 @@ class CountingResult:
         return float(value) if isinstance(value, (int, float)) else None
 
 
+# A mistyped pronoun, corrected before the model sees the question. Everywhere else in
+# this system the model is given the question exactly as it was typed, deliberately, so
+# that nothing we do can change what was asked. This is the one exception, and it earns
+# it: "how many tasks are assigned to em" was read by the model as a question about a
+# person called em, which put an identity into the query, which the safety check refused
+# as a question about somebody else. The person had asked about themselves and was told
+# they may not ask about others.
+#
+# Only "me" is repaired, and only where a preposition makes the reading certain. A typo
+# anywhere else is left alone, because the model handles ordinary misspellings well and
+# rewriting a question is a power worth using once.
+_MISTYPED_ME = re.compile(r"\b(to|for|by)\s+em\b", re.IGNORECASE)
+
+
+def _pronouns_repaired(question: str) -> str:
+    return _MISTYPED_ME.sub(lambda m: f"{m.group(1)} me", question)
+
+
 def generate_sql(question: str, today: date | None = None) -> str:
     """Turn the question into SQL.
 
@@ -99,7 +117,7 @@ def generate_sql(question: str, today: date | None = None) -> str:
         prompts.SQL_GENERATION.format(
             schema_description=schema_description.schema_description(),
             worked_examples=schema_description.worked_examples(today),
-            question=question,
+            question=_pronouns_repaired(question),
             today=(today or date.today()).isoformat(),
         ),
         model=config.get("models", "sql_generation"),

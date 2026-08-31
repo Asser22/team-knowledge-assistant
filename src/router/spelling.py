@@ -45,6 +45,13 @@ _CORRECTIONS: tuple[tuple[re.Pattern[str], str], ...] = tuple(
         (r"\bcerated\b", "created"),
         # "list"
         (r"\blsit\b", "list"),
+        # "me". A transposition, and an expensive one: "how many tasks are assigned to
+        # em" was refused as a question about somebody else, because the model read
+        # "em" as a name and wrote an identity into the query, which the safety check
+        # correctly stopped. The person asked about themselves and was told they may
+        # not ask about others.
+        (r"\bto\s+em\b", "to me"),
+        (r"\bfor\s+em\b", "for me"),
     )
 )
 
