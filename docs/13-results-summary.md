@@ -50,7 +50,15 @@ prose and nothing in the database corresponds to it.
 
 A dash means the measure does not apply to that category, not that it scored zero. Recall asks how much of the recorded evidence the search found, and no evidence is recorded for the three categories that do not search prose: a count is checked against the database, and a privacy test passes by returning nothing at all.
 
-Time period questions are the weakest category and the honest place to look first. The search finds the right record and the answer names the task rather than what the task says, so it reads as an adequate answer that has left the detail out. Two answers across the whole set are partially rather than fully correct, and one of those two is here.
+Time period questions are the weakest category and the honest place to look first.
+Three of the seven across both sets are wrong, against none of the eighteen counting
+questions and none of the ten privacy ones.
+
+Across both sets, 66 of 81 answers are fully correct, 4 partly, and 11 not. The eleven
+are not spread evenly: every question that produces a number is right, every question
+about permission is right, every question the data cannot answer is turned down
+correctly, and all eleven are in searching prose. Six of them say plainly that they did
+not find an answer, which is a miss and reads as one. None invents anything.
 
 ## What was chosen, and why
 
