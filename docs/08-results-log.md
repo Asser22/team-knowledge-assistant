@@ -726,3 +726,39 @@ are new" answers 13,030 and "how many new tasks are assigned to me" answers 717,
 hand written query had encoded the second reading for the first question. The system
 draws the distinction correctly and the test set did not. Both questions are now in the
 suite, next to each other, because the difference is worth showing.
+
+## Runs `7de574e0` and `5b24a779`, 2026-08-30, after correcting the judge
+
+Correctness on both sets is lower than the previous entry reports, and the system did
+not get worse. The measurement was wrong.
+
+The judge's prompt says that when the expected answer is itself an absence, an answer
+saying so is correct, which is right and was written for the questions this data cannot
+answer. The judge generalised it to any declining answer. Sixteen questions across the
+two sets were answered "the records do not contain this" where the records do contain
+it, and every one scored correct. Asked what was needed for a weight sensor, the search
+missed the record, the system honestly said it had not found it, and the measurement
+called that a right answer.
+
+The prompt now states the converse, and a rule outside the model enforces it: a decline
+cannot score above zero when the expected answer is a real one. That rule is
+deterministic and does not depend on the judge agreeing with it.
+
+|                    | target | as measured before | corrected |
+| --- | --- | --- | --- |
+| tuning correctness | 0.80 | 0.98 | 0.85 |
+| held-out correctness | 0.80 | 0.92 | 0.81 |
+
+Both still clear their target, and held-out clears it by one point, which is the
+thinnest margin in these results and is stated here rather than left to be found.
+
+Recall rose to 0.96 on the tuning set and routing to 0.98, both from a routing fix made
+in the same round: asking which month a named thing happened in was being answered by a
+query rather than by searching, because the Arabic pattern for grouped maxima did not
+require a superlative where the English one did.
+
+The lesson is worth keeping separately from the numbers. A judge that scores "I do not
+know" as a right answer reports a system more capable than it is, and nothing in the
+per-question output looks wrong when it happens: the answer is honest, the score is
+high, and only reading the two side by side shows the problem. Every headline in this
+project that rests on a model's judgement is now paired with one that does not.

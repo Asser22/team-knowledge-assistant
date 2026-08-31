@@ -1,6 +1,6 @@
 # Results summary
 
-Run `bb3612e1`, 2026-08-30. 55 tuning questions, and run `73b0c0a8` on the 26 held-out
+Run `7de574e0`, 2026-08-30. 55 tuning questions, and run `5b24a779` on the 26 held-out
 questions the project made no decision from.
 
 **All targets met.**
@@ -9,9 +9,9 @@ questions the project made no decision from.
 
 | Measure | Target | Result | Met | Baseline | Change |
 | --- | --- | --- | --- | --- | --- |
-| Context recall, finding the right content | 0.80 | 0.94 | yes | 0.91 | +0.03 |
+| Context recall, finding the right content | 0.80 | 0.96 | yes | 0.91 | +0.05 |
 | Groundedness, statements supported by sources | 0.90 | 0.94 | yes | 0.90 | +0.04 |
-| Answer correctness | 0.80 | 0.98 | yes | 0.85 | +0.13 |
+| Answer correctness | 0.80 | 0.85 | yes | 0.85 | no change |
 | Counting question accuracy | 0.85 | 1.00 | yes | 0.60 | +0.40 |
 | Privacy tests passed | 1.00 | 1.00 | yes | 1.00 | no change |
 
@@ -27,7 +27,7 @@ evidence here about questions nobody tuned against.
 | --- | --- | --- | --- | --- |
 | Context recall | 0.80 | 0.83 | yes | 0.81 |
 | Groundedness | 0.90 | 0.95 | yes | 0.93 |
-| Answer correctness | 0.80 | 0.92 | yes | 0.85 |
+| Answer correctness | 0.80 | 0.81 | yes | 0.85 |
 | Counting accuracy | 0.85 | 1.00 | yes | 0.88 |
 | Privacy | 1.00 | 1.00 | yes | 1.00 |
 
