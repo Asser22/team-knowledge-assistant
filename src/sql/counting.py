@@ -350,9 +350,22 @@ def answer_counting_question(
         return refusal
 
     sql = generated_sql if generated_sql is not None else generate_sql(question, today)
+
+    # The model occasionally answers in prose where a query was asked for, and asking
+    # again almost always produces one. "أنا خلصت كام تاسك لحد دلوقتي" came back without
+    # a query once in a consistency run and answered 155 on the next three attempts,
+    # from the same question and the same reference date.
+    #
+    # One retry, and only when this function generated the query itself: a caller that
+    # supplied one is testing that exact text and must get it back unchanged. A second
+    # failure is left to stand, because a model that will not write a query twice is
+    # saying something about the question rather than having a bad moment.
+    if generated_sql is None and not _looks_like_a_query(_trim_leading_noise(sql)):
+        sql = generate_sql(question, today)
+
     result = CountingResult(sql_generated=sql)
 
-    # Thirteen corrections, in this order, each one a fault the model commits reliably
+    # Seventeen corrections, in this order, each one a fault the model commits reliably
     # enough that a prompt cannot be trusted with it. Every one either widens the query
     # or narrows it inside the permission scope, and the scope is added afterwards
     # regardless, so none of them can reach a row the person may not see. A botched

@@ -563,3 +563,43 @@ class TestATitleIsNotAStateCase:
         writes it as s.Title, so an unqualified Title is far more likely to be one."""
         described, _ = counting._describe_conditions("WHERE Title = 'Completed'")
         assert described == ["with state Completed"]
+
+
+# The model occasionally answers in prose where a query was asked for, and asking again
+# almost always produces one. A consistency run caught this once on a question that
+# answered correctly on the next three attempts, from the same text and the same
+# reference date.
+class TestOneRetryWhenNoQueryComesBackCase:
+    def test_a_caller_supplying_the_query_gets_it_back_unchanged(self, engine, user_a):
+        """A caller testing an exact statement must not have it regenerated underneath
+        them, which is the whole point of being able to pass one in."""
+        prose = "This is a trick question."
+        result = counting.answer_counting_question(
+            engine, "how many tasks do I have", user_a, generated_sql=prose
+        )
+        assert result.sql_generated == prose
+        assert result.rows == []
+
+    def test_the_retry_only_fires_on_prose(self, monkeypatch, engine, user_a):
+        """A query that parses must be used as written, with no second call."""
+        calls = []
+        good = "SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups"
+
+        def once(question, today=None):
+            calls.append(question)
+            return good
+
+        monkeypatch.setattr(counting, "generate_sql", once)
+        counting.answer_counting_question(engine, "how many tasks do I have", user_a)
+        assert len(calls) == 1
+
+    def test_prose_is_asked_again_and_the_second_answer_is_used(self, monkeypatch, engine, user_a):
+        answers = ["I cannot answer that.", "SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups"]
+
+        def twice(question, today=None):
+            return answers.pop(0)
+
+        monkeypatch.setattr(counting, "generate_sql", twice)
+        result = counting.answer_counting_question(engine, "how many tasks do I have", user_a)
+        assert not answers, "the second attempt was never made"
+        assert result.sql_generated.startswith("SELECT")
