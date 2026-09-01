@@ -271,7 +271,11 @@ class Citation(BaseModel):
 class AskRequest(BaseModel):
     """Appendix E.1"""
 
-    question: str
+    # Bounded here as well as in the pipeline. The pipeline refuses a question too long
+    # to be one, and this stops it reaching the pipeline at all: a thirty thousand
+    # character paste asked the embedding model for eight gigabytes on a machine with
+    # sixteen and returned an Internal Server Error.
+    question: str = Field(max_length=4000)
     conversation_id: str | None = None
 
 

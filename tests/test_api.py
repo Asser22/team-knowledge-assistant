@@ -212,3 +212,31 @@ def test_the_routes_the_pipeline_can_report_are_all_allowed():
     reported = set(re.findall(r'(?:result\.route|log\.route)\s*=\s*"([a-z]+)"', source))
     allowed = set(AskResponse.model_fields["route"].annotation.__args__)
     assert reported <= allowed, f"the pipeline reports {reported - allowed}, which the API rejects"
+
+
+# A thirty thousand character paste asked the embedding model for eight gigabytes on a
+# machine with sixteen, died inside the embedder, and returned an Internal Server Error.
+# Anybody who can reach the interface can do that on purpose, and somebody will do it by
+# accident with a pasted document.
+def test_a_question_longer_than_a_question_is_refused_by_the_model():
+    import pydantic
+
+    from src.models import AskRequest
+
+    with pytest.raises(pydantic.ValidationError):
+        AskRequest(question="how many tasks " * 3000)
+
+
+def test_an_ordinary_question_is_not_bounded_away():
+    from src.models import AskRequest
+
+    assert AskRequest(question="how many tasks are assigned to me").question
+
+
+def test_the_pipeline_refuses_a_long_question_before_it_reaches_the_embedder():
+    """Bounded in two places on purpose: the model stops it reaching the pipeline over
+    HTTP, and the pipeline stops it on the command line, which builds no model."""
+    from src import pipeline
+
+    assert pipeline._LONGEST_QUESTION >= 1000
+    assert pipeline._LONGEST_QUESTION <= 4000

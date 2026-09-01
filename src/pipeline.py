@@ -40,6 +40,11 @@ class Answer:
     log: RequestLog | None = None
 
 
+# Generous for anything a person types and far below what breaks the embedder: the
+# longest real question in any test set here is under 300 characters.
+_LONGEST_QUESTION = 2000
+
+
 def ask(
     question: str,
     user_id: str,
@@ -86,6 +91,26 @@ def ask(
             log.route = "rejected"
             result.route = "rejected"
             result.answer = identity.unknown_identity_message(user_id)
+            result.coverage = "none"
+            return result
+
+        # A question too long to be one. The embedding model sizes its work from the
+        # input, and a thirty thousand character paste asked it for eight gigabytes on
+        # a machine with sixteen: the request died inside the embedder and the caller
+        # got an Internal Server Error. Anybody who can reach the interface can do that
+        # deliberately, and somebody will do it by accident with a pasted document.
+        #
+        # Refused rather than truncated. Cutting a question in half and answering the
+        # half is worse than saying it was too long, because the person is never told
+        # which half was answered.
+        if len(question) > _LONGEST_QUESTION:
+            log.route = "rejected"
+            result.route = "rejected"
+            result.answer = (
+                f"That question is {len(question):,} characters long, and this answers "
+                f"questions rather than documents. Ask it in a sentence or two.\n\n"
+                f"السؤال ده طويل جدًا. اكتبه في جملة أو اتنين."
+            )
             result.coverage = "none"
             return result
 
