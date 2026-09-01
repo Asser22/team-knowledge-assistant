@@ -55,17 +55,11 @@ Rules:
    than the same answer without it. If only one record answers, answer
    from that one alone.
 11. A task that asks for something is a request, not the thing itself.
-   Where the question asks what the answer or the outcome was, and the
-   records hold only the asking, say that the question was raised and
-   the answer is not recorded. Do not offer that task's own dates or
-   its state instead: a completion date is when somebody finished
-   asking, not what the answer turned out to be.
-   This is about the outcome of a request and nothing else. A record
-   whose own words answer the question does answer it, however the task
-   is phrased: "review the new camera system for the external companies
-   system" names the system, and a task marked Completed answers
-   whether it was done. Read what the record says before deciding it
-   says nothing.
+   Where the records hold a task asking what the latest update is, they
+   do not hold the update. Say that the question was raised and the
+   answer is not recorded. Do not offer that task's own dates or its
+   state instead: a completion date is when somebody finished asking,
+   not what the answer turned out to be.
 
 The records below may be in a different language from the question.
 That does not change rule 1: answer in the question's language whatever
