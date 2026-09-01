@@ -762,3 +762,48 @@ know" as a right answer reports a system more capable than it is, and nothing in
 per-question output looks wrong when it happens: the answer is honest, the score is
 high, and only reading the two side by side shows the problem. Every headline in this
 project that rests on a model's judgement is now paired with one that does not.
+
+## The experiment that was measured and reverted, 2026-09-01
+
+Two answers declined with the record that answered them sitting in the retrieved text.
+Asked whose the new camera system is, the record says "review the new camera system,
+the external companies system" and names it. Asked whether the test marketing was done,
+both records say Completed.
+
+The cause was rule eleven, added two days earlier: a task asking for something is not
+the thing itself. That is right where the question asks what the answer turned out to
+be and the records hold only the asking. The model was applying it to records whose own
+words answer the question. The rule was narrowed to say which case it is about, and
+measured on the tuning set.
+
+|                    | before | after |
+| --- | --- | --- |
+| context recall     | 0.955  | 0.955 |
+| groundedness       | 0.936  | 0.974 |
+| answer correctness | 0.855  | 0.855 |
+| routing            | 0.982  | 0.982 |
+
+Six answers improved and six worsened, and correctness came out identical. Groundedness
+rose by four points, which is the part worth reading carefully, because the change is
+worse and the number is better.
+
+The six that worsened had one shape. Asked when the next public holiday is, a question
+the data cannot answer, the reverted version says "after Eid" and cites a task. Asked
+what the update on a landing page was, it gives the date the task closed. Asked what
+camera work happened in May, it gives a completion date. Each is metadata read as
+content, which is the fault rule eleven exists to prevent, and each cites a real record
+while doing it.
+
+**That is why groundedness went up.** Groundedness asks whether a statement is
+supported by the record cited beside it, not whether it answers the question. A
+confidently wrong answer drawn from a real record scores well on it. The measure is
+working as designed and it is the wrong measure to settle this on.
+
+Reverted. The narrow reading of rule eleven is the wrong trade: an answer that declines
+when it could have answered costs somebody a rephrasing, and an answer that tells them
+when the next public holiday is, from records that hold no holidays, costs them more
+than that.
+
+Left as it is, and worth knowing for whoever looks next: the two over-refusals are real,
+and fixing them without loosening rule eleven means telling the model something more
+precise than either version says. Nobody has found that wording yet.
