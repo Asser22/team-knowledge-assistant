@@ -117,6 +117,46 @@ def warning_for(engine: Engine, user_id: str, criteria: str, count: float | None
     )
 
 
+def every_figure_checked(engine: Engine, user_id: str, rows: list) -> str | None:
+    """A row of several figures, each checked against everything the person can see.
+
+    `warning_for` reads one number, because for years every counting answer was one
+    number. Asked four things at once, the answer came back as four columns and the
+    check read none of them: somebody who can see 622 task groups was told they had
+    completed 10,379 of them, and nothing said otherwise.
+
+    The bound is the same arithmetic as always. No condition can produce more rows than
+    the scope it is applied to, so any figure larger than everything the person can see
+    is wrong whatever produced it, and a figure that large is worth stopping on however
+    many others sit beside it.
+    """
+    if len(rows) != 1:
+        return None
+
+    try:
+        visible = _figure(str(engine.url), _FIGURES["everything you can see"], user_id)
+    except Exception:
+        return None
+    if not visible:
+        return None
+
+    impossible = [
+        (name, value)
+        for name, value in rows[0].items()
+        if isinstance(value, int) and not isinstance(value, bool) and value > visible
+    ]
+    if not impossible:
+        return None
+
+    named = "; ".join(f"{name} says {value:,}" for name, value in impossible)
+    return (
+        f"These numbers do not add up. You can see {visible:,} task groups in total, "
+        f"and {named}. A condition can only remove task groups, never add them, so any "
+        f"figure above {visible:,} is wrong. Do not rely on this answer: check it with "
+        f"python -m scripts.db check."
+    )
+
+
 def overlap_note(engine: Engine, user_id: str, criteria: str, rows: list) -> str | None:
     """A note for a breakdown whose parts add up to more than the whole.
 

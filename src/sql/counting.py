@@ -27,6 +27,7 @@ from src.sql import (
     dropped_detail,
     duplicate_rows,
     durations,
+    fanned_out_counts,
     function_names,
     identity_filter,
     impossible_dates,
@@ -34,6 +35,7 @@ from src.sql import (
     out_of_scope,
     overdue,
     reach_taskgroups,
+    redundant_scope,
     relative_dates,
     safety,
     sanity,
@@ -167,6 +169,13 @@ _CORRECTIONS: tuple[Correction, ...] = (
         "column name",
         lambda sql, question, today, user: column_names.correct_column_names(sql),
     ),
+    # A column the model invents to name the permission boundary. Removed rather than
+    # renamed, because the boundary is added by our own code to every query and there
+    # is nothing for it to be renamed to.
+    Correction(
+        "restated permission scope",
+        lambda sql, question, today, user: redundant_scope.drop_restated_scope(sql),
+    ),
     # Before every guard that reads the identity conditions, because a query restating
     # the permission scope mentions TaskGroups twice and cannot be scoped at all.
     Correction(
@@ -248,6 +257,14 @@ _CORRECTIONS: tuple[Correction, ...] = (
     Correction(
         "duration needs both dates in order",
         lambda sql, question, today, user: durations.require_a_real_duration(sql),
+    ),
+    # Every column counting the same thing. A task group holds many tasks, so a sum
+    # over joined rows multiplies each group by how many it has, and a query that
+    # protects its first column with DISTINCT and leaves the rest as sums reports four
+    # figures of which one is right.
+    Correction(
+        "count groups not rows",
+        lambda sql, question, today, user: fanned_out_counts.count_groups_not_rows(sql),
     ),
     # Shape again, once the conditions are settled. An inner join on Tasks the question
     # needs nothing from drops task groups; a listing join repeats them; and a join
@@ -368,6 +385,7 @@ def answer_counting_question(
         return refusal
 
     sql = generated_sql if generated_sql is not None else generate_sql(question, today)
+    own_work = generated_sql is None
 
     # The model occasionally answers in prose where a query was asked for, and asking
     # again almost always produces one. "أنا خلصت كام تاسك لحد دلوقتي" came back without
@@ -476,6 +494,23 @@ def answer_counting_question(
         # supplies, arrives as the former, and treating only the latter as an ordinary
         # failure meant the request raised rather than falling back to search.
         if isinstance(exc, DatabaseError | StatementError):
+            # One more attempt when the model named a column that does not exist and we
+            # wrote the query ourselves. `column_names` maps the wrong names it reaches
+            # for repeatedly; this covers the ones it invents once. Asked for visible,
+            # assigned, completed and created counts together, it wrote
+            # TaskGroups.IsVisible, which is not a column and not a concept: visibility
+            # is the permission scope and is added afterwards regardless.
+            #
+            # The second attempt passes its own query in, so own_work is false inside it
+            # and there is no third.
+            if own_work and "no such column" in str(exc.orig or exc).lower():
+                return answer_counting_question(
+                    engine,
+                    question,
+                    user_id,
+                    generated_sql=generate_sql(question, today),
+                    today=today,
+                )
             result.rejected_reason = f"the generated query could not run: {exc.orig or exc}"
             result.rows = []
             return result
@@ -496,6 +531,7 @@ def answer_counting_question(
     # alongside the doubt can settle it in seconds where a refusal would take that away.
     warnings = [
         sanity.warning_for(engine, user_id, result.criteria, result.single_number),
+        sanity.every_figure_checked(engine, user_id, result.rows),
         sanity.overlap_note(engine, user_id, result.criteria, result.rows),
         dropped_detail.warning_for(question, checked, user_id),
     ]
