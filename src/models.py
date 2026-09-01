@@ -278,7 +278,17 @@ class AskRequest(BaseModel):
 class AskResponse(BaseModel):
     answer: str
     citations: list[Citation] = Field(default_factory=list)
-    route: Literal["search", "counting", "both"]
+    # Every route the pipeline can report, not only the three the router chooses
+    # between. A question that is declined never reaches the router: it is answered by
+    # our own code and reported as "rejected", and the same is true of a question about
+    # the system itself, and of a request that failed because a service was down.
+    #
+    # This listed the three routing decisions, so every refusal that left the pipeline
+    # failed validation on the way out and the caller got a 500. The command line does
+    # not build this model and was unaffected, which is why it went unnoticed: the
+    # behaviour this system is most careful about was the behaviour its own interface
+    # could not return.
+    route: Literal["search", "counting", "both", "rejected", "explained", "failed"]
     sql_used: str | None = None
     sql_criteria: str | None = None
     coverage: Literal["full", "partial", "related_only", "none"]

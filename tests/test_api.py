@@ -184,3 +184,31 @@ def test_a_database_with_statistics_is_ok(tmp_path, monkeypatch):
 def test_an_unreachable_database_is_reported(monkeypatch):
     monkeypatch.setattr(main, "get_engine", lambda: create_engine("sqlite:////nowhere/x/y.db"))
     assert main._check_database() == "unavailable"
+
+
+# Every refusal that left the pipeline failed validation on its way out of the API and
+# the caller got a 500. AskResponse.route listed the three decisions the router chooses
+# between, and a declined question never reaches the router: it is answered by our own
+# code and reported as "rejected". The command line does not build this model, so the
+# behaviour this system is most careful about was the behaviour its own interface could
+# not return, and nothing noticed because nothing had started the server.
+@pytest.mark.parametrize("route", ["search", "counting", "both", "rejected", "explained", "failed"])
+def test_the_response_carries_every_route_the_pipeline_reports(route):
+    from src.models import AskResponse
+
+    response = AskResponse(answer="x", route=route, coverage="none", conversation_id="c")
+    assert response.route == route
+
+
+def test_the_routes_the_pipeline_can_report_are_all_allowed():
+    """Read from the pipeline rather than listed again here, so a new route added there
+    fails this test instead of failing a request."""
+    import re
+    from pathlib import Path
+
+    from src.models import AskResponse
+
+    source = Path("src/pipeline.py").read_text(encoding="utf-8")
+    reported = set(re.findall(r'(?:result\.route|log\.route)\s*=\s*"([a-z]+)"', source))
+    allowed = set(AskResponse.model_fields["route"].annotation.__args__)
+    assert reported <= allowed, f"the pipeline reports {reported - allowed}, which the API rejects"
