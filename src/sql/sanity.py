@@ -34,6 +34,7 @@ person shown both figures can tell in seconds. Hiding the answer would take that
 
 from __future__ import annotations
 
+import re
 from functools import lru_cache
 
 from sqlalchemy import text
@@ -154,6 +155,79 @@ def every_figure_checked(engine: Engine, user_id: str, rows: list) -> str | None
         f"and {named}. A condition can only remove task groups, never add them, so any "
         f"figure above {visible:,} is wrong. Do not rely on this answer: check it with "
         f"python -m scripts.db check."
+    )
+
+
+# The three columns a period question can be about, and what each one means. A task is
+# raised on one date, worked on until another, and finished on a third; "in April" can
+# honestly mean any of them.
+# Each column with the table it belongs to, because swapping one for another has to
+# swap the qualifier too: TaskStateDate is on Tasks and the other two are on TaskGroups,
+# so rewriting "t.TaskStateDate" to "t.StartDate" names a column that does not exist.
+_DATE_COLUMNS = {
+    "TaskStateDate": ("t.TaskStateDate", "when a task last changed state"),
+    "StartDate": ("TaskGroups.StartDate", "when a task was raised"),
+    "EndDate": ("TaskGroups.EndDate", "when a task was due"),
+}
+
+_DATE_PREDICATE = re.compile(
+    r"(?:[A-Za-z_][A-Za-z0-9_]*\s*\.\s*)?(TaskStateDate|StartDate|EndDate)\s*(?:>=|<=|<|>|=)",
+    re.IGNORECASE,
+)
+
+
+def zero_that_depends_on_the_column(engine: Engine, sql: str, user_id: str, count) -> str | None:
+    """A count of nothing over a period, where another date column has rows in it.
+
+    Asked which tasks were done in April 2026, the answer was 0. There are 426 raised
+    that month; the query had filtered on when a task last changed state, and nothing
+    changed state in April. The count is correct for the question the query asked and
+    is not the answer to the question that was put.
+
+    Zero is the answer nobody checks. Every other number invites comparison with what
+    the person already knows, and zero reads as settled: there were none. So when a
+    period returns nothing and the same period on another column returns something,
+    both are shown, and which one was meant is left to the person who asked.
+
+    No column is forced. "How many did I finish in 2021" is 115 by the state date and
+    119 by the start date, and the state date is right there, so a rule preferring
+    either would be wrong half the time.
+    """
+    if count is None or count != 0:
+        return None
+
+    used = {match.group(1) for match in _DATE_PREDICATE.finditer(sql)}
+    if len(used) != 1:
+        return None
+    column = used.pop()
+
+    others = []
+    for alternative in _DATE_COLUMNS:
+        if alternative.lower() == column.lower():
+            continue
+        qualified = _DATE_COLUMNS[alternative][0]
+        swapped = _DATE_PREDICATE.sub(
+            lambda m, into=qualified: m.group(0).replace(
+                m.group(0).rsplit(m.group(1))[0] + m.group(1), into
+            ),
+            sql,
+        )
+        try:
+            with engine.connect() as connection:
+                found = connection.execute(text(swapped), {"permitted_user_id": user_id}).scalar()
+        except Exception:
+            continue
+        if isinstance(found, int) and found > 0:
+            others.append((alternative, found))
+
+    if not others:
+        return None
+
+    said = "; ".join(f"{found:,} by {_DATE_COLUMNS[name][1]}" for name, found in others)
+    return (
+        f"Nothing matched, and that depends on which date was used. This counted by "
+        f"{_DATE_COLUMNS[column][1]}, and the same period holds {said}. If you meant one "
+        f"of those, say so and ask again."
     )
 
 

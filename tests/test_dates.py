@@ -183,3 +183,65 @@ class TestComputedDatesWorkOutToWhatTheyMeanCase:
 
         sql = "SELECT 1 WHERE TaskGroups.StartDate >= '2020-01-01'"
         assert _replace_computed_dates(sql, self.TODAY) == (sql, None)
+
+
+# Asked which tasks were done in April 2026, the answer was 0. There are 426 raised
+# that month. The query had filtered on when a task last changed state, nothing changed
+# state in April, and the count was correct for the question the query asked rather
+# than for the question that was put.
+class TestAZeroThatDependsOnTheColumnSaysSoCase:
+    def _engine(self, tmp_path):
+        import sqlite3
+
+        from sqlalchemy import create_engine
+
+        path = tmp_path / "dates.db"
+        connection = sqlite3.connect(path)
+        connection.execute(
+            "CREATE TABLE TaskGroups (Id INTEGER, TaskGroupCreatorId INTEGER, "
+            "IsDeleted INTEGER, StartDate TEXT, EndDate TEXT)"
+        )
+        connection.execute(
+            "CREATE TABLE Tasks (TaskGroupId INTEGER, AssigneeId INTEGER, "
+            "IsDeleted INTEGER, TaskStateDate TEXT)"
+        )
+        # Raised in April, never changed state in April.
+        connection.execute("INSERT INTO TaskGroups VALUES (1, 901, 0, '2026-04-10', '2026-04-20')")
+        connection.execute("INSERT INTO Tasks VALUES (1, 901, 0, '2026-01-05')")
+        connection.commit()
+        return create_engine(f"sqlite:///{path}")
+
+    def _sql(self, column):
+        return (
+            f"SELECT COUNT(DISTINCT TaskGroups.Id) FROM TaskGroups "
+            f"JOIN Tasks t ON t.TaskGroupId = TaskGroups.Id "
+            f"WHERE {column} >= '2026-04-01' AND {column} < '2026-05-01'"
+        )
+
+    def test_a_zero_names_the_column_that_has_rows(self, tmp_path):
+        from src.sql import sanity
+
+        note = sanity.zero_that_depends_on_the_column(
+            self._engine(tmp_path), self._sql("t.TaskStateDate"), "901", 0
+        )
+        assert note is not None
+        assert "raised" in note
+
+    def test_a_count_that_is_not_zero_is_left_alone(self, tmp_path):
+        from src.sql import sanity
+
+        assert (
+            sanity.zero_that_depends_on_the_column(
+                self._engine(tmp_path), self._sql("t.TaskStateDate"), "901", 7
+            )
+            is None
+        )
+
+    def test_a_zero_that_is_zero_on_every_column_says_nothing(self, tmp_path):
+        """Silence is right when the period genuinely holds nothing."""
+        from src.sql import sanity
+
+        sql = (
+            self._sql("t.TaskStateDate").replace("2026-04", "2019-04").replace("2026-05", "2019-05")
+        )
+        assert sanity.zero_that_depends_on_the_column(self._engine(tmp_path), sql, "901", 0) is None

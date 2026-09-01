@@ -532,6 +532,7 @@ def answer_counting_question(
     warnings = [
         sanity.warning_for(engine, user_id, result.criteria, result.single_number),
         sanity.every_figure_checked(engine, user_id, result.rows),
+        sanity.zero_that_depends_on_the_column(engine, limited, user_id, result.single_number),
         sanity.overlap_note(engine, user_id, result.criteria, result.rows),
         dropped_detail.warning_for(question, checked, user_id),
     ]
