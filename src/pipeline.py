@@ -281,7 +281,7 @@ def ask(
         # does not exist reported that the language model could not be reached, which
         # sends whoever is debugging it to the wrong service entirely.
         result.answer = (
-            f"This question was not answered because {exc}.\n\n"
+            f"This question was not answered because {_in_plain_words(exc)}.\n\n"
             "Nothing is wrong with the question, and nothing here is a statement about "
             "your tasks. Ask it again, and if it keeps happening check the services "
             "with GET /health, or with: curl -s localhost:6333/readyz && ollama ps"
@@ -345,6 +345,32 @@ This is a fault in the system, not an answer about your tasks. Nothing here says
 Check it with GET /health, or with: curl -s localhost:6333/readyz
 
 فهرس البحث مش متاح دلوقتي، فمش هينفع يتقرا أي سجل."""
+
+
+# What to call a failure when telling somebody about it. The exception's own text is
+# written for whoever wrote the code: with the vector store stopped, a question came
+# back saying it was not answered because of "[Errno 61] Connection refused", which is
+# true, unhelpful, and arrives at the moment somebody most needs to know what to do.
+_PLAIN_WORDS = (
+    ("does not exist in this vector store", "the search index does not have that collection"),
+    ("connection refused", "the search index could not be reached"),
+    ("connection error", "a service could not be reached"),
+    ("max retries", "a service could not be reached"),
+    ("timed out", "the language model took too long to answer"),
+    ("timeout", "the language model took too long to answer"),
+    ("no slots available", "the language model was busy with another question"),
+    ("server loading", "the language model was still starting up"),
+    ("temporarily unavailable", "a service was temporarily unavailable"),
+)
+
+
+def _in_plain_words(error: Exception) -> str:
+    """The failure said the way somebody who did not write this would say it."""
+    text = str(error).lower()
+    for marker, plain in _PLAIN_WORDS:
+        if marker in text:
+            return plain
+    return str(error)
 
 
 def _is_service_failure(error: Exception) -> bool:

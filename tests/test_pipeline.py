@@ -346,3 +346,35 @@ def test_neither_message_reads_as_a_finding_about_the_tasks(message):
     assert "fault in the system" in lowered
     for claim in ("do not contain", "nothing in the tasks", "found no", "you have no"):
         assert claim not in lowered
+
+
+# With the vector store stopped, a question came back saying it was not answered
+# because of "[Errno 61] Connection refused". True, unhelpful, and arriving at the
+# moment somebody most needs to know what to do about it.
+@pytest.mark.parametrize(
+    ("error", "expected"),
+    [
+        (
+            ConnectionRefusedError("[Errno 61] Connection refused"),
+            "search index could not be reached",
+        ),
+        (
+            RuntimeError("collection x does not exist in this vector store"),
+            "does not have that collection",
+        ),
+        (TimeoutError("read timed out"), "took too long"),
+        (RuntimeError("no slots available"), "busy with another question"),
+    ],
+)
+def test_a_service_failure_is_said_in_plain_words(error, expected):
+    from src.pipeline import _in_plain_words
+
+    assert expected in _in_plain_words(error)
+
+
+def test_a_failure_nobody_anticipated_is_repeated_as_it_came():
+    """Better a technical sentence than a wrong reassuring one: an unrecognised failure
+    is one nobody has decided how to describe, and inventing a description hides it."""
+    from src.pipeline import _in_plain_words
+
+    assert _in_plain_words(ValueError("something new")) == "something new"
