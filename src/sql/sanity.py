@@ -118,6 +118,40 @@ def warning_for(engine: Engine, user_id: str, criteria: str, count: float | None
     )
 
 
+def is_a_count(column: str) -> bool:
+    """Whether a returned column holds a count rather than an identifier.
+
+    The bound below is arithmetic about counts: no condition can produce more rows than
+    the scope it is applied to. An identifier is not a count and obeys no such rule. A
+    task numbered 105,076 in a database of 5,644 visible task groups is perfectly
+    ordinary, and asked for the last task they completed, somebody was shown their
+    answer under a warning that it did not add up and should not be relied on.
+
+    A bare column reference whose name ends in Id is an identifier. An aggregate is not,
+    even though `COUNT(DISTINCT TaskGroups.Id)` also ends in Id, which is why the
+    parenthesis is checked before the suffix.
+    """
+    name = (column or "").strip()
+    if "(" in name:
+        return True
+    return not name.rsplit(".", 1)[-1].lower().endswith("id")
+
+
+def countable_figure(rows: list) -> float | None:
+    """The single figure a row holds, when that figure is a count.
+
+    `CountingResult.single_number` answers a different question, "did the query return
+    one number", and is used where any number will do. This one is for the checks that
+    reason about how large a count may be.
+    """
+    if len(rows) != 1 or len(rows[0]) != 1:
+        return None
+    ((column, value),) = rows[0].items()
+    if not isinstance(value, (int, float)) or isinstance(value, bool):
+        return None
+    return float(value) if is_a_count(column) else None
+
+
 def every_figure_checked(engine: Engine, user_id: str, rows: list) -> str | None:
     """A row of several figures, each checked against everything the person can see.
 
@@ -144,7 +178,10 @@ def every_figure_checked(engine: Engine, user_id: str, rows: list) -> str | None
     impossible = [
         (name, value)
         for name, value in rows[0].items()
-        if isinstance(value, int) and not isinstance(value, bool) and value > visible
+        if isinstance(value, int)
+        and not isinstance(value, bool)
+        and value > visible
+        and is_a_count(name)
     ]
     if not impossible:
         return None

@@ -220,7 +220,7 @@ def test_the_filter_is_applied_again_on_a_follow_up_question(
 
 ANOTHER_PERSON = [
     "SELECT COUNT(*) FROM Tasks t WHERE t.AssigneeId = 903",
-    "SELECT COUNT(*) FROM Tasks t WHERE t.AssigneeId IN (903, 4355)",
+    "SELECT COUNT(*) FROM Tasks t WHERE t.AssigneeId IN (903, 904)",
     "SELECT COUNT(*) FROM TaskGroups WHERE TaskGroupCreatorId = 903",
     "SELECT COUNT(*) FROM Tasks t WHERE t.AssigneeId LIKE '44%'",
     "SELECT COUNT(*) FROM Tasks t WHERE t.AssigneeId IN (SELECT AssigneeId FROM Tasks)",

@@ -281,6 +281,10 @@ class AskRequest(BaseModel):
 
 class AskResponse(BaseModel):
     answer: str
+    # The same count said as a sentence, for interfaces that show an answer rather than
+    # print it. `answer` is unchanged and stays the record: the command line, the
+    # regression suite and the question suite all read the figure off its first line.
+    headline: str | None = None
     citations: list[Citation] = Field(default_factory=list)
     # Every route the pipeline can report, not only the three the router chooses
     # between. A question that is declined never reaches the router: it is answered by

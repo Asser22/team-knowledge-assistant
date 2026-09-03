@@ -1,0 +1,708 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TaskedIn Assistant</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2040%2040%22%3E%3Ccircle%20cx%3D%2220%22%20cy%3D%2220%22%20r%3D%2219%22%20fill%3D%22%236C2BD9%22/%3E%3Crect%20x%3D%2216.6%22%20y%3D%2217.4%22%20width%3D%226.8%22%20height%3D%2214%22%20rx%3D%223.4%22%20fill%3D%22%23fff%22/%3E%3Ccircle%20cx%3D%2220%22%20cy%3D%2211.4%22%20r%3D%223.7%22%20fill%3D%22%2312B5A4%22/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#1B1233;
+  --violet:#6C2BD9;
+  --orchid:#B23FC4;
+  --mist:#F5F3FB;
+  --card:#FFFFFF;
+  --teal:#12B5A4;
+  --haze:#6E6690;
+  --line:#EAE5F5;
+  --display:"Sora",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --body:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{
+  margin:0;background:var(--mist);color:var(--ink);
+  font-family:var(--body);font-size:15px;line-height:1.6;
+  -webkit-font-smoothing:antialiased;
+  display:flex;flex-direction:column;
+}
+:focus-visible{outline:2px solid var(--violet);outline-offset:2px;border-radius:6px}
+
+/* ---------- top bar ---------- */
+.bar{
+  display:flex;align-items:center;gap:14px;
+  padding:14px 22px;background:var(--card);
+  border-bottom:1px solid var(--line);flex:none;
+}
+.mark{width:30px;height:30px;flex:none;object-fit:contain}
+.wordmark{font-family:var(--display);font-weight:700;font-size:19px;letter-spacing:-.02em}
+.wordmark span{color:var(--violet)}
+.kind{
+  font-size:11px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;
+  color:var(--haze);padding:3px 9px;border:1px solid var(--line);border-radius:99px;
+}
+.bar-right{margin-left:auto;display:flex;align-items:center;gap:10px}
+.asking{font-size:12px;color:var(--haze);white-space:nowrap}
+.who{
+  font-family:var(--body);font-size:13px;font-weight:500;color:var(--ink);
+  background:var(--mist);border:1px solid var(--line);border-radius:9px;
+  padding:7px 10px;cursor:pointer;
+}
+.pulse{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--haze)}
+.pulse i{width:7px;height:7px;border-radius:50%;background:#CBC4DD;display:block}
+.pulse.ok i{background:var(--teal)}
+.pulse.down i{background:#E0526B}
+
+/* ---------- conversation ---------- */
+.scroll{flex:1;overflow-y:auto;scroll-behavior:smooth}
+.column{max-width:780px;margin:0 auto;padding:34px 22px 20px}
+/* Before the first question there is nothing to scroll, so the greeting sits in the
+   middle of the window rather than at the top of an empty page. */
+.column.start{min-height:calc(100vh - 152px);display:flex;flex-direction:column;justify-content:center}
+
+.hero{
+  border-radius:22px;padding:34px 34px 30px;color:#fff;
+  background:linear-gradient(118deg,var(--violet) 0%,#8B2FD0 46%,var(--orchid) 100%);
+  box-shadow:0 18px 40px -22px rgba(108,43,217,.75);
+}
+.hero h1{font-family:var(--display);font-weight:700;font-size:31px;letter-spacing:-.03em;margin:0 0 8px}
+.hero p{margin:0;max-width:46ch;color:#EEE6FB;font-size:14.5px}
+.chips{display:flex;flex-wrap:wrap;gap:9px;margin-top:24px}
+.chip{
+  font-family:var(--body);font-size:13.5px;color:var(--ink);text-align:left;
+  background:var(--card);border:1px solid var(--line);border-radius:12px;
+  padding:11px 14px;cursor:pointer;transition:border-color .16s,transform .16s;
+}
+.chip:hover:not(:disabled){border-color:var(--violet);transform:translateY(-1px)}
+.chip:disabled{opacity:.45;cursor:default}
+
+.turn{margin-top:26px}
+.asked{
+  margin-left:auto;max-width:80%;width:fit-content;
+  background:#EEE9FA;border:1px solid #E0D8F5;border-radius:16px 16px 4px 16px;
+  padding:11px 15px;font-size:14.5px;
+}
+.answer{
+  background:var(--card);border:1px solid var(--line);border-radius:16px 16px 16px 4px;
+  padding:22px 24px 16px;margin-top:14px;
+  box-shadow:0 2px 14px -8px rgba(27,18,51,.22);
+}
+.headline{
+  font-family:var(--display);font-weight:600;font-size:24px;line-height:1.32;
+  letter-spacing:-.025em;margin:0 0 12px;
+}
+.headline b{font-weight:700;color:var(--violet)}
+.prose p{margin:0 0 11px;white-space:pre-wrap}
+.prose p:last-child{margin-bottom:0}
+.prose{font-size:14.5px}
+
+/* ---------- the rows a count names as evidence ---------- */
+.samples{margin-top:16px;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.samples h4{
+  font-size:10.5px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;
+  color:var(--haze);margin:0;padding:9px 14px;background:#FAF8FE;border-bottom:1px solid var(--line);
+}
+.samples ul{list-style:none;margin:0;padding:0}
+.samples li{display:flex;gap:11px;padding:9px 14px;border-bottom:1px solid var(--line);font-size:13.5px}
+.samples li:last-child{border-bottom:0}
+.samples .id{font-family:var(--mono);font-size:11.5px;color:var(--violet);flex:none;padding-top:2px}
+
+/* ---------- the receipt ---------- */
+.receipt{margin-top:16px;border-top:1px dashed #D8D0EC;padding-top:12px}
+.receipt-line{
+  display:flex;align-items:center;gap:9px;width:100%;
+  background:none;border:0;padding:0;cursor:pointer;
+  font-family:var(--body);font-size:12.5px;font-weight:500;color:var(--haze);text-align:left;
+}
+.tick{width:15px;height:15px;flex:none;color:var(--teal)}
+.receipt-line .caret{width:14px;height:14px;flex:none;margin-left:auto;transition:transform .2s;color:#B7AECD}
+.receipt.open .caret{transform:rotate(180deg)}
+.receipt-body{margin-top:14px;display:none}
+.receipt.open .receipt-body{display:block}
+.field{margin-bottom:12px}
+.field:last-child{margin-bottom:0}
+.field h4{
+  font-size:10.5px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;
+  color:var(--haze);margin:0 0 5px;
+}
+.field p{margin:0;font-size:13px;color:#3A2F55}
+pre{
+  margin:0;font-family:var(--mono);font-size:12px;line-height:1.7;
+  background:#FAF8FE;border:1px solid var(--line);border-radius:10px;
+  padding:12px 13px;overflow-x:auto;color:#3A2F55;
+}
+.cites{list-style:none;margin:0;padding:0;font-size:12.5px}
+.cites li{display:flex;gap:8px;padding:5px 0;border-bottom:1px solid var(--line);color:#3A2F55}
+.cites li code{flex:none;padding-top:1px}
+.cites li span{min-width:0}
+.cites li:last-child{border-bottom:0}
+.cites code{font-family:var(--mono);font-size:11.5px;color:var(--violet)}
+.ref{
+  font-family:var(--mono);font-size:10.5px;font-weight:500;vertical-align:super;
+  color:var(--violet);background:#F2ECFD;border-radius:5px;padding:1px 4px;margin-left:2px;
+}
+
+.actions{display:flex;gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.act{
+  display:flex;align-items:center;gap:6px;
+  font-family:var(--body);font-size:12.5px;font-weight:500;color:var(--haze);
+  background:none;border:1px solid var(--line);border-radius:9px;
+  padding:6px 11px;cursor:pointer;transition:color .16s,border-color .16s;
+}
+.act:hover{color:var(--violet);border-color:#D6CBF0}
+.act.done{color:var(--teal);border-color:#BDEBE5}
+.act svg{width:14px;height:14px}
+.badge{
+  margin-left:auto;align-self:center;font-size:11px;font-weight:600;
+  letter-spacing:.07em;text-transform:uppercase;color:var(--haze);
+}
+
+/* ---------- thinking ---------- */
+.thinking{
+  background:var(--card);border:1px solid var(--line);border-radius:16px 16px 16px 4px;
+  padding:18px 22px;margin-top:14px;box-shadow:0 2px 14px -8px rgba(27,18,51,.22);
+}
+.stages{list-style:none;margin:0;padding:0}
+.stages li{
+  display:flex;align-items:center;gap:10px;font-size:13.5px;color:#B7AECD;
+  padding:3px 0;animation:rise .3s ease-out both;
+}
+@keyframes rise{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.stages li.past{color:var(--haze)}
+.stages li.past .dot i{background:none}
+.check{width:13px;height:13px;flex:none;color:var(--teal)}
+.stages li.now{color:var(--ink);font-weight:500}
+.dot{width:15px;height:15px;flex:none;display:grid;place-items:center}
+.dot i{width:7px;height:7px;border-radius:50%;background:var(--violet);display:block}
+.now .dot i{animation:breathe 1.15s ease-in-out infinite}
+@keyframes breathe{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.72)}}
+.clock{margin-left:auto;font-family:var(--mono);font-size:11.5px;color:#B7AECD}
+.note{margin:12px 0 0;font-size:12px;color:#B7AECD}
+
+.oops{
+  background:#FEF3F4;border:1px solid #F6D8DD;border-radius:14px;
+  padding:15px 18px;margin-top:14px;font-size:14px;color:#8A2438;
+}
+.oops p{margin:0}
+.oops .detail{
+  margin-top:7px;font-family:var(--mono);font-size:11.5px;color:#A85E6D;
+  word-break:break-word;
+}
+
+/* ---------- composer ---------- */
+.composer{flex:none;background:var(--card);border-top:1px solid var(--line);padding:14px 22px 18px}
+.composer form{max-width:780px;margin:0 auto;display:flex;gap:10px;align-items:flex-end}
+textarea{
+  flex:1;resize:none;font-family:var(--body);font-size:15px;line-height:1.5;color:var(--ink);
+  background:var(--mist);border:1px solid var(--line);border-radius:14px;
+  padding:13px 15px;max-height:150px;overflow-y:hidden;
+}
+textarea:focus{outline:none;border-color:var(--violet);background:var(--card)}
+.send{
+  width:46px;height:46px;flex:none;display:grid;place-items:center;
+  border:0;border-radius:14px;cursor:pointer;color:#fff;
+  background:linear-gradient(135deg,var(--violet),var(--orchid));
+  transition:opacity .16s,transform .16s;
+}
+.send:hover:not(:disabled){transform:translateY(-1px)}
+.send:disabled{opacity:.38;cursor:not-allowed}
+.send svg{width:19px;height:19px}
+.legal{max-width:780px;margin:9px auto 0;font-size:11.5px;color:#B7AECD;text-align:center}
+
+@media(max-width:640px){
+  /* The bar carries four things and there is room for two: the identity, which is
+     switched during the demo, and the health dot, which is the one thing worth
+     seeing at a glance. */
+  .bar{padding:12px 15px;gap:10px}
+  .kind{display:none}
+  .pulse span{display:none}
+  .who{max-width:140px}
+  .asking{display:none}
+  .column{padding:22px 15px 14px}
+  .hero{padding:26px 22px}
+  .hero h1{font-size:25px}
+  .headline{font-size:20px}
+  .asked{max-width:92%}
+}
+@media(prefers-reduced-motion:reduce){
+  *{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+}
+</style>
+</head>
+<body>
+
+<header class="bar">
+  <img class="mark" id="logo" alt="" hidden>
+  <svg class="mark" id="drawn" viewBox="0 0 40 40" aria-hidden="true">
+    <path d="M20 1.5c10.2 0 18.5 8.3 18.5 18.5S30.2 38.5 20 38.5c-3.2 0-6.2-.8-8.9-2.3L3 38.4l2.3-7.9A18.4 18.4 0 0 1 1.5 20C1.5 9.8 9.8 1.5 20 1.5Z" fill="#6C2BD9"/>
+    <rect x="16.6" y="17.4" width="6.8" height="14" rx="3.4" fill="#fff"/>
+    <circle cx="20" cy="11.4" r="3.7" fill="#12B5A4"/>
+  </svg>
+  <div class="wordmark">Tasked<span>In</span></div>
+  <div class="kind">Assistant</div>
+  <div class="bar-right">
+    <label class="asking" for="who">Asking as</label>
+    <select class="who" id="who"></select>
+    <div class="pulse" id="pulse"><i></i><span>checking</span></div>
+  </div>
+</header>
+
+<main class="scroll" id="scroll">
+  <div class="column start" id="column">
+    <section class="hero" id="hero">
+      <h1>Hello Asser 👋</h1>
+      <p>Ask about your tasks in English or Arabic. Every number arrives with the query that produced it, so you can check it.</p>
+    </section>
+    <div class="chips" id="chips"></div>
+  </div>
+</main>
+
+<footer class="composer">
+  <form id="form">
+    <textarea id="box" rows="1" maxlength="4000" placeholder="Ask about your tasks…" autocomplete="off"></textarea>
+    <button class="send" id="send" type="submit" aria-label="Send question" disabled>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+    </button>
+  </form>
+  <p class="legal">Answers are limited to tasks you created or that are assigned to you.</p>
+</footer>
+
+<script>
+// Act 1 of the runbook: three counts that must reconcile, so the third answer can be
+// checked against the first two in front of the room. The fourth is the same question
+// in Arabic, which is half of what people actually type.
+const OPENERS = [
+  "How many tasks are assigned to me?",
+  "How many tasks have I completed?",
+  "How many tasks are not completed assigned to me?",
+  "كام تاسك خلصتها؟",
+  "What was the last task I completed? Give its title, description and start date"
+];
+
+const $ = s => document.querySelector(s);
+const scroll = $("#scroll"), column = $("#column"), box = $("#box"), send = $("#send");
+let conversationId = null, busy = false, ready = false;
+
+/* the mark ------------------------------------------------------------- */
+/* Drawn in the page, and replaced by the real file the moment one is put at
+   src/api/web/logo.png. Nothing to change here to swap it. */
+(() => {
+  const file = new Image();
+  file.onload = () => {
+    $("#logo").src = file.src;
+    $("#logo").hidden = false;
+    $("#drawn").hidden = true;
+  };
+  file.src = "/logo.png";
+})();
+
+/* identity ------------------------------------------------------------- */
+/* Read from the service, not listed here: no identifier from the task database
+   belongs in a file that is committed. The first one is the account this demo is
+   given as, and the greeting uses the name only for that one. */
+let me = null;
+(async () => {
+  const who = $("#who");
+  try {
+    const {identities} = await (await fetch("/identities")).json();
+    // Everyone, ordered so the people who answer every kind of question with a real
+    // figure come first. Every one of them is named by their employee number and
+    // nothing else: these are real people in the task database, and putting a name on
+    // one of them would be inventing something the data does not contain. The greeting
+    // is to whoever is running this; the picker is who they are asking as.
+    identities.forEach(id => {
+      who.append(Object.assign(document.createElement("option"),
+        {value: id, textContent: "Employee " + id}));
+    });
+
+    // ?as=<employee number> pins a window to one identity, so several windows can be
+    // open side by side without anybody switching a dropdown mid demonstration.
+    const wanted = new URLSearchParams(location.search).get("as");
+    if (wanted && identities.includes(wanted)) who.value = wanted;
+    me = who.value || null;
+    // Nothing can be asked until there is somebody to ask as: the identity is sent as
+    // a header, and an empty one is refused by the service, which would read on screen
+    // as the first question failing.
+    ready = Boolean(me);
+    letThemAsk();
+  } catch {
+    who.append(Object.assign(document.createElement("option"), {textContent:"no identities"}));
+    who.disabled = true;
+    box.placeholder = "No identities in the database, so there is nobody to ask as.";
+  }
+})();
+
+function letThemAsk(){
+  document.querySelectorAll(".chip").forEach(chip => { chip.disabled = false; });
+  grow();
+}
+
+$("#who").onchange = () => {
+  me = $("#who").value;
+  conversationId = null;
+  column.querySelectorAll(".turn").forEach(t => t.remove());
+  $("#hero").hidden = false; $("#chips").hidden = false;
+  column.classList.add("start");
+};
+
+/* openers -------------------------------------------------------------- */
+OPENERS.forEach(text => {
+  const b = document.createElement("button");
+  b.className = "chip"; b.type = "button"; b.textContent = text; b.disabled = true;
+  b.onclick = () => { box.value = text; grow(); ask(text); };
+  $("#chips").append(b);
+});
+
+/* health --------------------------------------------------------------- */
+/* Asked again every half minute rather than once. A single slow reply at startup
+   used to leave a red dot on a working system for the rest of the session. */
+async function checkHealth(){
+  const pulse = $("#pulse");
+  try {
+    const h = await (await fetch("/health")).json();
+    pulse.className = "pulse " + (h.status === "ok" ? "ok" : "down");
+    pulse.querySelector("span").textContent =
+      h.status === "ok" ? Number(h.indexed_pieces).toLocaleString() + " pieces indexed" : h.status;
+  } catch {
+    pulse.className = "pulse down";
+    pulse.querySelector("span").textContent = "service unreachable";
+  }
+}
+checkHealth();
+setInterval(checkHealth, 30000);
+
+/* composer ------------------------------------------------------------- */
+const TALLEST = 150;
+
+function grow(){
+  // The box grows with the text and shows no scrollbar until it cannot grow further.
+  // A scrollbar sitting in an empty one-line field reads as a control to be operated.
+  box.style.height = "auto";
+  const wanted = box.scrollHeight;
+  box.style.height = Math.min(wanted, TALLEST) + "px";
+  box.style.overflowY = wanted > TALLEST ? "auto" : "hidden";
+  send.disabled = busy || !ready || !box.value.trim();
+}
+box.addEventListener("input", grow);
+box.addEventListener("keydown", e => {
+  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("#form").requestSubmit(); }
+});
+$("#form").onsubmit = e => { e.preventDefault(); const q = box.value.trim(); if (q) ask(q); };
+
+const el = (tag, cls, text) => {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text !== undefined) n.textContent = text;
+  return n;
+};
+
+/* asking --------------------------------------------------------------- */
+async function ask(question){
+  if (busy) return;
+  busy = true; box.value = ""; grow(); box.blur();
+  $("#hero").hidden = true; $("#chips").hidden = true;
+  column.classList.remove("start");
+
+  const turn = el("div", "turn");
+  const asked = el("div", "asked", question);
+  asked.dir = "auto";
+  turn.append(asked);
+  const thinking = buildThinking();
+  turn.append(thinking.node);
+  column.append(turn);
+  toBottom();
+
+  try {
+    const response = await fetch("/ask/stream", {
+      method: "POST",
+      headers: {"Content-Type":"application/json", "x-taskedin-dev-user": $("#who").value},
+      body: JSON.stringify({question, conversation_id: conversationId}),
+    });
+    if (!response.ok) throw new Error(await plainError(response));
+
+    for await (const event of readEvents(response.body)) {
+      if (event.type === "stage")  thinking.mark(event.label);
+      if (event.type === "failed") throw new Error(event.message);
+      if (event.type === "answer") {
+        conversationId = event.answer.conversation_id;
+        thinking.stop();
+        thinking.node.replaceWith(renderAnswer(event.answer));
+        toBottom();
+      }
+    }
+  } catch (err) {
+    thinking.stop();
+    thinking.node.replaceWith(problem(String(err.message || err)));
+  } finally {
+    busy = false; grow(); box.focus(); toBottom();
+  }
+}
+
+// What went wrong, then the detail underneath. The sentence is for whoever is asking
+// the question and the detail is for whoever has to fix it, and they are not the same
+// person even when they are standing next to each other.
+function problem(detail){
+  const box = el("div", "oops");
+  box.append(
+    el("p", null, "That question was not answered. Ask it again, and if it fails a "
+      + "second time the service needs attention before the next one."),
+    el("p", "detail", detail),
+  );
+  return box;
+}
+
+async function plainError(response){
+  try {
+    const {detail} = await response.json();
+    // A refusal from the service sends a sentence. A request that failed validation
+    // sends a list of field errors instead, and printing that list gives the reader
+    // "[object Object]", which says less than the status code would have.
+    if (Array.isArray(detail)) return detail.map(d => d.msg).filter(Boolean).join("; ");
+    if (typeof detail === "string" && detail) return detail;
+  } catch { /* no body, or not JSON */ }
+  return "The service returned " + response.status + " and no explanation.";
+}
+
+/* server-sent events, without EventSource, because this is a POST -------- */
+async function* readEvents(stream){
+  const reader = stream.getReader(), decoder = new TextDecoder();
+  let buffer = "";
+  while (true) {
+    const {value, done} = await reader.read();
+    if (done) return;
+    buffer += decoder.decode(value, {stream:true});
+    let cut;
+    while ((cut = buffer.indexOf("\n\n")) !== -1) {
+      const chunk = buffer.slice(0, cut); buffer = buffer.slice(cut + 2);
+      const line = chunk.split("\n").find(l => l.startsWith("data: "));
+      if (line) yield JSON.parse(line.slice(6));
+    }
+  }
+}
+
+/* the thinking card ----------------------------------------------------- */
+// How long the wait will be, said once the route is known rather than guessed up
+// front. A minute of silence reads as a hang to anybody who was not told.
+const WAITS = {
+  "Writing a database query":
+    "A question that needs a number takes about forty seconds: the model writes one " +
+    "SQL statement, and it is corrected and checked before it is allowed to run.",
+  "Searching the task records":
+    "Searching reads the records themselves, re-ranks what matches and writes the " +
+    "answer from what it found. It takes a minute or two.",
+};
+
+function buildThinking(){
+  const node = el("div", "thinking");
+  const list = el("ul", "stages");
+  const note = el("p", "note", "Working out how to answer this.");
+  node.append(list, note);
+
+  const started = Date.now();
+  let current = null;
+  const clock = el("span", "clock", "0s");
+  const ticking = setInterval(() => {
+    clock.textContent = Math.round((Date.now() - started) / 1000) + "s";
+  }, 250);
+
+  return {
+    node,
+    mark(label){
+      if (current) {
+        current.className = "past";
+        current.querySelector(".clock")?.remove();
+        current.querySelector(".dot").innerHTML = TICK;
+      }
+      if (WAITS[label]) note.textContent = WAITS[label];
+      const row = el("li", "now");
+      row.append(dotIcon(), el("span", null, label), clock);
+      list.append(row);
+      current = row;
+      toBottom();
+    },
+    stop(){ clearInterval(ticking); },
+  };
+}
+const TICK = '<svg class="check" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5 8 14.5 16 5.5"/></svg>';
+function dotIcon(){
+  const d = el("span", "dot"); d.append(el("i")); return d;
+}
+
+/* the answer card ------------------------------------------------------- */
+function renderAnswer(answer){
+  const card = el("div", "answer");
+  const parts = answer.answer.split(/\n{2,}/).map(p => p.trim()).filter(Boolean);
+
+  // A counting answer opens with the figure on its own line and says what it counted
+  // underneath. Both are shown, but not as they are printed: the figure becomes the
+  // sentence, and what was counted moves into the receipt, where it can be read
+  // against the query that produced it.
+  let counted = null;
+  if (answer.headline) {
+    parts.shift();
+    const said = parts.findIndex(p => /^Counted:/i.test(p));
+    if (said !== -1) counted = parts.splice(said, 1)[0].replace(/^Counted:\s*/i, "");
+    const h = el("h2", "headline");
+    h.innerHTML = escape(answer.headline).replace(/([\d,]+)/, "<b>$1</b>");
+    card.append(h);
+  }
+
+  // The counting path names a few of the rows it counted, as evidence. As printed
+  // that is an indented block of text; here each row is a row, so the task number can
+  // be read apart from the title, which matters when the title is Arabic and the
+  // number is not.
+  const samples = parts.findIndex(p => /^Among them,/i.test(p));
+  const listing = samples === -1 ? null : parts.splice(samples, 1)[0];
+
+  const prose = el("div", "prose");
+  parts.forEach(p => {
+    const n = el("p");
+    n.dir = "auto";
+    n.innerHTML = escape(p).replace(/\[task_db:([^\]]+)\]/g, '<sup class="ref">#$1</sup>');
+    prose.append(n);
+  });
+  if (prose.childNodes.length) card.append(prose);
+  if (listing) card.append(renderSamples(listing));
+
+  const receipt = buildReceipt(answer, counted);
+  if (receipt) card.append(receipt);
+
+  const actions = el("div", "actions");
+  actions.append(copyButton(answer));
+  actions.append(el("div", "badge", HOW[answer.route] ?? answer.route));
+  card.append(actions);
+  return card;
+}
+
+function renderSamples(block){
+  const [heading, ...rows] = block.split("\n");
+  const wrap = el("div", "samples");
+  // "5 of the 2271" against a headline reading 2,271 looks like two different figures.
+  const said = heading.replace(/^Among them,\s*/i, "").replace(/:$/, "")
+    .replace(/\d{4,}/g, n => Number(n).toLocaleString());
+  wrap.append(el("h4", null, said));
+  const list = el("ul");
+  rows.forEach(row => {
+    const named = row.match(/^\s*task\s+(\S+):\s*(.*)$/i);
+    const li = el("li");
+    if (named) {
+      const title = el("span", null, named[2]);
+      title.dir = "auto";
+      li.append(el("span", "id", "#" + named[1]), title);
+    } else {
+      li.append(el("span", null, row.trim()));
+    }
+    list.append(li);
+  });
+  wrap.append(list);
+  return wrap;
+}
+
+// How the answer was reached, said as English rather than by the route's internal name.
+const HOW = {
+  counting: "counted",
+  search: "from the records",
+  both: "counted and searched",
+  rejected: "out of scope",
+  explained: "about this assistant",
+  failed: "unavailable",
+};
+
+function buildReceipt(answer, counted){
+  const has = counted || answer.sql_used || (answer.citations && answer.citations.length);
+  if (!has) return null;
+
+  const wrap = el("div", "receipt");
+  const summary = [];
+  if (answer.sql_used) summary.push("query checked and scoped to you");
+  if (answer.citations?.length) summary.push(answer.citations.length + (answer.citations.length === 1 ? " source" : " sources"));
+  const line = el("button", "receipt-line");
+  line.type = "button";
+  line.innerHTML =
+    '<svg class="tick" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5 8 14.5 16 5.5"/></svg>' +
+    "<span>" + escape(summary.join(" · ") || "how this was worked out") + "</span>" +
+    '<svg class="caret" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 8l5 5 5-5"/></svg>';
+  line.setAttribute("aria-expanded", "false");
+  line.onclick = () => {
+    wrap.classList.toggle("open");
+    line.setAttribute("aria-expanded", wrap.classList.contains("open"));
+  };
+
+  const body = el("div", "receipt-body");
+  if (counted)          body.append(field("What was counted", el("p", null, counted)));
+  if (answer.sql_used)  body.append(field("The query that ran", el("pre", null, answer.sql_used)));
+  if (answer.citations?.length) {
+    const list = el("ul", "cites");
+    answer.citations.forEach(c => {
+      const li = el("li");
+      // Only the excerpt takes the direction of its own text. Setting it on the row
+      // moves the task number to the right for an Arabic excerpt and leaves it on the
+      // left for an English one, so a list of both reads as two different lists.
+      const id = el("code", null, "#" + (c.task_id ?? c.id ?? ""));
+      const excerpt = el("span", null, c.excerpt ?? c.title ?? c.snippet ?? "");
+      excerpt.dir = "auto";
+      li.append(id, document.createTextNode(" "), excerpt);
+      list.append(li);
+    });
+    body.append(field("Records used", list));
+  }
+  wrap.append(line, body);
+  return wrap;
+}
+
+function field(label, content){
+  const f = el("div", "field");
+  f.append(el("h4", null, label), content);
+  return f;
+}
+
+function copyButton(answer){
+  const b = el("button", "act");
+  b.type = "button";
+  const label = el("span", null, "Copy answer");
+  b.innerHTML = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M13 4.5H5A1.5 1.5 0 0 0 3.5 6v8"/></svg>';
+  b.append(label);
+  b.onclick = async () => {
+    // The sentence first, then the answer as the terminal prints it, so what is pasted
+    // into a message still carries the figure and what it counted.
+    const text = (answer.headline ? answer.headline + "\n\n" : "") + answer.answer;
+    const copied = await copyText(text);
+    b.classList.toggle("done", copied);
+    label.textContent = copied ? "Copied" : "Could not copy";
+    setTimeout(() => { b.classList.remove("done"); label.textContent = "Copy answer"; }, 1800);
+  };
+  return b;
+}
+
+async function copyText(text){
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    // The clipboard API is refused outside a secure context, and this page is also
+    // opened over a plain address on other machines during a demonstration.
+    const scratch = document.createElement("textarea");
+    scratch.value = text;
+    scratch.setAttribute("readonly", "");
+    scratch.style.cssText = "position:fixed;top:-1000px";
+    document.body.append(scratch);
+    scratch.select();
+    let worked = false;
+    try { worked = document.execCommand("copy"); } catch { worked = false; }
+    scratch.remove();
+    return worked;
+  }
+}
+
+const escape = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const toBottom = () => scroll.scrollTo({top: scroll.scrollHeight});
+
+box.focus();
+</script>
+</body>
+</html>

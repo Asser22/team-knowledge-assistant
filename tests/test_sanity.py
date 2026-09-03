@@ -20,7 +20,13 @@ import sqlite3
 import pytest
 from sqlalchemy import create_engine
 
-from src.sql.sanity import _scope_of, warning_for
+from src.sql.sanity import (
+    _scope_of,
+    countable_figure,
+    every_figure_checked,
+    is_a_count,
+    warning_for,
+)
 
 SCOPE = " within the tasks you can see, meaning you created them or they are assigned to you"
 
@@ -114,3 +120,53 @@ def test_the_scope_is_read_from_the_question_s_own_conditions(criteria, expected
     count the narrowest bound, flagging correct answers.
     """
     assert _scope_of(criteria) == expected
+
+
+# An identifier is not a count, and the bound below is arithmetic about counts.
+#
+# Asked for the last task they completed, somebody was shown the right answer under a
+# warning that it did not add up: the row carried Id 105,076 and they can see 5,644
+# task groups, so the check read the identifier as a count and called a correct answer
+# unreliable. A task numbered above the number of task groups is perfectly ordinary.
+
+
+@pytest.mark.parametrize(
+    "column",
+    ["Id", "TaskGroups.Id", "TaskGroupId", "AssigneeId", "t.TaskStateId"],
+)
+def test_an_identifier_column_is_not_a_count(column):
+    assert not is_a_count(column)
+
+
+@pytest.mark.parametrize(
+    "column",
+    [
+        # Ends in Id and is a count, which is why the parenthesis is read first.
+        "COUNT(DISTINCT TaskGroups.Id)",
+        "COUNT(*)",
+        "SUM(CASE WHEN s.Title = 'Completed' THEN 1 ELSE 0 END)",
+        "Completed",
+        "Total",
+    ],
+)
+def test_an_aggregate_or_a_plain_column_is_a_count(column):
+    assert is_a_count(column)
+
+
+def test_a_row_holding_only_an_identifier_offers_no_figure_to_check():
+    assert countable_figure([{"Id": 105076}]) is None
+
+
+def test_a_row_holding_a_count_offers_it():
+    assert countable_figure([{"COUNT(DISTINCT TaskGroups.Id)": 1957}]) == 1957.0
+
+
+def test_a_row_of_several_columns_offers_no_single_figure():
+    assert countable_figure([{"Id": 1, "Title": "x"}]) is None
+
+
+def test_an_identifier_larger_than_the_scope_is_not_reported_as_impossible(engine):
+    # The whole row is checked, so the identifier has to be skipped here too.
+    rows = [{"Id": 105076, "Title": "a task", "StartDate": "2021-09-13"}]
+
+    assert every_figure_checked(engine, "900", rows) is None

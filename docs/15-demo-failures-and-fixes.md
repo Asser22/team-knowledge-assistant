@@ -1921,3 +1921,147 @@ Two questions timed out during the second battery. Neither reproduces. Both were
 contention from running other questions against the model at the same time, which is a
 fact about how it was tested rather than about the system. The runbook now says not to
 run the harnesses during the demonstration for the same reason.
+
+## Eighteenth round: an interface, and the one thing it made visible
+
+The system was shown from a terminal until now. A chat page was built for the
+demonstration, and building it surfaced three things worth recording, only one of which
+is about the interface.
+
+**A count on its own is not an answer.** The counting path prints the figure on its own
+line with the criteria underneath, which is right for a terminal, where the criteria is
+what makes the number checkable. In a chat window "873" reads as a machine replying
+rather than as an answer to what somebody asked. The figure now also carries a sentence,
+composed from the criteria the counting path already produced rather than from the
+question or from the model, so it cannot claim more than the count does. It is a new
+field beside the answer rather than a change to it, because the command line, the
+regression suite and the question suite all read the figure from the answer's first
+line.
+
+**The wait had to be honest.** A counting question takes about forty seconds on this
+hardware, nearly all of it the model writing one statement. A progress bar timed against
+a guess would be a lie told at the exact moment somebody is deciding whether to trust
+the system. Instead the pipeline reports each stage as it begins, and the page shows
+those, so the long pause sits visibly inside "writing a database query", which is where
+it actually is. The stages are emitted by the code about to do the work; nothing is
+inferred.
+
+**The identity picker was choosing the wrong people.** The interface offers several
+people to ask as, and it took them from the same ranking the command line uses, which
+orders by completed work. The person at the top of that ranking has 2,277 assignments
+and has never created a task group, so "how many tasks did I create" answers zero. That
+is correct, and in front of an audience it reads as a broken system. The list is now
+ordered by the *weakest* of a person's three totals, which picks people who answer every
+question with a real figure. `eval/demo_users.py` asks each of them the demonstration
+questions, checks every figure against the hand-written totals in `src/sql/totals.py`,
+checks the sentence above each figure states the same number, and checks that asking as
+one of them about another is refused.
+
+### A year is not a function on a column
+
+Found by the precision harness rather than by a wrong answer, and worth the round on its
+own. Asked "كام تاسك ليا بدأت في 2019؟" the model wrote
+
+    strftime('%Y', TaskGroups.StartDate) = '2019'
+
+which counts 714, the right number. It had been counting the right number, and failing
+this check, since the harness was written.
+
+Three things are wrong with it and none of them is the count. A function wrapped around
+the column means no index can be used, so the planner reads every row and computes the
+year for each one: this system has already lost a question to a slow count, one that
+took 18.5 seconds against a 10 second budget and fell through to the search path, which
+answered a counting question out of prose. `strftime` is SQLite, and the database this
+connects to in production is SQL Server, where the statement does not run at all. And
+the criteria line, which is the thing that makes a number checkable, could say no more
+than "where the year is 2019", where a range names the boundary itself.
+
+It is now rewritten to a half-open range over the bare column, before the other date
+corrections, so everything after it sees one shape of date filter instead of two. Half
+open rather than `BETWEEN`, because `BETWEEN '2019-01-01' AND '2019-12-31'` silently
+drops anything timestamped after midnight on the last day of the year. Only equality
+against a literal is rewritten: `>`, `<`, `IN` and `LIKE` over an extracted year mean
+things a single range does not, and a wrong rewrite turns a query that answers the wrong
+question into one that answers a different wrong question.
+
+The count is unchanged at 714. Precision went from 9 of 10 to 10 of 10, and the criteria
+now reads "tasks starting between 2019-01-01 and 2020-01-01".
+
+### The second question in a conversation
+
+The counting path had never seen the conversation. That was right while the only
+interface was a command line, where every question is typed whole, and wrong from the
+moment there was a chat window, because the second thing anybody types is a refinement
+of the first.
+
+Asked "how many tasks are assigned to me" and then "and how many of those are
+completed", it answered **3,708**: the completed work among everything the person can
+see. The answer is **1,844**, the completed work among the 7,963 assigned to them. The
+number was arithmetically right for the query that ran, wrong for the question that was
+asked, and larger than the truth.
+
+A question is now treated as pointing back only on an unambiguous quantifier, "of
+those", "of them", "منهم". Not a bare pronoun: "how many tasks have people assigned to
+me and completed them" ends in a pronoun and is a whole question, and treating it as a
+fragment would break a question that works today. When it does point back and there is
+nothing to point at, it is refused rather than answered, because counting everything is
+the wrong answer to "how many of those".
+
+Two things had to change, and the second was the one that was actually wrong.
+
+The model needed the earlier question, which it now gets alongside the current one. It
+then wrote exactly the right query. And the corrections chain needed it too: `identity
+not asked for` removed the condition carrying the whole meaning of "those", on the
+grounds that the current sentence never mentions who the tasks are assigned to. It does
+not. The earlier one does. Every correction now reads both questions when there is a
+question being pointed back at.
+
+**The bug this round is really about was in the wiring, not in either piece.** The
+resolver was right in isolation and the counting path used it correctly when handed a
+conversation. The pipeline was not handing it one: `history` reached the search path and
+stopped there. Both pieces passed their own tests, and every follow-up was still refused
+as though it were the first question asked. It was caught by asking two questions
+against the running service, and there is now a test on the join itself rather than only
+on the two things it joins.
+
+## Nineteenth round: four faults found by using the interface as somebody would
+
+The interface was shown to somebody for the first time and four faults surfaced in one
+sitting, each from an ordinary question rather than an adversarial one.
+
+**A task's own Id was checked as if it were a count.** The sanity check that flags a
+count larger than everything a person can see reads every integer column in a returned
+row, not only the one holding a count. Asked for the last completed task, the correct
+answer, Id 104,730, was printed under a warning that the numbers did not add up and the
+answer should not be relied on, because 104,730 is larger than 9,888, the number of task
+groups visible. An identifier is not a count and obeys no such bound. Columns are now
+read by name: anything ending in `Id` with no aggregate function around it is skipped,
+in `src/sql/sanity.py`.
+
+**"Task with id of 105076" was refused as a question about another person.** The
+pattern that recognises a task named by its number required the digits to sit right
+after the word "task" with only whitespace or `#` between. "Task #5140" worked; "task
+with id of 105076" did not, so 105076 was read as an employee number instead, and the
+refusal for asking about somebody else fired. Fixing it broke the opposite case:
+widening the connector words to include "of" let "tasks of 903", a real question about
+person 903, through as an ordinary question. "of" is now allowed only directly after a
+word that names an identifier, id, number, not on its own, which possession uses too.
+
+**The same fault, one layer up: the router sent a task lookup to search.** The pattern
+in `src/router/router.py` that sends "what is the title of task <n>" to the database
+instead of to text search had the identical gap, digits had to sit right after "task"
+with only whitespace or `#` between. "What is the task description of task Id: 104730"
+reached search instead, which has no way to look a record up by its number, and answered
+that the records do not contain the task description for task ID 104730, moments after
+the counting path had shown exactly that description for exactly that task. The router
+pattern was widened the same way the scope pattern was.
+
+**A follow-up question needs to see who is asking as, not what somebody is named.** The
+interface's identity picker labelled the first entry "Asser Moustafa," the name of the
+person running the demonstration, on an employee number that is a real, different person
+in the data. Asked "how many tasks did I create," the honest answer for that number was
+correct and looked wrong, because the label had claimed an identity the number does not
+have. Every option is now labelled by its employee number alone, "Employee <number>", and a
+window can be pinned to one with `?as=<number>` in the address, so several windows can be
+open side by side without any of them touching the picker, which clears the conversation
+on screen.

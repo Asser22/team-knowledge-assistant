@@ -41,7 +41,7 @@ src/
   sql/           the counting path with its safety controls
   generate/      prompts, answer generation, groundedness verification
   router/        decides which path a question takes
-  api/           the HTTP interface
+  api/           the HTTP interface, and the chat page it serves
   logging/       per request audit log
   pipeline.py    the single end to end path, used by the API and the evaluation
 eval/            test set, metrics, evaluation runner, run comparison
@@ -127,8 +127,48 @@ make test-all          # including integration tests
 make demo              # end to end demonstration
 make ingest-fixtures   # load the synthetic fixtures into Qdrant
 make serve             # run the API on 8000
+make web               # the same API with the chat page, on 8000
 make lint
 ```
+
+## The chat page
+
+```bash
+make web        # then open http://localhost:8000
+```
+
+One HTML file, served by the API itself, with no build step and no framework. It calls
+`POST /ask/stream`, which answers exactly as `POST /ask` does and additionally sends
+each stage as it starts: reading the question, deciding how to answer it, writing the
+query, correcting it, checking it, running it. A question that needs a number takes
+about forty seconds on this hardware, almost all of it the model writing one statement,
+and a progress bar that is not tied to the work would be a guess. These stages are
+emitted by the code that is about to do them.
+
+Counting answers carry a `headline` field beside `answer`: the same figure said as a
+sentence, composed from the criteria the counting path produced rather than from the
+question. `answer` is unchanged, because the command line and both evaluation suites
+read the figure from its first line.
+
+Every identity in the data is offered, ordered so the ones who answer every kind of
+question with a real figure come first: ranking by volume alone puts somebody with no
+task groups of their own at the top, whose honest answer to "how many tasks did I
+create" is zero and reads as a broken system. Each one is labelled only by its employee
+number, never by a name, because a name would claim an identity the data does not carry.
+`?as=<number>` in the address pins a window to one identity on load, so several windows
+can run side by side without the picker, which clears the conversation, ever being
+touched. `python -m eval.demo_users` asks the top few the demonstration questions and
+checks every figure against hand-written SQL.
+
+A follow-up is answered against the question before it. "How many tasks are assigned to
+me" then "and how many of those are completed" counts the completed work among the
+assigned, not among everything visible, and the criteria line says which. A question
+that points back with nothing to point at is refused rather than answered, because
+counting everything is wrong in the direction that reads as correct.
+
+Under each answer is what the system did to reach it: what was counted, in words, and
+the query that ran, after scoping. It is collapsed by default and it is the point of
+the page, not a debugging aid. A number nobody can check is a number nobody should use.
 
 ## Documentation, in reading order
 
@@ -178,8 +218,10 @@ questions about a number are answered faster by running one than by reading:
     python -m eval.consistency                  do the answers agree with each other
     python -m eval.regression --first <id> --second <id>
                                                 is anything that was once wrong wrong again
+    python -m eval.demo_users                   every identity the interface offers, against
+                                                queries written by hand
 
-The last three take no test set: they check the system against the database and against
+The last four take no test set: they check the system against the database and against
 itself. Run them after loading, after rebuilding the index, and before showing this to
 anybody. `docs/14-reproducing-the-results.md` says what each measures and why the three
 are different questions.

@@ -6,9 +6,11 @@ evaluation harness so that what is measured is what runs in production.
 
 from __future__ import annotations
 
+import contextlib
 import re
 import time
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date
 
@@ -45,6 +47,26 @@ class Answer:
 _LONGEST_QUESTION = 2000
 
 
+def _tell_nobody(stage: str) -> None:
+    """The default progress reporter, for every caller that does not want one."""
+
+
+def _reporter(on_stage):
+    """Wrap a caller's reporter so a fault in it cannot fail the request.
+
+    Progress is a courtesy to whoever is watching. A listener that has gone away, or
+    a callback that raises, must not turn a working answer into an error.
+    """
+    if on_stage is None:
+        return _tell_nobody
+
+    def report(stage: str) -> None:
+        with contextlib.suppress(Exception):
+            on_stage(stage)
+
+    return report
+
+
 def ask(
     question: str,
     user_id: str,
@@ -57,6 +79,7 @@ def ask(
     today: date | None = None,
     collection_name: str | None = None,
     write_log: bool = True,
+    on_stage: Callable[[str], None] | None = None,
 ) -> Answer:
     """Answer one question as user_id.
 
@@ -65,6 +88,8 @@ def ask(
     questions in the same conversation (Phase 4 Step 4).
     """
     started = time.monotonic()
+    stage = _reporter(on_stage)
+    stage("reading")
     conversation_id = conversation_id or str(uuid.uuid4())
 
     # None means "whatever config says", so the switch is a config value like every
@@ -173,6 +198,7 @@ def ask(
             result.citations = []
             return result
 
+        stage("routing")
         chosen_route = router.route(question, use_model=use_model_router)
         log.route = chosen_route
         result.route = chosen_route
@@ -197,7 +223,7 @@ def ask(
 
         counting_output = None
         if chosen_route in ("counting", "both"):
-            counting_output = _run_counting(engine, question, user_id, log, today)
+            counting_output = _run_counting(engine, question, user_id, log, today, stage, history)
 
         # A question about somebody else is answered here and goes no further. Search
         # would spend a minute or two arriving at the same refusal by a worse route:
@@ -235,6 +261,7 @@ def ask(
         # would have let it answer honestly that salaries are not recorded.
         counting_unusable = counting_output is None or not counting_output.succeeded
         if chosen_route in ("search", "both") or counting_unusable:
+            stage("searching")
             search_output = _run_search(
                 qdrant, question, user_id, history, today, collection_name, log
             )
@@ -254,6 +281,7 @@ def ask(
             log.route = effective_route
             result.route = effective_route
 
+        stage("composing")
         result.answer, result.citations, result.coverage = _combine(
             question, counting_output, search_output, result
         )
@@ -404,13 +432,17 @@ def _has_a_question_in_it(question: str) -> bool:
     return len(re.sub(r"[^\w\u0600-\u06FF]+", "", question)) >= 2
 
 
-def _run_counting(engine, question: str, user_id: str, log: RequestLog, today: date | None = None):
+def _run_counting(
+    engine, question: str, user_id: str, log: RequestLog, today=None, stage=None, history: str = ""
+):
     if engine is None:
         return None
 
     from src.sql import counting
 
-    output = counting.answer_counting_question(engine, question, user_id, today=today)
+    output = counting.answer_counting_question(
+        engine, question, user_id, today=today, on_stage=stage, history=history
+    )
     log.sql_generated = output.sql_generated
     log.sql_executed = output.sql_executed
     log.sql_rejected_reason = output.rejected_reason

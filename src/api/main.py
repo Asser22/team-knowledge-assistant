@@ -7,20 +7,46 @@ from __future__ import annotations
 
 import os
 from datetime import datetime
+from pathlib import Path
 
 from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException
+from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.engine import Engine
 
 from src import pipeline
-from src.api import conversations
+from src.api import auth, conversations, stream
 from src.api.auth import current_user_id
+from src.generate import headline
 from src.models import AskRequest, AskResponse
 from src.search import collection
 from src.sql import connect
 
 app = FastAPI(title="TaskedIn Internal Chatbot", version="0.1.0")
+app.include_router(stream.router)
+
+_PAGE = Path(__file__).parent / "web" / "index.html"
+
+
+@app.get("/logo.png", include_in_schema=False)
+async def logo() -> FileResponse:
+    """The brand mark, when somebody has put the file here.
+
+    The page draws the mark itself and uses this instead when it loads, so the
+    repository carries no image and a real one can be dropped in without a change.
+    """
+    file = _PAGE.parent / "logo.png"
+    if not file.exists():
+        raise HTTPException(status_code=404, detail="no logo file")
+    return FileResponse(file, media_type="image/png")
+
+
+@app.get("/", include_in_schema=False)
+async def home() -> FileResponse:
+    """The chat interface. It calls /ask/stream, so it needs no build step."""
+    return FileResponse(_PAGE, media_type="text/html")
+
 
 _engine: Engine | None = None
 
@@ -67,6 +93,7 @@ async def ask(
 
     return AskResponse(
         answer=result.answer,
+        headline=headline.for_answer(result.answer, result.sql_criteria, result.route),
         citations=result.citations,
         route=result.route,  # type: ignore[arg-type]
         sql_used=result.sql_used,
@@ -74,6 +101,35 @@ async def ask(
         coverage=result.coverage,  # type: ignore[arg-type]
         conversation_id=result.conversation_id,
     )
+
+
+class IdentitiesResponse(BaseModel):
+    identities: list[str]
+
+
+@app.get("/identities", response_model=IdentitiesResponse)
+async def demo_identities() -> IdentitiesResponse:
+    """Identities to ask as, for the development interface.
+
+    Read from the database rather than listed in the code, for the reason in
+    src/sql/identities.py: no identifier from the source system belongs in a tracked
+    file, and a page that reads them works against whatever data is loaded. Everyone is
+    listed, ordered so that the ones who answer every kind of question with a real
+    figure come first.
+
+    Only while development auth is on. That mode already lets a caller name any
+    identity in a header, so this discloses nothing it does not already allow, and
+    with real login in place both go away together.
+    """
+    if not auth.dev_mode_enabled():
+        raise HTTPException(status_code=404, detail="not found")
+
+    engine = get_engine()
+    if engine is None:
+        return IdentitiesResponse(identities=[])
+    from src.sql import identities
+
+    return IdentitiesResponse(identities=identities.for_demonstration(engine))
 
 
 class HealthResponse(BaseModel):
@@ -150,8 +206,12 @@ def _check_qdrant() -> tuple[str, int, datetime | None]:
         # one the server builds, and local data often sits in another. Set
         # QDRANT_COLLECTION to point at it.
         return ("ok" if count else "empty"), count, _last_ingestion()
-    except Exception:
-        return "unavailable", 0, None
+    except Exception as exc:
+        # Reported rather than swallowed. The first health call after a restart came
+        # back "unavailable" while Qdrant was up and answering, and the interface drew
+        # a red dot on a working system. Without the reason there was nothing to tell
+        # a slow first connection apart from a wrong address.
+        return f"unavailable: {type(exc).__name__}", 0, None
 
 
 def _last_ingestion() -> datetime | None:

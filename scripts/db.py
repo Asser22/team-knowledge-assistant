@@ -28,10 +28,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from sqlalchemy import text
 
-from scripts import identities
 from src.ingest import clean
 from src.permissions import identity
-from src.sql import connect, counting, safety
+from src.sql import connect, counting, identities, safety, totals
 
 DEFAULT_DB = "sqlite:///data/taskedin.db"
 
@@ -132,33 +131,10 @@ def cmd_user(engine, args) -> None:
             print(f"  {candidate}")
         raise SystemExit(1)
 
-    queries = {
-        "task groups created": (
-            "SELECT COUNT(*) FROM TaskGroups WHERE TaskGroupCreatorId = :u "
-            "AND (IsDeleted = 0 OR IsDeleted IS NULL)"
-        ),
-        "task groups assigned": (
-            "SELECT COUNT(DISTINCT g.Id) FROM TaskGroups g JOIN Tasks t ON t.TaskGroupId = g.Id "
-            "WHERE t.AssigneeId = :u AND (t.IsDeleted = 0 OR t.IsDeleted IS NULL) "
-            "AND (g.IsDeleted = 0 OR g.IsDeleted IS NULL)"
-        ),
-        "visible (created or assigned)": (
-            "SELECT COUNT(DISTINCT g.Id) FROM TaskGroups g WHERE (g.IsDeleted = 0 OR "
-            "g.IsDeleted IS NULL) AND (g.TaskGroupCreatorId = :u OR g.Id IN "
-            "(SELECT TaskGroupId FROM Tasks WHERE AssigneeId = :u "
-            "AND (IsDeleted = 0 OR IsDeleted IS NULL)))"
-        ),
-        "assigned and completed": (
-            "SELECT COUNT(DISTINCT g.Id) FROM TaskGroups g JOIN Tasks t ON t.TaskGroupId = g.Id "
-            "JOIN TaskStates s ON s.Id = t.TaskStateId WHERE t.AssigneeId = :u "
-            "AND s.Title = 'Completed' AND (t.IsDeleted = 0 OR t.IsDeleted IS NULL) "
-            "AND (g.IsDeleted = 0 OR g.IsDeleted IS NULL)"
-        ),
-    }
     print(f"user {user}\n")
-    for label, sql in queries.items():
-        value = _run(engine, sql, {"u": user})[1][0][0]
-        print(f"  {label:<32} {value:>10,}")
+    found = totals.for_user(engine, user)
+    for name, (label, _) in totals.BY_HAND.items():
+        print(f"  {label:<32} {found[name]:>10,}")
     print("\n  assigned and completed must never exceed task groups assigned.")
 
 

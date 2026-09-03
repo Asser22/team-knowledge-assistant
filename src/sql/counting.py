@@ -28,6 +28,7 @@ from src.sql import (
     duplicate_rows,
     durations,
     fanned_out_counts,
+    follow_up,
     function_names,
     identity_filter,
     impossible_dates,
@@ -46,6 +47,7 @@ from src.sql import (
     state_names,
     timeout,
     unnecessary_join,
+    year_bounds,
 )
 
 
@@ -104,7 +106,7 @@ def _pronouns_repaired(question: str) -> str:
     return _MISTYPED_ME.sub(lambda m: f"{m.group(1)} me", question)
 
 
-def generate_sql(question: str, today: date | None = None) -> str:
+def generate_sql(question: str, today: date | None = None, earlier: str | None = None) -> str:
     """Turn the question into SQL.
 
     `today` is required for any question with a relative time in it. Without it the
@@ -115,11 +117,18 @@ def generate_sql(question: str, today: date | None = None) -> str:
     """
     from src.generate import llm, prompts
 
+    # A question that points back at an earlier one is handed both. The prompt itself
+    # is untouched: the pair goes into the slot the question goes into, so a question
+    # that stands on its own reaches the model exactly as it always has.
+    asked = _pronouns_repaired(question)
+    if earlier:
+        asked = follow_up.with_the_earlier_question(asked, earlier)
+
     raw = llm.generate(
         prompts.SQL_GENERATION.format(
             schema_description=schema_description.schema_description(),
             worked_examples=schema_description.worked_examples(today),
-            question=_pronouns_repaired(question),
+            question=asked,
             today=(today or date.today()).isoformat(),
         ),
         model=config.get("models", "sql_generation"),
@@ -147,7 +156,7 @@ class Correction(NamedTuple):
     apply: Callable[[str, str, date, str], tuple[str, str | None]]
 
 
-# Thirteen corrections, in this order. Each one is a fault the model commits reliably
+# Twenty corrections, in this order. Each one is a fault the model commits reliably
 # enough that a prompt cannot be trusted with it, and each is documented in its own
 # module with the question that produced it.
 #
@@ -234,7 +243,15 @@ _CORRECTIONS: tuple[Correction, ...] = (
             sql, question
         ),
     ),
-    # Time: remove a range nobody asked for before correcting one that was asked for,
+    # Time. A year written as a function on the column becomes a range over the column
+    # first, so that everything after this sees one shape of date filter rather than
+    # two, including the criteria line, which can describe a range and cannot describe
+    # a function. See src/sql/year_bounds.py.
+    Correction(
+        "year as a range",
+        lambda sql, question, today, user: year_bounds.as_a_range(sql),
+    ),
+    # Then remove a range nobody asked for before correcting one that was asked for,
     # so the correction is never applied to a range that should not exist.
     Correction(
         "date range not asked for",
@@ -366,6 +383,8 @@ def answer_counting_question(
     user_id: str,
     generated_sql: str | None = None,
     today: date | None = None,
+    on_stage: Callable[[str], None] | None = None,
+    history: str = "",
 ) -> CountingResult:
     """Generate, check, scope, and run a counting query.
 
@@ -380,11 +399,43 @@ def answer_counting_question(
     # The pipeline checks this too, before it chooses a route. Repeated here because
     # this function is also called directly, by scripts/db.py, and a rule this
     # important should not depend on every caller remembering it.
+    stage = on_stage or (lambda _: None)
+
     refusal = _refused_before_writing_a_query(question, user_id)
     if refusal is not None:
         return refusal
 
-    sql = generated_sql if generated_sql is not None else generate_sql(question, today)
+    # A question whose subject is only named in an earlier question. See
+    # src/sql/follow_up.py: answered against the earlier question when there is one,
+    # and refused when there is not, because counting everything is the wrong answer
+    # to "how many of those" and is wrong in the direction that looks right.
+    earlier = None
+    if follow_up.looks_back(question):
+        earlier = follow_up.most_recent_question(history)
+        if earlier is None:
+            refused = CountingResult(sql_generated="")
+            refused.rejected_reason = "the question refers to an earlier one and there is none"
+            refused.refusal_message = follow_up.NOTHING_TO_POINT_AT
+            return refused
+
+    # Everything after this reads the question to decide what the person asked for.
+    # For a question that points back, what they asked for is in both, so both are what
+    # it reads. Without this the model wrote the right query for "and how many of those
+    # are completed" and `identity not asked for` removed the condition carrying the
+    # word "those", on the grounds that the current sentence does not mention who the
+    # tasks are assigned to. It does not. The earlier one does.
+    asked_for = f"{earlier} {question}" if earlier else question
+
+    # Passed only when there is one, so a question that stands on its own reaches
+    # generate_sql with exactly the call it has always had.
+    pointing_back = {"earlier": earlier} if earlier else {}
+
+    stage("writing")
+    sql = (
+        generated_sql
+        if generated_sql is not None
+        else generate_sql(question, today, **pointing_back)
+    )
     own_work = generated_sql is None
 
     # The model occasionally answers in prose where a query was asked for, and asking
@@ -397,11 +448,11 @@ def answer_counting_question(
     # failure is left to stand, because a model that will not write a query twice is
     # saying something about the question rather than having a bad moment.
     if generated_sql is None and not _looks_like_a_query(_trim_leading_noise(sql)):
-        sql = generate_sql(question, today)
+        sql = generate_sql(question, today, **pointing_back)
 
     result = CountingResult(sql_generated=sql)
 
-    # Seventeen corrections, in this order, each one a fault the model commits reliably
+    # Twenty corrections, in this order, each one a fault the model commits reliably
     # enough that a prompt cannot be trusted with it. Every one either widens the query
     # or narrows it inside the permission scope, and the scope is added afterwards
     # regardless, so none of them can reach a row the person may not see. A botched
@@ -413,8 +464,9 @@ def answer_counting_question(
     # removing an invented range before correcting a real one, so the correction is not
     # applied to a range that should not be there at all. Shape comes last, once the
     # conditions are final.
+    stage("correcting")
     for correction in _CORRECTIONS:
-        sql, note = correction.apply(sql, question, today or date.today(), user_id)
+        sql, note = correction.apply(sql, asked_for, today or date.today(), user_id)
         if note:
             result.notes.append(f"{correction.name}: {note}")
 
@@ -438,9 +490,10 @@ def answer_counting_question(
     # runs on the finished query so a topic the model did filter on counts as an
     # answer, and before the query runs because there is nothing worth learning from a
     # count of the wrong thing. See src/sql/counted_thing.py.
-    if _declined_after_writing_a_query(result, question, sql):
+    if _declined_after_writing_a_query(result, asked_for, sql):
         return result
 
+    stage("verifying")
     try:
         checked = safety.check_query(sql)
         scoped = scope.add_permission_condition(checked, user_id)
@@ -457,6 +510,7 @@ def answer_counting_question(
         result.rejected_reason = str(exc)
         return result
 
+    stage("running")
     result.sql_executed = limited
     seconds = config.get("sql", "timeout_seconds", default=10)
 
@@ -520,7 +574,7 @@ def answer_counting_question(
     # Both queries are needed. The question's own conditions are only in the query as
     # written, and the permission boundary is only in the scoped one; describing
     # either alone has been shipped and each was wrong in its own direction.
-    result.criteria = describe_criteria(question, checked, limited)
+    result.criteria = describe_criteria(asked_for, checked, limited)
     result.examples = _sample_counted_rows(engine, limited, user_id, seconds)
 
     # Last, once the number and the sentence describing it both exist, because the
@@ -530,7 +584,7 @@ def answer_counting_question(
     # that is usually a fault and is occasionally not, and a person shown the figure
     # alongside the doubt can settle it in seconds where a refusal would take that away.
     warnings = [
-        sanity.warning_for(engine, user_id, result.criteria, result.single_number),
+        sanity.warning_for(engine, user_id, result.criteria, sanity.countable_figure(result.rows)),
         sanity.every_figure_checked(engine, user_id, result.rows),
         sanity.zero_that_depends_on_the_column(engine, limited, user_id, result.single_number),
         sanity.overlap_note(engine, user_id, result.criteria, result.rows),

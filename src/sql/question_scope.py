@@ -95,10 +95,22 @@ _THIRD_PARTY = re.compile(
 # So the lead now allows the words people put between the noun and the number, and a
 # bare number counts as a person only when it sits where a person sits: after "has",
 # "of", "for", "assigned to", or before "has completed".
+#
+# The words between the noun and the digits were whitespace only, so "task with id of
+# 105076" fell through: "with" sits between the noun and "id", and "of" between "id"
+# and the number. The number was then read as a person, and asking for the description
+# of a task the person had just been shown was refused as a question about somebody
+# else. "Task #5140" worked, which is what made it look like a data problem rather than
+# a wording one.
 _BARE_IDENTIFIER = re.compile(
     r"(?<!\w)"
     r"(?P<lead>(?:task|tasks|ticket|item|تاسك|مهمه)\s*"
-    r"(?:number|no\.?|num|id|#|رقم)?\s*#?\s*"
+    r"(?:(?:with|having|whose|the|its|بتاع|بتاعت)\s+)?"
+    # "of" is allowed only after a word that names an identifier. On its own it means
+    # possession: "tasks of 903" is a question about person 903, and reading it as a
+    # task number would hand somebody else's work to whoever asked.
+    r"(?:(?:number|no\.?|num|id|identifier|رقم)\s*(?:(?:of|is|=|:)\s*)?|\#\s*)?"
+    r"#?\s*"
     r"|(?:رقم|#)\s*)?"
     r"(?P<number>\d{3,})(?!\w)",
     re.IGNORECASE | re.UNICODE,

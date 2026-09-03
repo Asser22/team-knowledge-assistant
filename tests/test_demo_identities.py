@@ -12,7 +12,7 @@ import sqlite3
 import pytest
 from sqlalchemy import create_engine
 
-from scripts import identities
+from src.sql import identities
 
 SCHEMA = """
 CREATE TABLE TaskGroups (Id INTEGER PRIMARY KEY, TaskGroupCreatorId INTEGER, IsDeleted INTEGER);
@@ -78,3 +78,76 @@ def test_an_empty_database_says_so_rather_than_returning_nothing(tmp_path):
     engine = _engine(tmp_path, groups=[], tasks=[])
     with pytest.raises(SystemExit, match="no identities"):
         identities.default_identity(engine)
+
+
+class TestIdentitiesForTheInterfaceCase:
+    """The list the chat page offers, which is chosen on a different rule.
+
+    One identity is picked by completed work. A list is picked by the weakest of a
+    person's three totals, because the page lets somebody switch between all of them
+    and every one of them has to answer every question with a figure worth showing.
+    """
+
+    def test_somebody_who_creates_nothing_is_not_offered_first(self, tmp_path):
+        # The most completed work in the loaded data belongs to somebody with no task
+        # groups of their own, so "how many tasks did I create" answers zero. That is
+        # correct and it reads as a broken system to anybody watching. They are still
+        # listed, because everybody is, just not where the eye lands first.
+        engine = _engine(
+            tmp_path,
+            groups=[(1, 900), (2, 900), (3, 901), (4, 901)],
+            tasks=[
+                # 902 finished the most and created nothing
+                (1, 1, 902, 2),
+                (2, 2, 902, 2),
+                # 901 created two and finished one
+                (3, 3, 901, 2),
+                (4, 4, 901, 1),
+            ],
+        )
+
+        offered = identities.for_demonstration(engine)
+
+        assert offered[0] == "901"
+        assert offered.index("902") > offered.index("901")
+
+    def test_the_strongest_all_round_comes_first(self, tmp_path):
+        engine = _engine(
+            tmp_path,
+            groups=[(1, 901), (2, 901), (3, 901), (4, 901), (5, 902), (6, 902)],
+            tasks=[
+                # 901 created four, holds three, finished two
+                (1, 1, 901, 2),
+                (2, 2, 901, 2),
+                (3, 3, 901, 1),
+                # 902 created two, holds two, finished one
+                (4, 5, 902, 2),
+                (5, 6, 902, 1),
+            ],
+        )
+
+        assert identities.for_demonstration(engine, wanted=6)[0] == "901"
+
+    def test_nobody_is_dropped_for_only_creating_or_only_being_assigned(self, tmp_path):
+        # A short list cannot be asked as the person somebody in the room wants to see.
+        # Everyone who appears at all is listed; the ordering, not the membership, is
+        # what puts the useful ones first.
+        engine = _engine(
+            tmp_path,
+            groups=[(1, 900), (2, 900)],
+            tasks=[(1, 1, 901, 2), (2, 2, 901, 2)],
+        )
+
+        assert set(identities.for_demonstration(engine)) == {"900", "901"}
+
+    def test_an_empty_database_offers_nobody_rather_than_inventing_somebody(self, tmp_path):
+        assert identities.for_demonstration(_engine(tmp_path, groups=[], tasks=[])) == []
+
+    def test_it_offers_no_more_than_asked_for(self, tmp_path):
+        engine = _engine(
+            tmp_path,
+            groups=[(i, 900 + i) for i in range(1, 6)],
+            tasks=[(i, i, 900 + i, 2) for i in range(1, 6)],
+        )
+
+        assert len(identities.for_demonstration(engine, wanted=2)) == 2

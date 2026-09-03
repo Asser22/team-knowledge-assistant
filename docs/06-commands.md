@@ -338,6 +338,26 @@ much or by hiding too much, and only the first is a breach while both are faults
 The full run is 1,491 identities and takes about 90 seconds. The sample is for a quick
 check after a change, not a replacement for the full run before a release.
 
+### Every identity the interface offers
+
+```bash
+python -m eval.demo_users
+python -m eval.demo_users --users <id> <id>
+```
+
+The interface lets whoever is presenting switch between several people, and an answer
+that is right for one is not evidence about any of the others. The fault that reported
+622 completed tasks for somebody holding 238 was invisible for the identity it was
+first tested on.
+
+This asks each of them the demonstration questions, checks every figure against the
+hand-written totals in `src/sql/totals.py`, checks that the sentence the interface
+prints above a figure states the same number, and checks that asking as one identity
+about another is refused rather than answered.
+
+Expected values are computed from the database at the time of the run, so nothing here
+goes stale as the data changes. It takes about forty seconds per question.
+
 ### Consistency
 
 ```bash
@@ -513,6 +533,46 @@ The identity header is `x-taskedin-dev-user` and only works with `TASKEDIN_DEV_A
 set. `TASKEDIN_MODEL` moves generation, SQL writing and judging onto one model
 without editing `config.yaml`, which records what the server runs: the 12B model
 takes over ten minutes per answer on a small machine.
+
+## The chat page
+
+```bash
+make web        # then open http://localhost:8000
+```
+
+One HTML file served by the API, with no build step. `config.yaml` already names the
+collection the page searches, so unlike the raw API example above it needs no
+`QDRANT_COLLECTION`.
+
+It adds two routes, both only for this mode:
+
+| Route | What it is for |
+| --- | --- |
+| `POST /ask/stream` | The same answer as `POST /ask`, preceded by one event per stage as that stage begins |
+| `GET /identities` | Who the page offers to ask as. Refused with 404 unless `TASKEDIN_DEV_AUTH` is set |
+
+`GET /identities` names who to send as, so nothing here has to hardcode a number:
+
+```bash
+USER_ID=$(curl -s localhost:8000/identities | python3 -c 'import json,sys; print(json.load(sys.stdin)["identities"][0])')
+
+curl -sN localhost:8000/ask/stream -H "x-taskedin-dev-user: $USER_ID" \
+  -H 'content-type: application/json' -d '{"question": "how many tasks are assigned to me"}'
+```
+
+The stages are emitted by the code about to do each piece of work, not timed against a
+guess, so the forty second pause a counting question spends inside "writing a database
+query" is visibly where the time goes. `POST /ask` is unchanged and still the interface
+anything else should build on.
+
+Pass `conversation_id` from a previous answer to ask a follow-up. A counting question
+that points back at an earlier one, on "of those", "of them" or "منهم", is answered
+against that earlier question and refused when there is none.
+
+Counting answers carry one extra field, `headline`: the figure said as a sentence,
+composed from the criteria the counting path produced. `answer` is untouched, because
+`scripts/ask.py`, `eval/regression.py` and the question suite all read the figure from
+its first line.
 
 ## Measuring one thing without an evaluation run
 

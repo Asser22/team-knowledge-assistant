@@ -120,8 +120,20 @@ _TOPIC_PATTERNS = [
 # recent" by searching, because ordering is a property of the database and not of the
 # text.
 _FIELD_LOOKUP_PATTERNS = [
-    # A specific record named by its id.
-    re.compile(r"\btask\s*#?\s*\d{2,}", re.IGNORECASE),
+    # A specific record named by its id. The words between "task" and the digits were
+    # whitespace and "#" only, so "task Id: 104730" fell through this and reached
+    # search, which cannot look a record up by number at all: asked for its
+    # description right after being shown it by the counting path, it answered "the
+    # records do not contain the task description for task ID 104730". The same words
+    # that name an identifier in src/sql/question_scope.py are allowed here too.
+    re.compile(
+        r"\btask\s*"
+        r"(?:(?:with|having|whose|the|its)\s+)?"
+        r"(?:number|no\.?|num|id|identifier)?\s*"
+        r"(?:[:=]|\bis\b|\bof\b)?\s*"
+        r"#?\s*\d{2,}",
+        re.IGNORECASE,
+    ),
     # No word boundary before the noun: Arabic attaches the article to the word, so
     # "التاسك رقم 2753" has no boundary where \b expects one and the pattern missed
     # every question that used the definite article, which is most of them.

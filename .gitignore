@@ -57,3 +57,6 @@ docs/local/
 # The design document and the implementation plan. Company documents, and not
 # needed to build or run anything here.
 *.pdf
+
+# The brand mark, if somebody drops the real file in. The page draws its own.
+src/api/web/logo.png

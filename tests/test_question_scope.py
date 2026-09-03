@@ -201,3 +201,40 @@ def test_a_number_that_is_not_in_a_person_position_is_not_an_identifier(question
 @pytest.mark.parametrize("question", IS_A_PERSON)
 def test_a_number_where_a_person_goes_still_is(question):
     assert names_another_person(question, ASKER)
+
+
+# The words people put between the noun and the number. These were whitespace only, so
+# "task with id of 105076" was read as a question about person 105076 and refused,
+# while "task #5140" worked. Somebody asking about a task they had just been shown was
+# told they may not ask about other people.
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "what is the task description of task with id of 105076 and its startdate",
+        "task with id 105076 description",
+        "task whose id is 105076",
+        "tell me about task id 105076",
+        "what is the name of task number 2272093",
+        "what is the title of task #5140",
+    ],
+)
+def test_a_task_named_with_the_words_around_its_number_is_not_a_person(question):
+    assert not names_another_person(question, ASKER)
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        # "of" straight after the noun is possession, not an identifier. Reading it as
+        # a task number would hand somebody else's work to whoever asked.
+        "tasks of 903",
+        "task of 902",
+        "how many tasks has 902 completed",
+        "how many tasks are assigned to 903",
+        "how many tasks user 902 completed",
+    ],
+)
+def test_a_number_naming_a_person_still_names_a_person(question):
+    assert names_another_person(question, ASKER)

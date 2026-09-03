@@ -137,7 +137,7 @@ and the fallback is correct:
   answer rather than no answer.
 - A search question asked with no database configured. Search does not need one.
 
-The request log records which of the seven query corrections were applied, under
+The request log records which of the query corrections were applied, under
 `sql_corrections`, alongside the query the model wrote and the query that ran. Without
 that, a rewritten query cannot be told apart afterwards from the one the model
 produced.
@@ -176,6 +176,13 @@ A short list, in order of how much it would hurt to skip:
    a development convenience and nothing more. `TASKEDIN_DEV_AUTH` must never be set
    on a real deployment; without it the API refuses every request, which is the
    correct default.
+
+   Two routes exist only for that mode and go away with it. `GET /identities` lists
+   who the chat page offers to ask as, and answers 404 unless development auth is on:
+   it discloses nothing that mode does not already allow, since a caller who can set
+   the header can already name any identity, but with a real session there is one
+   identity, the caller's own, and nothing to list. `POST /ask/stream` is the same
+   answer as `POST /ask` with the stages narrated, and carries the same identity rule.
 2. **Create the read-only database account** and confirm `check_setup` reports it as
    read-only. Partly closed already: the connection is now opened read-only by the
    driver, so on SQLite a write is refused by the database rather than only by our own

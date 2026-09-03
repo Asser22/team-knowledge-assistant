@@ -1,6 +1,6 @@
 .PHONY: help setup hooks check test test-all test-privacy test-safety lint format \
         services services-stop ingest-fixtures serve demo eval compare-models summarise validate-testset clean \
-        load-data ingest-poc ingest-full check-index demo-poc
+        load-data ingest-poc ingest-full check-index demo-poc web
 
 PYTHON := .venv/bin/python
 PYTEST := .venv/bin/pytest
@@ -146,3 +146,8 @@ validate-testset:
 clean:
 	find . -type d -name __pycache__ -prune -exec rm -rf {} +
 	rm -rf .pytest_cache .ruff_cache
+
+web:
+	@echo "TaskedIn Assistant  ->  http://localhost:8000"
+	@TASKEDIN_DEV_AUTH=1 TASKEDIN_DB_URL=sqlite:///data/taskedin.db \
+	  uvicorn src.api.main:app --port 8000

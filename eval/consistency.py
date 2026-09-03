@@ -37,8 +37,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from sqlalchemy import create_engine
 
-from scripts import identities
-from src.sql import counting
+from src.sql import counting, identities
 
 # Groups of phrasings that must all produce the same answer. The point is the
 # variation: the auxiliary verb in "i have created" once changed the answer by 800

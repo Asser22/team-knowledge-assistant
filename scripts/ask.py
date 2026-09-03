@@ -32,11 +32,11 @@ from qdrant_client import QdrantClient
 from sqlalchemy import create_engine
 
 from scripts import (
-    identities,
     quiet,  # noqa: F401  imported for its side effect, before the rest
 )
 from src import pipeline
 from src.permissions import identity
+from src.sql import identities
 
 RULE = "─" * 74
 

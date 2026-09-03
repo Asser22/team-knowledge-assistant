@@ -96,6 +96,10 @@ def test_the_response_shape_matches_the_specification(client, dev_auth, monkeypa
     body = response.json()
     assert set(body) == {
         "answer",
+        # Added after the specification was written, for the chat interface: the same
+        # count said as a sentence. Optional and additive, so a client reading only the
+        # specified fields is unaffected, and `answer` itself is untouched.
+        "headline",
         "citations",
         "route",
         "sql_used",
