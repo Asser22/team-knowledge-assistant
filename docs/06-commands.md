@@ -574,6 +574,26 @@ composed from the criteria the counting path produced. `answer` is untouched, be
 `scripts/ask.py`, `eval/regression.py` and the question suite all read the figure from
 its first line.
 
+## The canary set
+
+```bash
+python -m eval.run_eval --label "what changed" --testset eval/testset-canary.json \
+  --today 2026-08-27 --collection taskedin_full --db-url "sqlite:///data/taskedin.db"
+```
+
+Thirty-four questions: the fifteen that are not fully correct, and nineteen that are,
+chosen to cover what a change is most likely to break. All five unanswerable questions
+are in it deliberately, because the failure worth catching early is the system starting
+to answer one of them.
+
+It runs in about forty minutes against seventy-five for both full sets, which is the
+difference between trying four things in an evening and trying one. A change that does
+not improve the fifteen without costing any of the nineteen does not need a full run to
+be rejected.
+
+Two runs of it on the same code produce byte-identical answers, so any difference
+between two runs is the change between them and nothing else.
+
 ## Measuring one thing without an evaluation run
 
 A full run is fifty minutes and touches retrieval, generation and judging. When the

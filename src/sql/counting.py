@@ -35,6 +35,7 @@ from src.sql import (
     malformed,
     out_of_scope,
     overdue,
+    period_column,
     reach_taskgroups,
     redundant_scope,
     relative_dates,
@@ -262,6 +263,12 @@ _CORRECTIONS: tuple[Correction, ...] = (
         lambda sql, question, today, user: relative_dates.correct_relative_range(
             sql, question, today
         ),
+    ),
+    # Last of the date corrections, once the range is final: a period is about when the
+    # work is scheduled, not when the row was last touched. See src/sql/period_column.py.
+    Correction(
+        "period reads the wrong date",
+        lambda sql, question, today, user: period_column.correct_period_column(sql, question),
     ),
     # After the state corrections, so a query that already names a state is left alone,
     # and after the dates, because it matches a deadline against a written literal.

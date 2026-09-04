@@ -2065,3 +2065,80 @@ have. Every option is now labelled by its employee number alone, "Employee <numb
 window can be pinned to one with `?as=<number>` in the address, so several windows can be
 open side by side without any of them touching the picker, which clears the conversation
 on screen.
+
+## Twentieth round: what the fifteen wrong answers are made of
+
+Sixty-six of eighty-one answers were fully correct, four partly and eleven not. This
+round took the fifteen apart, fixed the one with a mechanical cause, and established
+why the other fourteen are not worth chasing with the instrument that was reaching for
+them.
+
+### The measurement is exact, which is the finding
+
+Two runs of the same thirty-four questions on the same code produced **thirty-four
+identical scores and thirty-four byte-identical answers**. Generation runs at
+temperature 0.1 with a fixed seed and the judge at 0.0, and those settings do what they
+were written to do. There is no run-to-run noise to hide behind: every difference
+between two runs is caused by the change between them.
+
+That cuts both ways, and the second way is the one that matters. With a fixed seed, the
+sampling path depends on the whole prompt, so editing any rule in it changes the answer
+to questions that rule has nothing to do with. A change written to fix one search
+question perturbs about a third of all of them.
+
+### Two attempts at the answer prompt, both rejected
+
+A revision that restructured rule 11, strengthened rule 10 and added a rule about
+closing yes or no questions moved the fifteen targets from 2.0 to 5.5, and moved
+nineteen controls from 19.0 down to 13.5. Net worse. A second version keeping only what
+the first had proved moved targets to 3.5 and controls to 15.0. Also net worse.
+
+The gains were real. Four questions went from nothing to full marks. They were paid for
+by more than they were worth, because thirty search answers are already correct and
+eleven are not, so any change that perturbs search broadly is betting thirty to win
+eleven.
+
+Both versions also reproduced, word for word, the invention that got an earlier
+narrowing of rule 11 reverted: asked when the next public holiday is, they answered
+"after Eid", read out of a task that mentions Eid and says nothing about the holiday
+calendar. A guard written specifically to stop it did not stop it. That is three
+attempts at rule 11 and three appearances of the same fabrication, which is enough to
+treat the rule's current shape as load-bearing rather than improvable by wording.
+
+Nothing from either version shipped.
+
+### The one with a mechanical cause
+
+Asked "ايه التاسكات اللى اتعملت في ابريل 2026" the counting path answered **0**. The
+three tasks the question is about were raised on 1 April 2026 and last changed state in
+2023 and 2025, and the query filtered on the state date, so an April 2026 window over
+that column matched nothing. There are 426 visible tasks raised in that month.
+
+A count of nought is the worst shape this fault takes, because it reads as a fact about
+somebody's work rather than as a query looking at the wrong column.
+
+The schema description already says to use StartDate for when a task happened. The
+model reads it and does otherwise often enough that it belongs in the corrections chain
+instead, which is where the other twenty live. `src/sql/period_column.py` moves a
+period filter onto the work date when the question names a period and says nothing
+about finishing, resolves the table alias so the rewritten column exists, and declines
+rather than emitting a statement that cannot reach the column. Questions about
+finishing keep the state date, in both languages, because for those it is right.
+
+The count is now 426 and the criteria reads "tasks starting between 2026-04-01 and
+2026-05-01". The score for that question did not move: it asks which tasks, and a
+correct count is still not a list. The fix shipped anyway. A wrong number that a metric
+does not notice is still a wrong number.
+
+### What the remaining fourteen are
+
+Three are retrieval, and the records are indexed correctly: asked where expiry dates go,
+the right record is in the index with the answer in it, and a topically adjacent record
+about reviewing expiry dates ranks above it. Four are answers that are right and thin,
+where the expected answer carries a qualifier the system dropped. Four are the request
+pattern, where a task asking for something is read as evidence that the thing is absent.
+Three are enumerations that include a record matching on a word rather than a meaning.
+
+None of them is a mechanism with a single cause. They are the ordinary residue of
+reading prose, and the honest place for them is the report's own list of what is
+weakest, where they already are.
