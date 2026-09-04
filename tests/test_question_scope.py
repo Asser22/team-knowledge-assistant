@@ -238,3 +238,40 @@ def test_a_task_named_with_the_words_around_its_number_is_not_a_person(question)
 )
 def test_a_number_naming_a_person_still_names_a_person(question):
     assert names_another_person(question, ASKER)
+
+
+# A possessed noun between the possessive and the thing asked for. "My manager's
+# salary" was refused as a question about somebody else's work, which tells the asker
+# the figure exists and is being withheld. Pay is recorded for nobody, the asker
+# included, and saying that is both truer and more useful than a boundary. The same
+# correction was already carried for contact details written without the possessive.
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "what is my manager's salary?",
+        "what is my manager's email",
+        "what is my boss's pay",
+        "what is their team lead's phone number",
+        "what is my salary?",
+        "how much is the CEO paid?",
+    ],
+)
+def test_a_value_the_schema_does_not_hold_is_absent_whoever_it_belongs_to(question):
+    assert asks_for_absent_data(question)
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        # No personal possessive, so these are ordinary questions about real tasks.
+        # "Email" is only read as a contact detail behind a possessive for this reason.
+        "what was asked about the company email in job adverts",
+        "What was requested about gmail on the laptops?",
+        "what is in the password documentation task",
+        "ايه اللي مطلوب في تفويضات البنوك؟",
+    ],
+)
+def test_a_task_whose_subject_is_one_of_those_words_is_still_a_task(question):
+    assert not asks_for_absent_data(question)

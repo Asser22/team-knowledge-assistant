@@ -651,7 +651,12 @@ def _as_row_query(sql: str) -> str | None:
         "SELECT DISTINCT TaskGroups.Id, TaskGroups.Title FROM ", sql.strip(), count=1
     )
     rewritten = re.sub(r"\bLIMIT\s+\d+\s*$", "", rewritten, flags=re.IGNORECASE).strip()
-    return f"{rewritten} LIMIT {_EXAMPLE_ROWS}"
+    # Newest first. Without an order the database returns whichever rows it reaches
+    # first, which is the oldest, so "what is assigned to me" and "how many of those
+    # are completed" both illustrated themselves with the same five tasks from 2019.
+    # Both lists were correct and the pair read as though the second question had been
+    # ignored. Recent work is also the more useful answer to "show me some of them".
+    return f"{rewritten} ORDER BY TaskGroups.StartDate DESC LIMIT {_EXAMPLE_ROWS}"
 
 
 def describe_criteria(question: str, sql: str, scoped_sql: str | None = None) -> str:

@@ -603,3 +603,40 @@ class TestOneRetryWhenNoQueryComesBackCase:
         result = counting.answer_counting_question(engine, "how many tasks do I have", user_a)
         assert not answers, "the second attempt was never made"
         assert result.sql_generated.startswith("SELECT")
+
+
+# The rows offered as evidence under a count, and the order they come back in.
+#
+# Without an order the database returns whichever rows it reaches first, which is the
+# oldest. "How many tasks are assigned to me" and "how many of those are completed"
+# then illustrated themselves with the same five tasks from 2019: both lists correct,
+# and the pair reading as though the second question had been ignored.
+
+
+class TestTheExamplesUnderACountCase:
+    def test_the_examples_are_the_most_recent_work(self):
+        from src.sql.counting import _as_row_query
+
+        rewritten = _as_row_query(
+            "SELECT COUNT(DISTINCT TaskGroups.Id) FROM (SELECT * FROM TaskGroups) AS TaskGroups "
+            "JOIN Tasks t ON t.TaskGroupId = TaskGroups.Id LIMIT 1000"
+        )
+
+        assert "ORDER BY TaskGroups.StartDate DESC" in rewritten
+
+    def test_the_row_limit_survives_the_ordering(self):
+        from src.sql.counting import _EXAMPLE_ROWS, _as_row_query
+
+        rewritten = _as_row_query(
+            "SELECT COUNT(DISTINCT TaskGroups.Id) FROM (SELECT * FROM TaskGroups) AS TaskGroups"
+        )
+
+        assert rewritten.rstrip().endswith(f"LIMIT {_EXAMPLE_ROWS}")
+        assert rewritten.count("LIMIT") == 1
+
+    def test_a_grouped_query_still_offers_no_examples(self):
+        # A count broken down by something is several counts, and one list of rows
+        # cannot illustrate them.
+        from src.sql.counting import _as_row_query
+
+        assert _as_row_query("SELECT COUNT(*) FROM TaskGroups GROUP BY TaskGroupCreatorId") is None

@@ -164,9 +164,19 @@ def _identifiers_in(question: str) -> list[str]:
 # framing is what distinguishes the two: somebody asking for their own salary writes a
 # possessive or "how much", and somebody asking about a task writes the task.
 _ABSENT_SUBJECT = re.compile(
-    r"\b(?:my|our|his|her|their|your)\s+"
+    # The possessive may be somebody else's: "my manager's salary" puts a possessed
+    # noun between "my" and the thing being asked for. Without the gap this was refused
+    # as a question about another person's work, which tells the asker the figure exists
+    # and is being withheld from them. It is recorded for nobody, the asker included,
+    # and saying so is both truer and more useful than a boundary. This is the same
+    # correction the contact details below already carry.
+    r"\b(?:my|our|his|her|their|your)\s+(?:[\w'\u2019]+\s+){0,2}"
+    # Bare "email" is safe here and only here. It is kept out of the standalone
+    # branch below because it appears in task descriptions, and "what was asked about
+    # the company email" is a real question about a real task. Behind a personal
+    # possessive it is a contact detail, which is recorded for nobody.
     r"(?:salary|salaries|pay|wage|wages|income|earnings|compensation|bonus|payroll"
-    r"|phone|mobile|telephone|home address|email address|password)\b"
+    r"|phone|mobile|telephone|home address|email address|email|password)\b"
     r"|\bhow\s+much\s+(?:\w+\s+){0,3}(?:paid|earn|earns|make|makes|salary|pay)\b"
     r"|\bwhat\s+(?:am|are)\s+(?:i|we)\s+paid\b"
     # Contact details, whoever they belong to. The possessive had to sit immediately
