@@ -19,6 +19,7 @@ from sqlalchemy.exc import DatabaseError, StatementError
 
 from src import config
 from src.sql import (
+    between_bounds,
     column_names,
     contradiction,
     counted_thing,
@@ -244,8 +245,15 @@ _CORRECTIONS: tuple[Correction, ...] = (
             sql, question
         ),
     ),
-    # Time. A year written as a function on the column becomes a range over the column
-    # first, so that everything after this sees one shape of date filter rather than
+    # Time. A range written with BETWEEN becomes its two bounds first, because every
+    # correction below reads a bound as a column, an operator and a value, and none of
+    # them could see a BETWEEN at all. See src/sql/between_bounds.py.
+    Correction(
+        "between as two bounds",
+        lambda sql, question, today, user: between_bounds.as_two_bounds(sql),
+    ),
+    # A year written as a function on the column becomes a range over the column
+    # next, so that everything after this sees one shape of date filter rather than
     # two, including the criteria line, which can describe a range and cannot describe
     # a function. See src/sql/year_bounds.py.
     Correction(
