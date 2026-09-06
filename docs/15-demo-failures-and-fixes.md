@@ -2142,3 +2142,50 @@ Three are enumerations that include a record matching on a word rather than a me
 None of them is a mechanism with a single cause. They are the ordinary residue of
 reading prose, and the honest place for them is the report's own list of what is
 weakest, where they already are.
+
+## Would a bigger model remove the need for the corrections
+
+Asked whether moving to something like a 24B model in production would make these
+faults go away, so that the corrections chain could be dropped. It was worth measuring
+rather than assuming, and the measurement says no.
+
+The same twelve questions were put to gemma3:4b and gemma3:12b, three times apart in
+size, with the corrections switched off, and the raw SQL counted for the three faults
+the newest corrections repair.
+
+| fault | gemma3:4b | gemma3:12b |
+| --- | --- | --- |
+| `IsDeleted = 0` with no null test | 1 of 12 | 1 of 12 |
+| a date the database computes | 3 of 12 | 5 of 12 |
+| `BETWEEN` for a date range | 1 of 12 | 2 of 12 |
+| total | **5** | **8** |
+| time for twelve queries | 147s | 481s |
+
+The larger model committed more of them, not fewer, and took three and a third times as
+long. That is not the result anybody expects, and the reason is worth stating because it
+decides the architecture.
+
+None of these three is a reasoning failure. `IsDeleted = 0` is the ordinary way to write
+that test, and it is wrong here only because this schema leaves the column null rather
+than zero on 54.5% of assignment rows and 66.1% of task groups, which nothing in the
+model's training would lead it to expect. `date('now', 'start of year')` is the ordinary
+way to say "this year" in SQLite, and it is forbidden here only because an answer has to
+be reproducible against a fixed reference date rather than against the machine's clock.
+`BETWEEN` is an ordinary way to write a range.
+
+All three are idiomatic SQL. A larger model is more fluent in idiomatic SQL, which is
+why it reaches for them more often, not less. Capability raises the rate.
+
+So the corrections stay whatever model runs underneath, and they are the cheap half of
+the system: they are deterministic, they take microseconds, and each one is tested
+against the fault that produced it.
+
+Where a larger model would help is the part that is genuinely about understanding
+language: searching prose, which is 30 of 41 and the weakest measured category. That is
+a different problem from writing SQL against an unusual schema, and it is the one worth
+spending capacity on.
+
+On this hardware the question is moot in any case. A 24B at Q4 wants fourteen to fifteen
+gigabytes of the sixteen on the machine, and the embedding model and the re-ranker have
+to be resident at the same time. `config.yaml` already records what happens when they
+compete: work that takes a tenth of a second starts taking thirty.
