@@ -168,6 +168,30 @@ person could already open.
 
 ---
 
+## Why a search takes two minutes here and would not on a server
+
+Timed stage by stage on the demonstration machine, a search question spends 45 seconds
+retrieving and 66 generating. The retrieval half is the part that does not belong: on a
+machine with room it is a second or two, because it is an embedding, a vector lookup and
+a re-rank over sixty candidates.
+
+The cause is memory rather than the work. The language model holds 9.9 GB of unified
+memory, the embedding model and the re-ranker are resident beside it, and the machine
+has sixteen. Every process outside them totals five. `vm_stat` during a search shows
+under twenty megabytes free and swap counted in the hundreds of millions of pages, which
+is the paging `config.yaml` warns about beside the `keep_alive` setting.
+
+Releasing the language model between calls, by setting `keep_alive: "0"`, moves
+retrieval from 45 seconds to 28 and a whole search from 111 to 90. It costs about five
+seconds on every counting question, which is the larger share of what anybody asks, so
+it is left at Ollama's own default here. It is worth setting on a machine where search
+is the common case.
+
+None of this is a fault in the retrieval, and none of it appears on a server with enough
+memory to hold all three models at once. It is the one number in this system that is
+about the hardware rather than about the design, and it is the number a bigger machine
+fixes for free.
+
 ## Before real employees use this
 
 A short list, in order of how much it would hurt to skip:
