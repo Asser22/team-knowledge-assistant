@@ -17,7 +17,7 @@ import sqlite3
 
 import pytest
 
-from src.sql.deleted_rows import exclude_deleted_task_rows
+from src.sql.deleted_rows import exclude_deleted_task_rows, make_null_safe
 
 BREAKDOWN = (
     "SELECT s.Title, COUNT(DISTINCT g.Id) FROM TaskGroups g "
@@ -68,3 +68,61 @@ def test_running_it_twice_changes_nothing_the_second_time():
     twice, note = exclude_deleted_task_rows(once)
     assert twice == once
     assert note is None
+
+
+# `IsDeleted = 0` written without the null, which is most of the table.
+#
+# Two thirds of task groups and half of the assignment rows hold null in that column
+# rather than zero, so the comparison is null for them, which is not true, and they are
+# dropped. Asked "tasks assigned to me?" the model wrote it that way and answered 1,854
+# where the same question phrased as a sentence answers 7,963. Both queries carried a
+# deleted-row condition and a criteria line saying deleted rows were excluded, and only
+# one of them counted the right rows.
+
+
+class TestANullUnsafeDeletedTestCase:
+    def test_an_equality_test_gains_the_null(self):
+        out, note = make_null_safe("WHERE Tasks.IsDeleted = 0 AND TaskGroups.IsDeleted = 0")
+
+        assert "(Tasks.IsDeleted = 0 OR Tasks.IsDeleted IS NULL)" in out
+        assert "(TaskGroups.IsDeleted = 0 OR TaskGroups.IsDeleted IS NULL)" in out
+        assert note is not None
+
+    def test_a_condition_already_guarded_is_not_wrapped_twice(self):
+        sql = "WHERE (t.IsDeleted = 0 OR t.IsDeleted IS NULL)"
+
+        out, note = make_null_safe(sql)
+
+        assert out == sql
+        assert note is None
+
+    def test_only_the_unguarded_half_of_a_mixed_query_changes(self):
+        out, _ = make_null_safe(
+            "WHERE (g.IsDeleted = 0 OR g.IsDeleted IS NULL) AND t.IsDeleted = 0"
+        )
+
+        assert out.count("IS NULL") == 2
+        assert "(t.IsDeleted = 0 OR t.IsDeleted IS NULL)" in out
+
+    def test_an_unqualified_column_is_handled(self):
+        out, _ = make_null_safe("WHERE IsDeleted = 0")
+
+        assert out == "WHERE (IsDeleted = 0 OR IsDeleted IS NULL)"
+
+    def test_a_query_with_no_deleted_test_is_untouched(self):
+        sql = "WHERE AssigneeId = :permitted_user_id"
+
+        out, note = make_null_safe(sql)
+
+        assert out == sql
+        assert note is None
+
+    def test_it_runs_before_the_condition_is_added(self):
+        # Adding a condition and repairing one that is already there are the same
+        # concern, and the repair has to come first or the added one is inspected
+        # rather than the model's.
+        from src.sql import counting
+
+        names = [c.name for c in counting._CORRECTIONS]
+
+        assert names.index("deleted rows written unsafely") < names.index("deleted rows")

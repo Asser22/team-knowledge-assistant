@@ -310,6 +310,10 @@ _CORRECTIONS: tuple[Correction, ...] = (
         lambda sql, question, today, user: duplicate_rows.deduplicate_rows(sql),
     ),
     Correction(
+        "deleted rows written unsafely",
+        lambda sql, question, today, user: deleted_rows.make_null_safe(sql),
+    ),
+    Correction(
         "deleted rows",
         lambda sql, question, today, user: deleted_rows.exclude_deleted_task_rows(sql),
     ),

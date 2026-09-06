@@ -30,6 +30,45 @@ _TASKS_JOIN = re.compile(
 )
 _OUTER_WHERE = re.compile(r"\bWHERE\b", re.IGNORECASE)
 
+# `IsDeleted = 0` written without the null. Two thirds of task groups and half of the
+# assignment rows have that column null rather than zero, so the comparison is null for
+# them, which is not true, and they are dropped. Asked "tasks assigned to me?" the model
+# wrote it this way and answered 1,854 where the same question phrased as a sentence
+# answers 7,963. Both queries claim to exclude deleted rows and only one of them does.
+#
+# The lookahead leaves a comparison that is already guarded alone, so this cannot wrap
+# the same condition twice.
+_UNSAFE_NOT_DELETED = re.compile(
+    r"(?P<condition>(?:(?P<alias>[A-Za-z_][A-Za-z0-9_]*)\s*\.\s*)?IsDeleted\s*=\s*0)"
+    r"(?!\s*OR\s+(?:[A-Za-z_][A-Za-z0-9_]*\s*\.\s*)?IsDeleted\s+IS\s+NULL)",
+    re.IGNORECASE,
+)
+
+
+def make_null_safe(sql: str) -> tuple[str, str | None]:
+    """Rewrite `IsDeleted = 0` as the null-safe test it was meant to be.
+
+    A column that is null for most rows cannot be tested with equality. This says the
+    same thing about the same rows and additionally keeps the ones the comparison was
+    silently discarding.
+    """
+    columns: list[str] = []
+
+    def guard(match: re.Match[str]) -> str:
+        alias = match.group("alias")
+        qualified = f"{alias}.IsDeleted" if alias else "IsDeleted"
+        columns.append(qualified)
+        return f"({match.group('condition')} OR {qualified} IS NULL)"
+
+    rewritten = _UNSAFE_NOT_DELETED.sub(guard, sql)
+    if not columns:
+        return sql, None
+    named = ", ".join(sorted(set(columns)))
+    return rewritten, (
+        f"tested {named} for null as well as zero; the column is null rather than zero "
+        f"on most rows, so comparing it to zero alone drops them"
+    )
+
 
 def exclude_deleted_task_rows(sql: str) -> tuple[str, str | None]:
     """Add the deleted-row condition for a joined Tasks alias that lacks one.
