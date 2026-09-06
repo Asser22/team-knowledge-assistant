@@ -64,14 +64,24 @@ def _day(reference: date, offset: int) -> tuple[date, date]:
 _PERIODS: tuple[tuple[re.Pattern[str], object], ...] = tuple(
     (re.compile(pattern, re.IGNORECASE | re.UNICODE), resolve)
     for pattern, resolve in (
+        # Forward periods are here for the same reason the backward ones are. Every
+        # deadline question is about one: "what is due next week" is the commonest
+        # thing anybody asks a task system, and with none of these recognised the
+        # model's own range stood unchecked. Asked what was due next month against a
+        # reference date in September, it answered with September, so "next month"
+        # returned this month's work and nothing on screen said otherwise.
         (r"\b(?:this|current)\s+year\b|السنه\s+دي|العام\s+ده", lambda d: _year(d, 0)),
         (r"\blast\s+year\b|\bprevious\s+year\b|السنه\s+اللي\s+فاتت", lambda d: _year(d, -1)),
+        (r"\bnext\s+year\b|السنه\s+الجايه|العام\s+الجاي|السنه\s+القادمه", lambda d: _year(d, 1)),
         (r"\b(?:this|current)\s+month\b|الشهر\s+ده", lambda d: _month(d, 0)),
         (r"\blast\s+month\b|\bprevious\s+month\b|الشهر\s+اللي\s+فات", lambda d: _month(d, -1)),
+        (r"\bnext\s+month\b|الشهر\s+الجاي|الشهر\s+القادم", lambda d: _month(d, 1)),
         (r"\b(?:this|current)\s+week\b|الاسبوع\s+ده", lambda d: _week(d, 0)),
         (r"\blast\s+week\b|الاسبوع\s+اللي\s+فات", lambda d: _week(d, -1)),
+        (r"\bnext\s+week\b|الاسبوع\s+الجاي|الاسبوع\s+القادم", lambda d: _week(d, 1)),
         (r"\btoday\b|النهارده", lambda d: _day(d, 0)),
         (r"\byesterday\b|امبارح", lambda d: _day(d, -1)),
+        (r"\btomorrow\b|بكره|بكرا|غدا", lambda d: _day(d, 1)),
     )
 )
 

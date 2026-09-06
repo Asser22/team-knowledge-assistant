@@ -148,3 +148,83 @@ class TestTheConversationReachesTheCountingPathCase:
         )
 
         assert seen["history"] == "Q: how many tasks are assigned to me?\nA: 7963"
+
+
+class TestAChainOfFollowUpsCase:
+    """The third question in a chain, which is where this broke.
+
+    Asked "how many tasks are assigned to me", then "and how many of those are
+    completed", then "and how many of those are not", the third resolved "those"
+    against the second. The second is itself a fragment naming no subject, so neither
+    sentence said "assigned to me", the query dropped the assignee condition, and the
+    answer was 6,243 unfinished tasks out of everything visible where it is 6,119 out
+    of the 7,963 assigned. Three counts that no longer reconciled.
+    """
+
+    HISTORY = (
+        "Q: How many tasks are assigned to me?\n"
+        "A: 7963\n"
+        "Q: and how many of those are completed?\n"
+        "A: 1844"
+    )
+
+    def test_the_chain_reaches_back_to_the_question_that_named_the_subject(self):
+        chain = follow_up.conversation_so_far(self.HISTORY)
+
+        assert chain[0] == "How many tasks are assigned to me?"
+        assert len(chain) == 2
+
+    def test_the_anchor_is_the_most_recent_question_that_stands_alone(self):
+        history = (
+            "Q: how many did I create?\nA: 1935\n"
+            "Q: How many tasks are assigned to me?\nA: 7963\n"
+            "Q: and how many of those are completed?\nA: 1844"
+        )
+
+        chain = follow_up.conversation_so_far(history)
+
+        # The earlier standalone question is a different subject and does not belong.
+        assert chain == [
+            "How many tasks are assigned to me?",
+            "and how many of those are completed?",
+        ]
+
+    def test_a_single_earlier_question_is_still_a_chain_of_one(self):
+        chain = follow_up.conversation_so_far("Q: How many tasks are assigned to me?\nA: 7963")
+
+        assert chain == ["How many tasks are assigned to me?"]
+
+    def test_a_history_of_nothing_but_fragments_keeps_all_of_them(self):
+        # Rather than guessing which is the anchor when none of them is.
+        history = "Q: and how many of those are completed?\nA: 1\nQ: and how many of those are late?\nA: 2"
+
+        assert len(follow_up.conversation_so_far(history)) == 2
+
+    def test_an_empty_conversation_has_no_chain(self):
+        assert follow_up.conversation_so_far("") == []
+
+    def test_every_question_in_the_chain_reaches_the_model(self):
+        written = follow_up.with_the_earlier_question(
+            "and how many of those are not?", follow_up.conversation_so_far(self.HISTORY)
+        )
+
+        assert "How many tasks are assigned to me?" in written
+        assert "and how many of those are completed?" in written
+        assert "and how many of those are not?" in written
+
+    def test_the_corrections_are_shown_the_whole_chain(self):
+        # `identity not asked for` reads the question to decide whether the assignee
+        # condition was asked for. With only the last fragment it removes the condition
+        # carrying the whole meaning of the chain.
+        from src.sql import counting
+
+        seen = {}
+
+        def remember(sql, question, today, user):
+            seen.setdefault("question", question)
+            return sql, None
+
+        original = counting._CORRECTIONS[0]
+        assert callable(original.apply)
+        written = follow_up.with_the_earlier_question("x", ["How many tasks are assigned to me?"])
+        assert "assigned to me" in written

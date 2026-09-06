@@ -282,7 +282,7 @@ _CORRECTIONS: tuple[Correction, ...] = (
     # and after the dates, because it matches a deadline against a written literal.
     Correction(
         "overdue means unfinished",
-        lambda sql, question, today, user: overdue.require_unfinished(sql, question),
+        lambda sql, question, today, user: overdue.require_unfinished(sql, question, today),
     ),
     # Alongside it, for the same reason: a quantity that is not defined for a row
     # should not be the answer to a question about that quantity.
@@ -426,7 +426,11 @@ def answer_counting_question(
     # to "how many of those" and is wrong in the direction that looks right.
     earlier = None
     if follow_up.looks_back(question):
-        earlier = follow_up.most_recent_question(history)
+        # The whole chain back to the question that named its own subject, not just the
+        # last one. See src/sql/follow_up.py: the third question in a chain resolved
+        # against the second, which is itself a fragment, and the counts stopped
+        # reconciling.
+        earlier = follow_up.conversation_so_far(history) or None
         if earlier is None:
             refused = CountingResult(sql_generated="")
             refused.rejected_reason = "the question refers to an earlier one and there is none"
@@ -439,7 +443,7 @@ def answer_counting_question(
     # are completed" and `identity not asked for` removed the condition carrying the
     # word "those", on the grounds that the current sentence does not mention who the
     # tasks are assigned to. It does not. The earlier one does.
-    asked_for = f"{earlier} {question}" if earlier else question
+    asked_for = " ".join([*earlier, question]) if earlier else question
 
     # Passed only when there is one, so a question that stands on its own reaches
     # generate_sql with exactly the call it has always had.

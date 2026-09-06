@@ -45,28 +45,60 @@ def looks_back(question: str) -> bool:
     return bool(_POINTS_BACK.search(question or ""))
 
 
-def most_recent_question(history: str) -> str | None:
-    """The last question asked in this conversation, or None when there was none.
+def _questions_in(history: str) -> list[str]:
+    """Every question asked so far, oldest first.
 
-    The history is rendered as alternating `Q:` and `A:` lines. Only the questions are
-    read: the previous answer is this system's own output, and letting it back in as
-    context is how a wrong number becomes the premise of the next one.
+    Only the questions are read: the previous answer is this system's own output, and
+    letting it back in as context is how a wrong number becomes the premise of the next
+    one.
     """
-    found = [
+    return [
         match.group(1).strip()
         for line in (history or "").splitlines()
         if (match := _A_QUESTION.match(line.strip())) and match.group(1).strip()
     ]
-    return found[-1] if found else None
 
 
-def with_the_earlier_question(question: str, earlier: str) -> str:
-    """The pair, written so the model resolves the pointer rather than ignoring it."""
+def conversation_so_far(history: str) -> list[str]:
+    """The questions a follow-up needs, back to the last one that stood on its own.
+
+    Taking only the most recent question is right for the second question in a
+    conversation and wrong for the third. Asked "how many tasks are assigned to me",
+    then "and how many of those are completed", then "and how many of those are not",
+    the third resolved "those" against the second, which is itself a fragment naming no
+    subject. Neither sentence said "assigned to me", so the query dropped the assignee
+    condition and counted 6,243 unfinished tasks out of everything visible where the
+    answer is 6,119 out of the 7,963 assigned. The three numbers stopped reconciling,
+    which is the one thing a chain of counts is for.
+
+    So the chain is carried whole: back to the most recent question that names its own
+    subject, and everything narrowing it since. When every question in the history
+    points back, all of them are returned rather than guessing which is the anchor.
+    """
+    asked = _questions_in(history)
+    if not asked:
+        return []
+    for index in range(len(asked) - 1, -1, -1):
+        if not looks_back(asked[index]):
+            return asked[index:]
+    return asked
+
+
+def most_recent_question(history: str) -> str | None:
+    """The last question asked in this conversation, or None when there was none."""
+    asked = _questions_in(history)
+    return asked[-1] if asked else None
+
+
+def with_the_earlier_question(question: str, earlier: str | list[str]) -> str:
+    """The chain, written so the model resolves the pointer rather than ignoring it."""
+    asked = [earlier] if isinstance(earlier, str) else list(earlier)
+    numbered = "\n".join(f"  {n}. {text}" for n, text in enumerate(asked, start=1))
     return (
-        f"Earlier in this conversation the person asked: {earlier}\n"
-        f"They are now asking this, which narrows that same set: {question}\n"
+        f"Earlier in this conversation the person asked, in order:\n{numbered}\n"
+        f"They are now asking this, which narrows that same set again: {question}\n"
         f"Write one query for the narrowed set, keeping every condition from the "
-        f"earlier question and adding the new one."
+        f"questions above and adding the new one."
     )
 
 

@@ -145,3 +145,56 @@ def test_a_literal_date_with_no_period_named_is_left_alone():
     """Only computed dates are touched here; an invented literal range is the other guard."""
     sql = "SELECT COUNT(*) FROM TaskGroups WHERE TaskGroups.StartDate >= '2019-01-01'"
     assert correct_relative_range(sql, "how many tasks are assigned to me", TODAY) == (sql, None)
+
+
+# Forward periods. Every deadline question is about one, and none of them was
+# recognised: asked what was due next month against a reference date in September, the
+# model's own range stood and the answer covered September. "Next month" returned this
+# month's work, and the criteria line agreed with the query rather than the question.
+
+
+class TestPeriodsAheadOfTheReferenceDateCase:
+    REFERENCE = date(2026, 9, 5)
+
+    @pytest.mark.parametrize(
+        "question,start,end",
+        [
+            ("how many tasks are due next month?", date(2026, 10, 1), date(2026, 11, 1)),
+            ("what is due next week?", date(2026, 9, 7), date(2026, 9, 14)),
+            ("what is due tomorrow?", date(2026, 9, 6), date(2026, 9, 7)),
+            ("what is due next year?", date(2027, 1, 1), date(2028, 1, 1)),
+        ],
+    )
+    def test_a_period_ahead_resolves_to_that_period(self, question, start, end):
+        assert resolve(question, self.REFERENCE) == (start, end)
+
+    @pytest.mark.parametrize(
+        "question,start",
+        [
+            ("ايه المطلوب الشهر الجاي؟", date(2026, 10, 1)),
+            ("ايه المطلوب الاسبوع الجاي؟", date(2026, 9, 7)),
+            ("ايه المطلوب بكره؟", date(2026, 9, 6)),
+        ],
+    )
+    def test_the_same_periods_in_arabic(self, question, start):
+        resolved = resolve(question, self.REFERENCE)
+
+        assert resolved is not None
+        assert resolved[0] == start
+
+    def test_next_month_does_not_shadow_this_month(self):
+        # Both patterns are in one table read in order, so the wrong one matching first
+        # would answer every forward question with the current period.
+        assert resolve("this month", self.REFERENCE)[0] == date(2026, 9, 1)
+        assert resolve("next month", self.REFERENCE)[0] == date(2026, 10, 1)
+
+    def test_next_month_rolls_over_the_year(self):
+        assert resolve("next month", date(2026, 12, 20)) == (date(2027, 1, 1), date(2027, 2, 1))
+
+    def test_next_week_is_the_whole_week_not_seven_days_from_now(self):
+        # A calendar week, like every other period here. Counted forward from the day
+        # instead, "next week" would start on a Saturday and end on a Friday.
+        start, end = resolve("next week", self.REFERENCE)
+
+        assert start.weekday() == 0
+        assert (end - start).days == 7
