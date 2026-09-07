@@ -160,7 +160,7 @@ class Correction(NamedTuple):
     apply: Callable[[str, str, date, str], tuple[str, str | None]]
 
 
-# Twenty corrections, in this order. Each one is a fault the model commits reliably
+# Twenty four corrections, in this order. Each one is a fault the model commits reliably
 # enough that a prompt cannot be trusted with it, and each is documented in its own
 # module with the question that produced it.
 #
@@ -494,7 +494,7 @@ def answer_counting_question(
 
     result = CountingResult(sql_generated=sql)
 
-    # Twenty corrections, in this order, each one a fault the model commits reliably
+    # Twenty four corrections, in this order, each one a fault the model commits reliably
     # enough that a prompt cannot be trusted with it. Every one either widens the query
     # or narrows it inside the permission scope, and the scope is added afterwards
     # regardless, so none of them can reach a row the person may not see. A botched
