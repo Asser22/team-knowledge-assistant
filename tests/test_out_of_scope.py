@@ -64,9 +64,13 @@ def test_the_two_callers_cannot_disagree(question):
 
 
 def test_a_name_is_refused_as_absent_not_as_withheld():
-    """Refusing on permission grounds would imply the name exists and is kept back."""
+    """Refusing on permission grounds would imply the name exists and is kept back.
+
+    Asserted against the message itself rather than a sentence from it, so rewording
+    the refusal cannot break this while the property still holds.
+    """
     answer = out_of_scope.refusal_for("what is the name of user 903", "901")
-    assert "Names are not in this data" in answer
+    assert answer == out_of_scope.NO_NAMES
     assert "your own work" not in answer
 
 
@@ -187,3 +191,40 @@ class TestTheRefusalClaimsOnlyWhatIsTrueCase:
 
     def test_it_is_still_said_in_both_languages(self):
         assert any("؀" <= ch <= "ۿ" for ch in out_of_scope.NOT_RECORDED)
+
+
+class TestTheNameRefusalsClaimOnlyWhatIsTrueCase:
+    """The same overclaim as NOT_RECORDED, in the two messages about names.
+
+    "Names are not in this data" is disproved by any task whose text names somebody,
+    and the search path reads one out correctly to whoever can already open that task.
+    Asked who employee 4403 is, the system said names are not in the data; asked about
+    a task one question later it answered "Mr. Mahmoud Abdel-Aziz, who is the CEO of Hub
+    business". Both were right and the claim joining them was not.
+
+    What is missing is the mapping from a number to a name, which is what the question
+    is actually asking for.
+    """
+
+    def test_it_does_not_claim_the_records_hold_no_names(self):
+        assert "Names are not in this data" not in out_of_scope.NO_NAMES
+
+    def test_it_says_the_mapping_is_what_is_missing(self):
+        assert "turns a number into a name" in out_of_scope.NO_NAMES
+
+    def test_it_accounts_for_a_name_written_into_a_task(self):
+        assert "text of a task" in out_of_scope.NO_NAMES
+
+    def test_it_still_refuses_to_say_who_somebody_is(self):
+        assert "no way to answer who somebody is" in out_of_scope.NO_NAMES
+
+    def test_who_you_are_makes_the_same_distinction(self):
+        said = out_of_scope.who_you_are("4355")
+
+        assert "no name attached to it anywhere" not in said
+        assert "turns that number into a name" in said
+        assert "4355" in said
+
+    def test_both_are_still_said_in_both_languages(self):
+        for said in (out_of_scope.NO_NAMES, out_of_scope.who_you_are("4355")):
+            assert any("؀" <= ch <= "ۿ" for ch in said)

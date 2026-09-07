@@ -331,8 +331,10 @@ def test_a_name_is_refused_as_absent_rather_than_as_withheld():
 
     It does not exist for anybody, including the person asking.
     """
+    from src.sql import out_of_scope
+
     answer = pipeline._out_of_scope("what is the name of user 903", "901")
-    assert "Names are not in this data" in answer
+    assert answer == out_of_scope.NO_NAMES
     assert "your own work" not in answer
 
 

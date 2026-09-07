@@ -58,7 +58,9 @@ def who_you_are(user_id: str) -> str:
     return (
         f"You are employee {user_id}. Every answer here is limited to the tasks that "
         f"number created or is assigned to.\n\n"
-        f"There is no name attached to it anywhere in this data.\n\n"
+        f"Nothing here turns that number into a name, yours or anybody else's. A name "
+        f"written into the text of a task is what somebody typed there rather than a "
+        f"record of who is who.\n\n"
         f"أنت الموظف رقم {user_id}."
     )
 
@@ -79,13 +81,22 @@ be. Ask about your own tasks, or ask that person directly.
 
 # There is no table of people, so no name exists for anybody. Answering this as a
 # permission boundary would imply the name exists and is being withheld.
-NO_NAMES = """Names are not in this data.
+# The same care as NOT_RECORDED, for the same reason. Saying names are not in the data
+# is disproved by any task whose text names somebody, and the search path will read one
+# out correctly to whoever can already open that task. What is missing is the mapping
+# from an employee number to a name, which is what the question is actually asking for.
+NO_NAMES = """Who a number belongs to is not in this data.
 
 The records cover tasks and who they are assigned to by employee number. There is no \
-list of people and no name for any number, including your own, so no question about \
-who somebody is can be answered from here.
+list of people and nothing that turns a number into a name, including your own, so \
+there is no way to answer who somebody is from here.
 
-الأسماء مش موجودة في البيانات دي. فيه أرقام الموظفين بس، من غير أي أسماء."""
+Names written into the text of a task are a different thing: they are what somebody \
+typed there, and asking about that task will show them. They are not a way of finding \
+out whose employee number is whose.
+
+مين صاحب الرقم ده مش موجود في البيانات. فيه أرقام الموظفين بس، ومفيش حاجة بتحول الرقم \
+لاسم. لو اسم مكتوب جوه نص تاسك، ده حد كتبه هناك، مش دليل أسماء."""
 
 # Asked how many tasks they had deleted, the model wrote a condition nothing can
 # satisfy, IsDeleted = 1 alongside the standing exclusion of deleted rows, and the
