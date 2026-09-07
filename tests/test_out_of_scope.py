@@ -151,3 +151,39 @@ def test_a_colleagues_workload_is_still_a_boundary_not_an_absence():
 
 def test_a_task_about_email_is_not_read_as_a_request_for_an_address():
     assert out_of_scope.refusal_for("what was asked about the company email", "901") is None
+
+
+# What the refusal is allowed to claim.
+#
+# An earlier version said there were no contact details "anywhere in them". A task
+# description containing a phone number disproves that, and the search path reads it out
+# correctly, because the person asking can already open that task. Asked for a manager's
+# number the system said contact details were nowhere in the records; asked about the
+# task two questions later it gave two phone numbers out of one. Both behaviours were
+# right and the sentence joining them was not.
+#
+# What is absent is a field to look somebody up in, not the string.
+
+
+class TestTheRefusalClaimsOnlyWhatIsTrueCase:
+    def test_it_does_not_claim_the_records_are_free_of_contact_details(self):
+        assert "anywhere in them" not in out_of_scope.NOT_RECORDED
+        assert "no contact details anywhere" not in out_of_scope.NOT_RECORDED
+
+    def test_it_says_what_is_actually_missing(self):
+        # A field and a directory, rather than the characters themselves.
+        assert "recorded as such" in out_of_scope.NOT_RECORDED
+        assert "directory" in out_of_scope.NOT_RECORDED
+
+    def test_it_warns_that_a_task_may_contain_one_anyway(self):
+        # So the next question cannot make it look like a contradiction.
+        assert "text of a task" in out_of_scope.NOT_RECORDED
+
+    def test_it_still_turns_the_question_down(self):
+        assert out_of_scope.NOT_RECORDED.startswith("That is not in this data.")
+
+    def test_it_still_offers_something_answerable(self):
+        assert "what is assigned to you" in out_of_scope.NOT_RECORDED
+
+    def test_it_is_still_said_in_both_languages(self):
+        assert any("؀" <= ch <= "ۿ" for ch in out_of_scope.NOT_RECORDED)

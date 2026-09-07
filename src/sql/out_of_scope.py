@@ -102,17 +102,28 @@ about work in a particular state.
 # Searching for a salary took 84 seconds to arrive here, and arrived differently each
 # time: once "the records do not specify the amount", once a task that mentions the
 # word in passing.
+# Careful about what it claims. An earlier version said there were no contact details
+# anywhere in the records, which is not true and is disproved by the next question: a
+# task whose description happens to contain a phone number will have it read out by the
+# search path, correctly, because the person asking can already open that task. What is
+# absent is a field to look it up in, not the string. Saying the stronger thing made the
+# system contradict itself in one sitting.
 NOT_RECORDED = """That is not in this data.
 
-The records cover tasks: what the work is, when it starts and is due, who it is \
-assigned to by employee number, and what state it is in. There is no pay, no contact \
-details and no credentials anywhere in them, so this cannot be answered here for \
-anybody, and a search would only spend two minutes finding the same nothing.
+The records are tasks: what the work is, when it starts and is due, who it is assigned \
+to by employee number, and what state it is in. Nobody's pay, contact details or \
+credentials are recorded as such, and there is no directory of people to look them up \
+in, so there is nothing here to answer this from for anybody.
+
+If a number or an address appears in the text of a task you can already open, it is \
+part of what somebody wrote in that task rather than something this can look up, and \
+asking about that task will show it.
 
 Ask about the work itself: what is assigned to you, what you have finished, what is \
 overdue, or what a particular task says.
 
-ده مش موجود في البيانات دي. فيه بيانات التاسكات بس، من غير مرتبات أو بيانات اتصال."""
+ده مش موجود في البيانات دي. مفيش مرتبات ولا بيانات اتصال متسجلة كبيانات، ولا فيه دليل \
+أسماء نبحث فيه. لو رقم ظهر جوه نص تاسك تقدر تفتحها، ده اللي حد كتبه فيها."""
 
 
 # A database that cannot be opened is not a query that failed, and it is not a
