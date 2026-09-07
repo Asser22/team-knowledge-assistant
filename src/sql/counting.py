@@ -46,9 +46,11 @@ from src.sql import (
     scope,
     scope_restated,
     state_filter,
+    state_label,
     state_names,
     timeout,
     unnecessary_join,
+    untyped_comparison,
     year_bounds,
 )
 
@@ -239,6 +241,12 @@ _CORRECTIONS: tuple[Correction, ...] = (
         "state spelling",
         lambda sql, question, today, user: state_names.correct_state_names(sql),
     ),
+    # The state, given the name State so the answer does not show it under the heading
+    # Title and read as the task's own name. See src/sql/state_label.py.
+    Correction(
+        "state shown as the title",
+        lambda sql, question, today, user: state_label.name_the_state(sql),
+    ),
     Correction(
         "state not asked for",
         lambda sql, question, today, user: state_filter.drop_unrequested_state_filter(
@@ -340,6 +348,17 @@ def _declined_after_writing_a_query(result: CountingResult, question: str, sql: 
     if impossible is not None:
         result.rejected_reason = f"the question asks about {impossible}, which is not a real date"
         result.refusal_message = impossible_dates.explain(impossible)
+        return True
+
+    # A column of numbers compared against a word, which cannot match and returns a
+    # confident zero. See src/sql/untyped_comparison.py.
+    untyped = untyped_comparison.compared_against_a_word(sql)
+    if untyped is not None:
+        column, value = untyped
+        result.rejected_reason = (
+            f"the query compares {column}, which holds numbers, against {value!r}"
+        )
+        result.refusal_message = untyped_comparison.explain(column, value)
         return True
 
     # A period the query restricts to that nobody named. Removing it is only safe in a
