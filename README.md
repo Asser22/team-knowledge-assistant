@@ -1,17 +1,21 @@
-# TaskedIn Internal Chatbot, proof of concept
+<img src="media/mark.svg" alt="" width="48">
 
-Answers employee questions about company work, in Egyptian dialect, English, or a
-mix of both, from real task and chat records. Two rules shape everything:
+# Team Knowledge Assistant
+![Bilingual team search](media/cover.webp)
 
-1. **Every employee sees only what they are already allowed to see.** If a person
-   cannot open a task in TaskedIn today, the chatbot tells them nothing about it.
-2. **Everything runs on our own servers.** No company data is sent to any outside
-   service, and no model is trained on company data.
+An on-premises research prototype for questions about team work in Egyptian Arabic and English. It can retrieve a discussion with citations or count tasks across the records an employee can access.
 
-Built to a written design document (why each decision was made) and an
-implementation plan (how to build it, phase by phase). Those two documents are not
-in this repository; the section numbers referenced throughout the code and the docs
-are theirs.
+**Where to start:** [Architecture](docs/02-how-it-works.md) · [Synthetic fixture demo](scripts/demo.py) · [Setup](docs/05-setup.md) · [Evaluation](docs/14-reproducing-the-results.md)
+
+## Run the fixture demo
+
+Follow the [setup guide](docs/05-setup.md) for Python, Qdrant and the local models. From the repository root, run `make setup`, `make services`, then `make demo`. The demo loads fictional tasks and conversations and asks the same question as two different employees.
+
+## Integrating another workspace
+
+For exported records, start with [FileSource](src/ingest/extract.py). It reads JSON, CSV and Excel and accepts column mappings for both tasks and chat. The [task fixture](tests/fixtures/tasks.json) and [chat fixture](tests/fixtures/chat.json) show the record shape.
+
+The existing ingestion adapter targets the original task system. To use a different one, map its task IDs, messages, timestamps, and user/group grants into the pipeline. Start with the synthetic fixtures and run `make test-privacy` before connecting company records. The original data, models and a hosted production instance are outside this distribution.
 
 ## How it works
 
