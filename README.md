@@ -7,6 +7,18 @@ An on-premises research prototype for questions about team work in Egyptian Arab
 
 **Where to start:** [Architecture](docs/02-how-it-works.md) · [Synthetic fixture demo](scripts/demo.py) · [Setup](docs/05-setup.md) · [Evaluation](docs/14-reproducing-the-results.md)
 
+## Check an export in under a minute
+
+Use Python 3.11 or newer. This check runs locally with the same validation models used by the ingestion pipeline. It needs no API key, language model or database.
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install pydantic==2.13.4
+.venv/bin/python -m scripts.validate_export tests/fixtures/tasks.json --chat tests/fixtures/chat.json
+```
+
+For your own export, replace the paths with JSON arrays under `data/`. Omit `--chat` for tasks alone. The command checks record structure, duplicate IDs and links between messages and tasks. A successful check does not establish that employee permissions are correct.
+
 ## Run the fixture demo
 
 Follow the [setup guide](docs/05-setup.md) for Python, Qdrant and the local models. From the repository root, run `make setup`, `make services`, then `make demo`. The demo loads fictional tasks and conversations and asks the same question as two different employees.
@@ -84,7 +96,9 @@ make test                     # unit, privacy, and safety tests
 `docs/05-setup.md` has the full walkthrough, including what to do when Docker Desktop
 is not installed.
 
-## Current state
+## Evaluation on private task records
+
+These historical results describe the original deployment. The public fixtures are for functional testing.
 
 Measured 30 August 2026 on **all 165,838 live task groups**, with the model the design
 specifies. **Every target is met on both test sets**: the one it was tuned on, and 26
@@ -119,6 +133,9 @@ question the data cannot answer, and then the same question asked by two differe
 people. The last one is the point: the person who owns the work gets the answer,
 and the person without access gets nothing of it at all, because the content was
 removed before any model saw it.
+
+<details>
+<summary>Full command reference, chat interface and data handling</summary>
 
 ## Commands
 
@@ -287,3 +304,5 @@ What *is* in the repository is the whole method: the gate criteria and the scrip
 that enforces them, `scripts/build_testset_skeleton.py` to generate a fresh skeleton
 from a database, and the harness that consumes any of them. Point it at a real
 database and it produces a real test set.
+
+</details>
